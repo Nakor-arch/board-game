@@ -6,3 +6,4 @@ export * from './economy';
 export * from './game';
 export * from './actions';
 export * from './combat';
+export * from './scoring';
