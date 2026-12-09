@@ -32,6 +32,7 @@ export class GameController {
       this.notices.push(answer.type === 'respondTrade' && answer.accept ? `${target.name} accepte l'échange` : `${target.name} refuse l'échange`);
     } else {
       this.state = { ...this.state, pendingTrade: null };
+      this.notices.push(`${target.name} ne peut pas répondre : offre annulée`);
     }
   }
 

@@ -56,3 +56,15 @@ describe('IA', () => {
     expect(answerTrade(viewFor(s, 'p1'))).toMatchObject({ type: 'respondTrade', accept: true });
   });
 });
+
+describe('IA et coffre du proposant (revue finale)', () => {
+  it('accepte une offre payée par le coffre du proposant', () => {
+    const s = mkGame(2);
+    for (const t of s.tiles) { t.owner = null; t.troops = 0; }
+    tileAt(s, 0, 0).owner = 'p0'; tileAt(s, 1, 0).owner = 'p1';
+    s.players[0].reserve = emptyBag(); s.players[0].vault = { ...emptyBag(), wood: 2 };
+    s.players[1].reserve = { ...emptyBag(), wheat: 2 };
+    s.pendingTrade = { from: 'p0', to: 'p1', give: { wood: 2 }, get: { wheat: 1 } };
+    expect(answerTrade(viewFor(s, 'p1'))).toMatchObject({ type: 'respondTrade', accept: true });
+  });
+});

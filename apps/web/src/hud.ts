@@ -93,10 +93,12 @@ export function renderGame(root: HTMLElement, view: GameView, ui: UI, winnerStat
   const board = h('div', { class: 'card' }, h('h3', {}, 'Joueurs'),
     ...view.players.map((p, i) => h('div', {}, h('span', { class: 'dot', style: `background:${PLAYER_COLORS[i]}` }), `${p.name} (${PEOPLES[p.peopleId].name}) — ${tileCount(p.id)} cases · ${bagText(p.reserve)} · ${p.troopsInReserve} troupes`)));
 
-  const log = h('div', { class: 'card' }, h('h3', {}, 'Journal'), h('div', { class: 'log' }, ...[...ui.notices, ...view.log].slice(-14).reverse().map((l) => h('div', {}, l))));
+  const log = h('div', { class: 'card' }, h('h3', {}, 'Journal'), h('div', { class: 'log' },
+    ...ui.notices.slice(-3).reverse().map((l) => h('div', {}, h('b', {}, l))),
+    ...view.log.slice(-14).reverse().map((l) => h('div', {}, l))));
   const err = h('div', { class: 'err', id: 'error' }, ui.error);
 
-  const side = h('div', { class: 'side' }, top, mine, err, selCard, bank, tradePanel(view, (to, give, get) => act({ type: 'proposeTrade', to, give, get } as never)), decline, board, log);
+  const side = h('div', { class: 'side' }, top, mine, err, selCard, bank, tradePanel(view, myTurn, (to, give, get) => act({ type: 'proposeTrade', to, give, get } as never)), decline, board, log);
   if (view.finished && winnerState) {
     const w = view.players.find((p) => p.id === winnerState.winner)!;
     side.prepend(h('div', { class: 'card' }, h('h3', {}, `Victoire de ${w.name} !`),

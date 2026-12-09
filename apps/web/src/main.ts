@@ -23,9 +23,9 @@ function startGame(cfg: SetupConfig): void {
     const el = document.getElementById('timer');
     if (el) { el.textContent = `${n} s`; el.classList.toggle('low', n <= 5); }
   }, () => {
-    const err = controller.dispatch({ type: 'timeout', player: 'human' });
-    if (err) error = err;
     selected = null;
+    error = controller.dispatch({ type: 'timeout', player: 'human' }) ?? '';
+    if (error) render();
   });
 
   const ui: UI = {
@@ -35,9 +35,11 @@ function startGame(cfg: SetupConfig): void {
     get secondsLeft() { return left; }, set secondsLeft(v) { left = v; },
     onSelect: (hex) => { selected = hex; error = ''; render(); },
     onAction: (a: Action) => {
-      error = controller.dispatch(a) ?? '';
-      if (!error && (a.type === 'endTurn' || a.type === 'decline')) selected = null;
-      if (error) render();
+      const keep = selected;
+      error = '';
+      if (a.type === 'endTurn' || a.type === 'decline') selected = null;
+      const err = controller.dispatch(a);
+      if (err) { error = err; selected = keep; render(); }
     },
     onReplay: () => { timer.stop(); showSetup(root, startGame); },
   };

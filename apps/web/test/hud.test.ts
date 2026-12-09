@@ -39,4 +39,16 @@ describe('HUD', () => {
     renderGame(root, c.view, mkUI());
     expect([...root.querySelectorAll('button')].find((b) => b.textContent === 'Fin de tour')!.disabled).toBe(true);
   });
+  it('les notices restent visibles même avec un journal long', () => {
+    const c = controller(); c.state = { ...c.state, log: Array.from({ length: 30 }, (_, i) => `ligne ${i}`) };
+    const root = document.createElement('div');
+    renderGame(root, c.view, mkUI({ notices: ['IA refuse l\'échange'] }));
+    expect(root.textContent).toContain("IA refuse l'échange");
+  });
+  it('le bouton Proposer est désactivé hors de mon tour', () => {
+    const c = controller(); c.state = { ...c.state, current: 1 };
+    const root = document.createElement('div');
+    renderGame(root, c.view, mkUI());
+    expect([...root.querySelectorAll('button')].find((b) => b.textContent === 'Proposer')!.disabled).toBe(true);
+  });
 });

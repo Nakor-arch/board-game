@@ -2,7 +2,7 @@ import { applyAction } from './actions';
 import type { Action } from './actions';
 import { bagTotal } from './economy';
 import { PEOPLES, PEOPLE_IDS } from './peoples';
-import { TERRAIN_DEFENSE, emptyBag } from './types';
+import { RESOURCES, TERRAIN_DEFENSE, emptyBag } from './types';
 import type { GameState, Hex } from './types';
 import type { GameView } from './view';
 
@@ -79,6 +79,9 @@ export function answerTrade(view: GameView): Action {
   const me = view.me;
   const refuse: Action = { type: 'respondTrade', player: me, accept: false };
   if (!offer || offer.to !== me) return refuse;
+  // Le coffre du proposant nous est caché : on lui suppose de quoi payer et le moteur tranchera.
+  const from = s.players.find((p) => p.id === offer.from);
+  if (from) for (const r of RESOURCES) from.reserve[r] += offer.give[r] ?? 0;
   const accept: Action = { type: 'respondTrade', player: me, accept: true, bonusResource: 'wheat' };
   const fair = bagTotal(offer.give) >= bagTotal(offer.get);
   return fair && legal(s, accept) ? accept : refuse;

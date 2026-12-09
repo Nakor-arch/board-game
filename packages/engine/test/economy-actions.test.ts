@@ -127,3 +127,37 @@ describe('règles générales', () => {
     expect(JSON.stringify(s)).toBe(before);
   });
 });
+
+describe('validation des entrées (revue finale)', () => {
+  it('refuse une ressource inconnue partout', () => {
+    const s = game();
+    for (const a of [
+      { type: 'bankTrade', player: 'p0', give: 'gold', get: 'iron' },
+      { type: 'bankTrade', player: 'p0', give: 'wood', get: 'gold' },
+      { type: 'moveResources', player: 'p0', resource: 'gold', amount: 1 },
+    ] as unknown as Parameters<typeof applyAction>[1][]) expect(applyAction(s, a).ok).toBe(false);
+  });
+  it('refuse un bonusResource inconnu', () => {
+    const s = game();
+    for (const t of s.tiles) { t.owner = null; }
+    tileAt(s, 0, 0).owner = 'p0'; tileAt(s, 1, 0).owner = 'p1';
+    const n = ok(s, { type: 'proposeTrade', player: 'p0', to: 'p1', give: { wood: 1 }, get: { wheat: 1 } });
+    expect(applyAction(n, { type: 'respondTrade', player: 'p1', accept: true, bonusResource: 'gold' as never }).ok).toBe(false);
+  });
+  it('refuse les quantités non entières ou clés inconnues dans une offre', () => {
+    const s = game();
+    for (const t of s.tiles) { t.owner = null; }
+    tileAt(s, 0, 0).owner = 'p0'; tileAt(s, 1, 0).owner = 'p1';
+    for (const [give, get] of [[{ wood: 1.5 }, { wheat: 1 }], [{ wood: 1 }, { wheat: 0.5 }], [{ gold: 1 }, { wheat: 1 }]] as const)
+      expect(applyAction(s, { type: 'proposeTrade', player: 'p0', to: 'p1', give: give as never, get: get as never }).ok).toBe(false);
+  });
+  it("l'offre ne partage pas de référence avec l'appelant", () => {
+    const s = game();
+    for (const t of s.tiles) { t.owner = null; }
+    tileAt(s, 0, 0).owner = 'p0'; tileAt(s, 1, 0).owner = 'p1';
+    const give = { wood: 1 };
+    const n = ok(s, { type: 'proposeTrade', player: 'p0', to: 'p1', give, get: { wheat: 1 } });
+    give.wood = 99;
+    expect(n.pendingTrade!.give.wood).toBe(1);
+  });
+});
