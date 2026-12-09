@@ -2,6 +2,7 @@ import { generateBoard, hexKey } from './board';
 import { addBag, produceFor } from './economy';
 import { PEOPLE_IDS } from './peoples';
 import { nextRandom } from './rng';
+import { updateExplored } from './vision';
 import { MAX_ROUNDS, emptyBag } from './types';
 import type { Difficulty, GameState, PeopleId, PlayerState } from './types';
 
@@ -31,8 +32,9 @@ export function newGame(opts: { seed: number; players: PlayerSetup[]; difficulty
   });
   const state: GameState = {
     rng, tiles, players, round: 1, maxRounds: MAX_ROUNDS, current: 0,
-    difficulty: opts.difficulty, pendingTrade: null, finished: false, log: [],
+    difficulty: opts.difficulty, pendingTrade: null, finished: false, log: [], explored: {},
   };
+  updateExplored(state);
   state.players[0].reserve = addBag(state.players[0].reserve, produceFor(state, players[0].id));
   return state;
 }

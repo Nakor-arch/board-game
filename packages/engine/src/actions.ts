@@ -3,6 +3,7 @@ import { currentPlayer } from './ctx';
 import * as eco from './handlers-economy';
 import { attack, expand } from './combat';
 import { decline, endTurn } from './turn';
+import { updateExplored } from './vision';
 
 export type Action =
   | { type: 'moveResources'; player: PlayerId; resource: Resource; amount: number }
@@ -48,5 +49,7 @@ export function applyAction(state: GameState, action: Action): Result {
   const handler = handlers[action.type];
   if (!handler) return { ok: false, error: 'Action inconnue' };
   const error = handler(s, action);
-  return error ? { ok: false, error } : { ok: true, state: s };
+  if (error) return { ok: false, error };
+  updateExplored(s);
+  return { ok: true, state: s };
 }

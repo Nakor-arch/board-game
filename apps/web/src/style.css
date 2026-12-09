@@ -30,3 +30,17 @@ input[type=number] { width:60px; }
 .muted { color:var(--muted); }
 table.res td { padding:2px 8px 2px 0; }
 @media (max-width:900px) { .game { grid-template-columns:1fr; } }
+.board-wrap polygon.inactive { opacity:.4; filter:grayscale(.8); cursor:default; }
+.board-wrap polygon.hidden { opacity:.55; }
+.board-wrap polygon.opt-take { stroke:#16a34a; stroke-width:5; }
+.board-wrap polygon.opt-attack { stroke:#dc2626; stroke-width:5; }
+.board-wrap polygon.opt-poor { stroke-dasharray:6 4; opacity:.8; }
+.board-wrap text.hint { font-size:12px; fill:#14532d; font-weight:600; }
+.actions { display:grid; gap:6px; }
+.action { display:grid; grid-template-columns:auto 1fr; gap:8px; align-items:center; }
+.action .why { color:var(--muted); font-size:.85rem; }
+.action button:disabled { opacity:.45; }
+.pill { display:inline-block; padding:1px 8px; border-radius:999px; font-size:.8rem; border:1px solid var(--line); }
+.pill.take { border-color:#16a34a; color:#166534; }
+.pill.attack { border-color:#dc2626; color:#991b1b; }
+details.card > summary { cursor:pointer; font-weight:700; }

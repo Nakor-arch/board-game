@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from 'vitest';
-import { newGame, viewFor } from '@boardgame/engine';
+import { newGame, tileOptions, viewFor } from '@boardgame/engine';
 import { hexToPixel, renderBoard } from '../src/boardView';
 import { showSetup } from '../src/setup';
 
@@ -20,6 +20,30 @@ describe('boardView', () => {
     expect(svg.querySelectorAll('polygon[data-owner="a"]').length).toBe(1);
     (polys[3] as unknown as HTMLElement).dispatchEvent(new Event('click'));
     expect(onClick).toHaveBeenCalledWith(s.tiles[3].hex);
+  });
+});
+
+describe('brouillard et actions sur le plateau', () => {
+  const mk = () => {
+    const s = newGame({ seed: 1, difficulty: 'normal', players: [{ id: 'a', name: 'A', isAI: false }, { id: 'b', name: 'B', isAI: true }] });
+    s.players[0].troopsInReserve = 3;
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    const v = viewFor(s, 'a');
+    renderBoard(svg, v, () => {}, null, tileOptions(v));
+    return { svg, v };
+  };
+  it('les cases inconnues sont grisées avec un point d’interrogation et sans terrain', () => {
+    const { svg } = mk();
+    const hidden = svg.querySelectorAll('polygon[data-known="hidden"]');
+    expect(hidden.length).toBeGreaterThan(40);
+    for (const p of hidden) { expect(p.getAttribute('data-terrain')).toBeNull(); expect(p.classList.contains('inactive')).toBe(true); }
+    expect([...svg.querySelectorAll('text')].some((t) => t.textContent === '?')).toBe(true);
+  });
+  it('les cases prenables sont mises en avant, les autres sont grisées', () => {
+    const { svg, v } = mk();
+    expect(svg.querySelectorAll('polygon.opt-take').length).toBe(tileOptions(v).length);
+    expect(svg.querySelectorAll('polygon.opt-take').length).toBeGreaterThan(0);
+    expect(svg.querySelectorAll('polygon.inactive').length).toBe(61 - 1 - svg.querySelectorAll('polygon.opt-take').length);
   });
 });
 

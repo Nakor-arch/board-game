@@ -3,6 +3,7 @@ import { addBag, produceFor } from './economy';
 import { currentPlayer } from './ctx';
 import type { Handler } from './ctx';
 import { PEOPLE_IDS } from './peoples';
+import { visibleKeys } from './vision';
 import type { GameState, Hex, PeopleId } from './types';
 
 export const endTurn: Handler<unknown> = (s: GameState) => {
@@ -31,7 +32,8 @@ export const decline: Handler<{ newPeople: PeopleId; startHex: Hex }> = (s, a) =
   if (!PEOPLE_IDS.includes(a.newPeople)) return 'Peuple inconnu';
   if (a.newPeople === p.peopleId || s.players.some((x) => x.id !== p.id && x.peopleId === a.newPeople)) return 'Ce peuple est déjà pris';
   const start = s.tiles.find((t) => hexKey(t.hex) === hexKey(a.startHex));
-  if (!start || start.owner) return 'La case de départ doit être neutre';
+  if (!start || !visibleKeys(s, p.id).has(hexKey(start.hex))) return 'Choisissez une case visible';
+  if (start.owner) return 'La case de départ doit être neutre';
   for (const t of s.tiles) if (t.owner === p.id) { t.declined = true; t.troops = 1; }
   p.troopsInReserve = 0;
   p.declinedCount += 1;

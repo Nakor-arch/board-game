@@ -51,4 +51,20 @@ describe('HUD', () => {
     renderGame(root, c.view, mkUI());
     expect([...root.querySelectorAll('button')].find((b) => b.textContent === 'Proposer')!.disabled).toBe(true);
   });
+  it('affiche la raison quand une action est impossible', () => {
+    const c = controller(); c.state.players[0].reserve = { wood: 0, wheat: 0, stone: 0, iron: 0 }; c.state.players[0].vault = { wood: 0, wheat: 0, stone: 0, iron: 0 };
+    const root = document.createElement('div');
+    renderGame(root, c.view, mkUI());
+    const recruit = [...root.querySelectorAll('.action')].find((a) => a.textContent!.includes('Recruter'))!;
+    expect(recruit.querySelector('button')!.disabled).toBe(true);
+    expect(recruit.querySelector('.why')!.textContent).toMatch(/\S/);
+  });
+  it('compte les cases à prendre et masque banque et échange dans des menus repliés', () => {
+    const root = document.createElement('div');
+    renderGame(root, controller().view, mkUI());
+    expect(root.textContent).toMatch(/\d+ case\(s\) à prendre/);
+    const closed = [...root.querySelectorAll('details')].filter((d) => !d.open).map((d) => d.querySelector('summary')!.textContent);
+    expect(closed.join('|')).toContain('Banque');
+    expect(closed.join('|')).toContain('Échanger avec un voisin');
+  });
 });

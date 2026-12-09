@@ -2,17 +2,10 @@ import { applyAction } from './actions';
 import type { Action } from './actions';
 import { bagTotal } from './economy';
 import { PEOPLES, PEOPLE_IDS } from './peoples';
-import { RESOURCES, TERRAIN_DEFENSE, emptyBag } from './types';
+import { RESOURCES, TERRAIN_DEFENSE } from './types';
 import type { GameState, Hex } from './types';
 import type { GameView } from './view';
-
-/** Reconstitue un état jouable à partir d'une vue (coffres adverses vides, rng nul) pour tester la légalité. */
-function stateFromView(view: GameView): GameState {
-  const players = view.players.map((p) => ({ ...p, vault: p.vault ?? emptyBag() }));
-  const { me: _me, ...rest } = view;
-  void _me;
-  return { ...structuredClone(rest), players: structuredClone(players), rng: 0, current: players.findIndex((p) => p.id === view.me) };
-}
+import { stateFromView } from './fromView';
 
 const legal = (s: GameState, a: Action): boolean => applyAction(s, a).ok;
 
@@ -63,7 +56,8 @@ export function chooseAction(view: GameView): Action {
   // 4. Déclin tardif, pour les points.
   if (s.round >= 10 && player.declinedCount < 3 && !player.usedDeclineThisTurn) {
     const free = PEOPLE_IDS.find((id) => id !== player.peopleId && !s.players.some((p) => p.peopleId === id));
-    const start = s.tiles.find((t) => !t.owner);
+    const seen = new Set(view.tiles.filter((t) => t.known === 'visible').map((t) => `${t.hex.q},${t.hex.r}`));
+    const start = s.tiles.find((t) => !t.owner && seen.has(`${t.hex.q},${t.hex.r}`));
     if (free && start) {
       const a: Action = { type: 'decline', player: me, newPeople: free, startHex: start.hex };
       if (legal(s, a)) return a;

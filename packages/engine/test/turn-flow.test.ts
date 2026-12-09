@@ -4,7 +4,13 @@ import { computeScores, winnerOf } from '../src/scoring';
 import { PEOPLE_IDS } from '../src/peoples';
 import { emptyBag } from '../src/types';
 import type { GameState } from '../src/types';
+import { hexKey, neighbors } from '../src/board';
 import { mkGame, tileAt } from './helpers';
+
+const near = (s: GameState, id = 'p0') => {
+  const mine = s.tiles.find((t) => t.owner === id)!.hex;
+  return neighbors(mine).find((h) => s.tiles.some((t) => hexKey(t.hex) === hexKey(h) && !t.owner))!;
+};
 
 const ok = (s: GameState, a: Parameters<typeof applyAction>[1]) => {
   const r = applyAction(s, a);
@@ -54,23 +60,24 @@ describe('déclin', () => {
     const s = mkGame(2);
     const mine = s.tiles.find((t) => t.owner === 'p0')!;
     s.players[0].troopsInReserve = 5; const res = { ...s.players[0].reserve };
-    const n = ok(s, { type: 'decline', player: 'p0', newPeople: free(s), startHex: { q: 0, r: 0 } });
+    const start = near(s);
+    const n = ok(s, { type: 'decline', player: 'p0', newPeople: free(s), startHex: start });
     const old = n.tiles.find((t) => t.hex.q === mine.hex.q && t.hex.r === mine.hex.r)!;
     expect(old.owner).toBe('p0'); expect(old.declined).toBe(true); expect(old.troops).toBe(1);
     expect(n.players[0].troopsInReserve).toBe(0);
     expect(n.players[0].reserve).toEqual(res);
     expect(n.players[0].declinedCount).toBe(1);
-    expect(tileAt(n, 0, 0).owner).toBe('p0'); expect(tileAt(n, 0, 0).declined).toBe(false);
+    expect(tileAt(n, start.q, start.r).owner).toBe('p0'); expect(tileAt(n, start.q, start.r).declined).toBe(false);
   });
   it('un seul déclin par tour', () => {
     const s = mkGame(2);
-    const n = ok(s, { type: 'decline', player: 'p0', newPeople: free(s), startHex: { q: 0, r: 0 } });
-    expect(applyAction(n, { type: 'decline', player: 'p0', newPeople: n.players[1].peopleId, startHex: { q: 1, r: 0 } }).ok).toBe(false);
+    const n = ok(s, { type: 'decline', player: 'p0', newPeople: free(s), startHex: near(s) });
+    expect(applyAction(n, { type: 'decline', player: 'p0', newPeople: n.players[1].peopleId, startHex: near(n) }).ok).toBe(false);
   });
   it('refuse sans peuple libre, case occupée ou inexistante, sans effet', () => {
     const s = mkGame(2);
     const before = JSON.stringify(s);
-    expect(applyAction(s, { type: 'decline', player: 'p0', newPeople: s.players[1].peopleId, startHex: { q: 0, r: 0 } }).ok).toBe(false);
+    expect(applyAction(s, { type: 'decline', player: 'p0', newPeople: s.players[1].peopleId, startHex: near(s) }).ok).toBe(false);
     expect(applyAction(s, { type: 'decline', player: 'p0', newPeople: free(s), startHex: s.tiles.find((t) => t.owner === 'p1')!.hex }).ok).toBe(false);
     expect(applyAction(s, { type: 'decline', player: 'p0', newPeople: free(s), startHex: { q: 9, r: 9 } }).ok).toBe(false);
     expect(JSON.stringify(s)).toBe(before);

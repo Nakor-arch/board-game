@@ -42,6 +42,8 @@ export type GameState = {
   pendingTrade: TradeOffer | null;
   finished: boolean;
   log: string[];
+  /** Cases déjà découvertes par chaque joueur (clés "q,r"). */
+  explored: Record<PlayerId, string[]>;
 };
 
 export const emptyBag = (): Bag => ({ wood: 0, wheat: 0, stone: 0, iron: 0 });
