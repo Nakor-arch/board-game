@@ -1,0 +1,60 @@
+import { TURN_SECONDS, computeScores, newGame, winnerOf } from '@boardgame/engine';
+import type { Action, Hex } from '@boardgame/engine';
+import { GameController } from './controller';
+import { renderGame } from './hud';
+import type { UI } from './hud';
+import { showSetup } from './setup';
+import type { SetupConfig } from './setup';
+import { createTurnTimer } from './timer';
+
+const root = document.getElementById('app')!;
+
+function startGame(cfg: SetupConfig): void {
+  const players = [{ id: 'human', name: cfg.name, isAI: false }, ...Array.from({ length: cfg.aiCount }, (_, i) => ({ id: `ai${i}`, name: `IA ${i + 1}`, isAI: true }))];
+  const controller = new GameController(newGame({ seed: cfg.seed, players, difficulty: cfg.difficulty }), 'human');
+  const seconds = TURN_SECONDS[cfg.difficulty];
+  let selected: Hex | null = null;
+  let error = '';
+  let left = seconds;
+  let turnKey = '';
+
+  const timer = createTurnTimer(seconds, (n) => {
+    left = n;
+    const el = document.getElementById('timer');
+    if (el) { el.textContent = `${n} s`; el.classList.toggle('low', n <= 5); }
+  }, () => {
+    const err = controller.dispatch({ type: 'timeout', player: 'human' });
+    if (err) error = err;
+    selected = null;
+  });
+
+  const ui: UI = {
+    get selected() { return selected; }, set selected(v) { selected = v; },
+    get error() { return error; }, set error(v) { error = v; },
+    notices: controller.notices,
+    get secondsLeft() { return left; }, set secondsLeft(v) { left = v; },
+    onSelect: (hex) => { selected = hex; error = ''; render(); },
+    onAction: (a: Action) => {
+      error = controller.dispatch(a) ?? '';
+      if (!error && (a.type === 'endTurn' || a.type === 'decline')) selected = null;
+      if (error) render();
+    },
+    onReplay: () => { timer.stop(); showSetup(root, startGame); },
+  };
+
+  function render(): void {
+    const view = controller.view;
+    const key = `${view.round}:${view.current}:${view.finished}`;
+    const myTurn = !view.finished && view.players[view.current].id === 'human';
+    if (key !== turnKey) {
+      turnKey = key;
+      timer.stop();
+      if (myTurn) timer.start();
+    }
+    renderGame(root, view, ui, view.finished ? { scores: computeScores(controller.state), winner: winnerOf(controller.state) } : undefined);
+  }
+  controller.subscribe(render);
+  render();
+}
+
+showSetup(root, startGame);

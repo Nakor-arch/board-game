@@ -1,0 +1,32 @@
+:root { --bg:#eef2f1; --panel:#fff; --ink:#14262b; --muted:#53686d; --line:#d3dedc; --accent:#0f766e; font-family: system-ui, sans-serif; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); }
+button { font:inherit; padding:6px 12px; border:1px solid var(--line); background:var(--panel); border-radius:6px; cursor:pointer; }
+button:hover:not(:disabled) { border-color:var(--accent); }
+button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+button:disabled { opacity:.5; cursor:default; }
+input, select { font:inherit; padding:5px 8px; border:1px solid var(--line); border-radius:6px; }
+input[type=number] { width:60px; }
+.setup { max-width:420px; margin:60px auto; background:var(--panel); padding:24px; border-radius:10px; border:1px solid var(--line); display:grid; gap:14px; }
+.setup h1 { margin:0; }
+.setup label { display:grid; gap:4px; font-weight:600; }
+.game { display:grid; grid-template-columns:minmax(0,1fr) 360px; gap:12px; padding:12px; min-height:100vh; }
+.board-wrap { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:8px; }
+.board-wrap svg { width:100%; height:auto; max-height:88vh; }
+.board-wrap polygon { stroke:#fff; stroke-width:1; cursor:pointer; }
+.board-wrap polygon[data-owner]:not([data-owner=""]) { stroke-width:4; }
+.board-wrap polygon.selected { stroke:#000 !important; stroke-width:5; }
+.board-wrap text { pointer-events:none; font-size:14px; font-weight:700; text-anchor:middle; fill:#111; paint-order:stroke; stroke:#fff; stroke-width:3px; }
+.side { display:grid; gap:10px; align-content:start; }
+.card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+.card h3 { margin:0 0 6px; font-size:1rem; }
+.top { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+.timer { font-size:1.6rem; font-weight:700; font-variant-numeric:tabular-nums; }
+.timer.low { color:#b3261e; }
+.row { display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin:4px 0; }
+.err { color:#b3261e; min-height:1.2em; font-size:.9rem; }
+.log { max-height:150px; overflow:auto; font-size:.85rem; color:var(--muted); }
+.dot { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:4px; }
+.muted { color:var(--muted); }
+table.res td { padding:2px 8px 2px 0; }
+@media (max-width:900px) { .game { grid-template-columns:1fr; } }
