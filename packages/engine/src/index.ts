@@ -7,3 +7,5 @@ export * from './game';
 export * from './actions';
 export * from './combat';
 export * from './scoring';
+export * from './view';
+export * from './ai';
