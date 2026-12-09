@@ -1,6 +1,7 @@
 import type { Bag, GameState, Hex, PeopleId, PlayerId, Resource } from './types';
 import { currentPlayer } from './ctx';
 import * as eco from './handlers-economy';
+import { attack, expand } from './combat';
 
 export type Action =
   | { type: 'moveResources'; player: PlayerId; resource: Resource; amount: number }
@@ -23,6 +24,8 @@ const handlers: Record<string, (s: GameState, a: any) => string | null> = {
   bankTrade: eco.bankTrade,
   proposeTrade: eco.proposeTrade,
   respondTrade: eco.respondTrade,
+  expand,
+  attack,
 };
 
 export function registerHandler(type: Action['type'], fn: (s: GameState, a: never) => string | null): void {
