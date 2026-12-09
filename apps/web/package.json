@@ -1,0 +1,8 @@
+{
+  "name": "@boardgame/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "dev": "vite", "build": "tsc --noEmit -p . && vite build" },
+  "dependencies": { "@boardgame/engine": "*" }
+}

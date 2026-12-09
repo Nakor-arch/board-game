@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Règles et peuples</title>
+<meta name="claude:search" content="Livret de règles d'un jeu de plateau tour par tour sur grille d'hexagones, inspiré de Catan et Small World. Présente le plateau, les ressources, le déroulé d'un tour, les combats, les échanges, le déclin, le score et six peuples avec leurs pouvoirs. Se lit comme un livret de jeu de société, en français.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Mise en page : colonne de lecture unique, sommaire collant à gauche sur grand écran, cartes de peuples en grille. */
+:root {
+  --bg: #eef2f1;
+  --surface: #ffffff;
+  --ink: #14262b;
+  --muted: #53686d;
+  --line: #d3dedc;
+  --accent: #0f766e;
+  --accent-ink: #ffffff;
+  --display: "Bricolage Grotesque", "Helvetica Neue", Arial, sans-serif;
+  --body: "Figtree", "Helvetica Neue", Arial, sans-serif;
+  --forest: #2f7d3b; --plain: #d4a72c; --hill: #b8643c; --mount: #6b7885;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1a1d; --surface: #152428; --ink: #e6efee; --muted: #9bb0b3; --line: #27393d;
+    --accent: #3cc2b3; --accent-ink: #06201d;
+    --forest: #5fbf6c; --plain: #e6bf4f; --hill: #de8a60; --mount: #9aa7b3;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1a1d; --surface: #152428; --ink: #e6efee; --muted: #9bb0b3; --line: #27393d;
+  --accent: #3cc2b3; --accent-ink: #06201d;
+  --forest: #5fbf6c; --plain: #e6bf4f; --hill: #de8a60; --mount: #9aa7b3;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.6 var(--body); }
+a { color: var(--accent); }
+a:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+h1, h2, h3 { font-family: var(--display); line-height: 1.15; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(2.2rem, 6vw, 3.4rem); font-weight: 700; letter-spacing: -0.02em; }
+h2 { font-size: 1.7rem; font-weight: 700; margin-bottom: 14px; }
+h3 { font-size: 1.15rem; font-weight: 700; }
+p { margin: 0 0 12px; max-width: 68ch; }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
+header.top { padding: 44px 0 28px; border-bottom: 1px solid var(--line); }
+header.top p { color: var(--muted); font-size: 1.15rem; margin-top: 12px; }
+.layout { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 40px; padding: 28px 0 64px; }
+nav.toc { position: sticky; top: 20px; align-self: start; display: flex; flex-direction: column; gap: 4px; font-size: .95rem; }
+nav.toc a { text-decoration: none; color: var(--muted); padding: 5px 10px; border-left: 3px solid var(--line); }
+nav.toc a:hover { color: var(--ink); border-left-color: var(--accent); }
+section { padding: 8px 0 36px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; }
+.note { border-left: 4px solid var(--accent); background: var(--surface); padding: 12px 16px; border-radius: 0 8px 8px 0; max-width: 68ch; }
+.terrain { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin: 14px 0; }
+.terrain .card { display: flex; gap: 14px; align-items: center; padding: 14px; }
+.hex { flex: none; width: 52px; height: 58px; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); background: var(--c); }
+.terrain b { display: block; font-family: var(--display); }
+.terrain small { color: var(--muted); display: block; line-height: 1.4; }
+ol.steps { list-style: none; counter-reset: s; padding: 0; margin: 14px 0; display: grid; gap: 10px; max-width: 68ch; }
+ol.steps li { counter-increment: s; display: grid; grid-template-columns: 34px 1fr; gap: 12px; align-items: start; }
+ol.steps li::before { content: counter(s); width: 34px; height: 34px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font: 700 1rem var(--display); display: grid; place-items: center; }
+table { border-collapse: collapse; width: 100%; font-size: .97rem; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--display); font-weight: 700; color: var(--muted); font-size: .85rem; text-transform: uppercase; letter-spacing: .04em; }
+td.n { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.scroll { overflow-x: auto; }
+.example { background: var(--surface); border: 1px dashed var(--accent); border-radius: 10px; padding: 14px 18px; max-width: 68ch; margin-top: 12px; }
+.example b.t { font-family: var(--display); color: var(--accent); display: block; margin-bottom: 4px; }
+.peoples { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; margin-top: 16px; }
+.people { background: var(--surface); border: 1px solid var(--line); border-top: 6px solid var(--pc); border-radius: 10px; padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 10px; }
+.people header { display: flex; align-items: center; gap: 10px; }
+.people .hex { width: 34px; height: 38px; }
+.people .tag { font-size: .82rem; color: var(--muted); }
+.people dl { margin: 0; display: grid; gap: 8px; }
+.people dt { font: 700 .78rem var(--display); text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.people dd { margin: 0; }
+.pill { display: inline-block; border-radius: 999px; padding: 1px 10px; font-size: .82rem; font-weight: 600; border: 1px solid var(--line); }
+details { margin: 10px 0; }
+summary { cursor: pointer; font-weight: 600; }
+footer { border-top: 1px solid var(--line); padding: 20px 0 40px; color: var(--muted); font-size: .92rem; }
+@media (max-width: 800px) {
+  .layout { grid-template-columns: 1fr; gap: 0; }
+  nav.toc { position: static; flex-direction: row; flex-wrap: wrap; margin-bottom: 12px; }
+  nav.toc a { border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; }
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <h1>Règles et peuples</h1>
+    <p>Un jeu de plateau tour par tour sur hexagones : on étend son territoire comme dans Catan, on choisit un peuple à pouvoir spécial et on le laisse décliner comme dans Small World. Version 1, jouable de 2 à 4, seul contre des IA ou en ligne.</p>
+  </div>
+</header>
+
+<div class="wrap layout">
+  <nav class="toc" aria-label="Sommaire">
+    <a href="#but">But du jeu</a>
+    <a href="#plateau">Plateau et ressources</a>
+    <a href="#tour">Déroulé d'un tour</a>
+    <a href="#chrono">Temps par tour</a>
+    <a href="#combat">Combats</a>
+    <a href="#echanges">Échanges</a>
+    <a href="#declin">Déclin</a>
+    <a href="#score">Fin et score</a>
+    <a href="#peuples">Les six peuples</a>
+    <a href="#modes">Modes de jeu</a>
+    <a href="#equilibrage">À équilibrer</a>
+  </nav>
+
+  <main>
+    <section id="but">
+      <h2>But du jeu</h2>
+      <p>Chacun dirige un peuple qui part d'une case sur le plateau. Pendant 12 tours, on récolte des ressources, on recrute des troupes et on prend des cases. Quand le territoire de deux joueurs se touche, on peut marchander ou se battre. À la fin du douzième tour, le joueur qui a le plus de points gagne.</p>
+      <div class="note">Les chiffres de cette page sont ceux de la v1. Ils servent de point de départ et seront ajustés en jouant.</div>
+    </section>
+
+    <section id="plateau">
+      <h2>Plateau et ressources</h2>
+      <p>Le plateau est une grille d'hexagones. Chaque case a un terrain, qui donne une ressource et une difficulté de conquête. Les départs des joueurs sont fixes et éloignés les uns des autres.</p>
+      <div class="terrain">
+        <div class="card"><span class="hex" style="--c: var(--forest)"></span><div><b>Forêt</b><small>Produit du bois<br>Défense : 1</small></div></div>
+        <div class="card"><span class="hex" style="--c: var(--plain)"></span><div><b>Plaine</b><small>Produit du blé<br>Défense : 0</small></div></div>
+        <div class="card"><span class="hex" style="--c: var(--hill)"></span><div><b>Colline</b><small>Produit de la pierre<br>Défense : 1</small></div></div>
+        <div class="card"><span class="hex" style="--c: var(--mount)"></span><div><b>Montagne</b><small>Produit du fer<br>Défense : 2</small></div></div>
+      </div>
+      <p>Chaque case possédée rapporte <b>1 ressource</b> de son type au début de votre tour. Votre réserve est <b>visible de tous</b>, sauf ce que vous cachez dans votre <b>coffre-fort</b>.</p>
+      <p><b>Coffre-fort.</b> Il contient jusqu'à 6 ressources au total. À votre tour, vous déplacez librement des ressources entre la réserve visible et le coffre. Les autres joueurs voient votre réserve visible, mais pas le contenu du coffre ni son remplissage. Les ressources du coffre se dépensent et s'échangent comme les autres, et comptent pour le score. De quoi bluffer : annoncer qu'on est à sec alors qu'on a de quoi payer, ou l'inverse.</p>
+      <p>Les troupes sont posées sur les cases. Une case possédée porte toujours au moins 1 troupe, sinon elle redevient neutre.</p>
+    </section>
+
+    <section id="tour">
+      <h2>Déroulé d'un tour</h2>
+      <p>Les joueurs jouent l'un après l'autre. À votre tour, dans cet ordre :</p>
+      <ol class="steps">
+        <li><div><b>Production.</b> Chaque case que vous possédez vous donne sa ressource.</div></li>
+        <li><div><b>Échanges.</b> Vous pouvez échanger avec un voisin, ou avec la banque.</div></li>
+        <li><div><b>Recrutement.</b> Une troupe coûte 1 blé et 1 bois. Les nouvelles troupes arrivent dans votre réserve.</div></li>
+        <li><div><b>Expansion et combats.</b> Vous placez des troupes de votre réserve sur une case adjacente à votre territoire. Une case neutre se prend en y posant plus de troupes que sa défense. Une case voisine tenue par un adversaire se prend par un combat.</div></li>
+        <li><div><b>Fin de tour.</b> Le joueur suivant commence.</div></li>
+      </ol>
+      <table>
+        <thead><tr><th>Action</th><th>Coût</th></tr></thead>
+        <tbody>
+          <tr><td>Recruter une troupe</td><td class="n">1 blé + 1 bois</td></tr>
+          <tr><td>Prendre une case neutre</td><td class="n">plus de troupes posées que la défense du terrain</td></tr>
+          <tr><td>Échanger avec la banque</td><td class="n">4 ressources identiques contre 1 au choix</td></tr>
+          <tr><td>Mettre son peuple en déclin</td><td class="n">gratuit, 1 fois par tour</td></tr>
+        </tbody>
+      </table>
+      <p style="margin-top:12px">Le fer sert à renforcer les troupes : 2 fers dépensés avant un combat donnent +1 à votre jet.</p>
+    </section>
+
+    <section id="chrono">
+      <h2>Temps par tour</h2>
+      <p>Chaque tour est chronométré. Le niveau de difficulté se choisit au lancement de la partie et vaut pour tous les joueurs :</p>
+      <table>
+        <thead><tr><th>Niveau</th><th>Temps par tour</th></tr></thead>
+        <tbody>
+          <tr><td>Facile</td><td class="n">45 secondes</td></tr>
+          <tr><td>Normal</td><td class="n">30 secondes</td></tr>
+          <tr><td>Rapide</td><td class="n">20 secondes</td></tr>
+          <tr><td>Hardcore</td><td class="n">10 secondes</td></tr>
+        </tbody>
+      </table>
+      <p style="margin-top:12px">Quand le temps est écoulé, votre tour se termine tout seul. Ce que vous avez déjà fait reste acquis. Le chrono est visible de tous, et en ligne c'est le serveur qui garde le temps.</p>
+    </section>
+
+    <section id="combat">
+      <h2>Combats</h2>
+      <p>On ne peut attaquer qu'un joueur dont une case touche votre territoire. L'attaquant choisit la case visée et combien de troupes il engage, au moins 1.</p>
+      <ol class="steps">
+        <li><div>L'attaquant lance un dé à 6 faces et ajoute le nombre de troupes engagées.</div></li>
+        <li><div>Le défenseur lance un dé à 6 faces et ajoute les troupes de la case, plus la défense du terrain.</div></li>
+        <li><div>Le plus gros total gagne. En cas d'égalité, le défenseur gagne.</div></li>
+        <li><div>Les troupes engagées par le perdant sont perdues. Le gagnant perd 1 troupe. Si l'attaquant gagne, il prend la case, et ses troupes restantes s'y installent.</div></li>
+      </ol>
+      <div class="example">
+        <b class="t">Exemple</b>
+        Vous engagez 4 troupes contre une colline tenue par 2 troupes (défense 1). Vous faites 3 au dé : 3 + 4 = 7. Votre adversaire fait 5 : 5 + 2 + 1 = 8. Il gagne. Vous perdez vos 4 troupes, il en perd 1 et garde la colline.
+      </div>
+      <p style="margin-top:12px">Le dé est lancé par le serveur en ligne, pour que personne ne puisse tricher.</p>
+    </section>
+
+    <section id="echanges">
+      <h2>Échanges</h2>
+      <p>Seuls deux joueurs voisins peuvent marchander. Un joueur propose « je donne 2 bois contre 1 blé ». L'autre accepte, refuse ou fait une contre-proposition. Un échange accepté est définitif.</p>
+      <p>On peut proposer des échanges à tout moment pendant la phase d'échanges de son propre tour, sans limite. La banque reste disponible pour tous, même sans voisin, au taux de 4 contre 1.</p>
+    </section>
+
+    <section id="declin">
+      <h2>Déclin</h2>
+      <p>Quand votre peuple s'essouffle, mettez-le en déclin. Une fois par tour au maximum :</p>
+      <ul>
+        <li>Vous gardez toutes vos cases, qui comptent toujours pour le score.</li>
+        <li>Vous perdez vos troupes, sauf 1 par case qui sert de garnison. Vos ressources en réserve restent à vous.</li>
+        <li>Les cases d'un peuple en déclin produisent moitié moins : on divise le total de chaque ressource par 2, arrondi à l'inférieur.</li>
+        <li>Un peuple en déclin ne recrute plus et n'attaque plus : ses garnisons se contentent de défendre.</li>
+        <li>Vous choisissez immédiatement un nouveau peuple parmi ceux que personne n'utilise, et il démarre sur une case neutre de votre choix.</li>
+      </ul>
+      <p>Décliner trop tôt vous prive de votre force, trop tard vous laisse sans élan. C'est le moment à choisir.</p>
+    </section>
+
+    <section id="score">
+      <h2>Fin et score</h2>
+      <p>La partie s'arrête à la fin du douzième tour de chaque joueur. Le score se calcule ainsi :</p>
+      <table>
+        <tbody>
+          <tr><td>Chaque case possédée</td><td class="n">1 point</td></tr>
+          <tr><td>Chaque groupe de 4 ressources en réserve</td><td class="n">1 point</td></tr>
+          <tr><td>Chaque peuple mis en déclin (maximum 3)</td><td class="n">2 points</td></tr>
+        </tbody>
+      </table>
+      <p style="margin-top:12px">En cas d'égalité, celui qui possède le plus de cases gagne.</p>
+    </section>
+
+    <section id="peuples">
+      <h2>Les six peuples</h2>
+      <p>Chaque peuple a un pouvoir qui change la façon de jouer, et une faiblesse. Une fois le peuple choisi, il reste celui du joueur jusqu'à son déclin. En ligne, les peuples sont tirés au sort au départ.</p>
+      <div class="peoples">
+
+        <article class="people" style="--pc: var(--forest)">
+          <header><span class="hex" style="--c: var(--forest)"></span><div><h3>Sylvains</h3><div class="tag">Peuple des forêts · expansion</div></div></header>
+          <dl>
+            <div><dt>Pouvoir</dt><dd>Les forêts rapportent 2 bois au lieu de 1. Leur défense de terrain est ignorée quand ils les conquièrent.</dd></div>
+            <div><dt>Faiblesse</dt><dd>Les montagnes ne leur rapportent aucune ressource.</dd></div>
+            <div><dt>Style de jeu</dt><dd>S'étendre vite à travers les forêts et recruter sans compter.</dd></div>
+          </dl>
+        </article>
+
+        <article class="people" style="--pc: var(--plain)">
+          <header><span class="hex" style="--c: var(--plain)"></span><div><h3>Fermiers</h3><div class="tag">Peuple des plaines · économie</div></div></header>
+          <dl>
+            <div><dt>Pouvoir</dt><dd>Les plaines rapportent 2 blé au lieu de 1. Une troupe ne coûte qu'1 blé, sans bois.</dd></div>
+            <div><dt>Faiblesse</dt><dd>Jet de combat réduit de 1 en attaque.</dd></div>
+            <div><dt>Style de jeu</dt><dd>Armée nombreuse et bon marché, mais peu agressive : on prend des cases neutres et on défend.</dd></div>
+          </dl>
+        </article>
+
+        <article class="people" style="--pc: var(--mount)">
+          <header><span class="hex" style="--c: var(--mount)"></span><div><h3>Nains</h3><div class="tag">Peuple des monts · défense</div></div></header>
+          <dl>
+            <div><dt>Pouvoir</dt><dd>Les montagnes et les collines rapportent 2 ressources. Leurs défenseurs gagnent +1 au jet sur ces terrains.</dd></div>
+            <div><dt>Faiblesse</dt><dd>Les troupes coûtent 1 fer de plus.</dd></div>
+            <div><dt>Style de jeu</dt><dd>Tenir les hauteurs, produire beaucoup de fer et de pierre, et attendre qu'on vienne les attaquer.</dd></div>
+          </dl>
+        </article>
+
+        <article class="people" style="--pc: var(--hill)">
+          <header><span class="hex" style="--c: var(--hill)"></span><div><h3>Nomades</h3><div class="tag">Peuple des steppes · mobilité</div></div></header>
+          <dl>
+            <div><dt>Pouvoir</dt><dd>Une fois par tour, ils peuvent poser des troupes sur une case située à 2 cases de leur territoire, au lieu d'1.</dd></div>
+            <div><dt>Faiblesse</dt><dd>Leurs cases ne portent jamais plus de 3 troupes.</dd></div>
+            <div><dt>Style de jeu</dt><dd>Sauter par-dessus les obstacles, s'installer sur les cases riches et déborder les voisins.</dd></div>
+          </dl>
+        </article>
+
+        <article class="people" style="--pc: var(--accent)">
+          <header><span class="hex" style="--c: var(--accent)"></span><div><h3>Marchands</h3><div class="tag">Peuple des côtes · échanges</div></div></header>
+          <dl>
+            <div><dt>Pouvoir</dt><dd>La banque leur échange 2 ressources identiques contre 1 au lieu de 4. Chaque échange accepté avec un joueur leur rapporte 1 ressource de leur choix.</dd></div>
+            <div><dt>Faiblesse</dt><dd>Leurs défenseurs perdent 1 au jet de combat.</dd></div>
+            <div><dt>Style de jeu</dt><dd>Négocier avec tout le monde et acheter ce qui manque. Fragile si on les attaque tôt.</dd></div>
+          </dl>
+        </article>
+
+        <article class="people" style="--pc: #a23b4a">
+          <header><span class="hex" style="--c: #a23b4a"></span><div><h3>Orques</h3><div class="tag">Peuple des cendres · conquête</div></div></header>
+          <dl>
+            <div><dt>Pouvoir</dt><dd>+1 au jet quand ils attaquent. Le gagnant d'un combat ne perd aucune troupe.</dd></div>
+            <div><dt>Faiblesse</dt><dd>Chaque troupe coûte 1 blé de plus, et ils échangent à 5 contre 1 avec la banque.</dd></div>
+            <div><dt>Style de jeu</dt><dd>Attaquer tôt et souvent. S'ils ralentissent, ils s'épuisent.</dd></div>
+          </dl>
+        </article>
+
+      </div>
+    </section>
+
+    <section id="modes">
+      <h2>Modes de jeu</h2>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Mode</th><th>Comment on joue</th></tr></thead>
+          <tbody>
+            <tr><td><b>Solo</b></td><td>Vous choisissez le nombre d'IA adverses, de 1 à 3. Elles jouent avec les mêmes règles que vous.</td></tr>
+            <tr><td><b>En ligne</b></td><td>Vous créez une salle et fixez le nombre de places, de 2 à 4. Vous partagez le lien d'invitation. Quand tout le monde est entré, vous lancez la partie. Des places peuvent être tenues par des IA.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p style="margin-top:12px">Dans les deux modes, le niveau de difficulté fixe le temps par tour. En ligne, un joueur absent voit ses tours passer à la fin du chrono, ou une IA prend sa place.</p>
+    </section>
+
+    <section id="equilibrage">
+      <h2>À équilibrer</h2>
+      <p>Ces points sont des choix de départ, à confirmer en jouant :</p>
+      <details>
+        <summary>Valeurs chiffrées</summary>
+        <p>Coût des troupes, nombre de tours, production par case, bonus et malus des peuples : tout est ajustable une fois qu'on a joué quelques parties contre les IA.</p>
+      </details>
+      <details>
+        <summary>Coffre-fort</summary>
+        <p>La capacité de 6 ressources et le fait de cacher aussi le remplissage du coffre sont à tester en jouant.</p>
+      </details>
+      <details>
+        <summary>Bâtiments</summary>
+        <p>Reportés après la v1, comme dans Catan : routes, villages et autres constructions viendront plus tard.</p>
+      </details>
+    </section>
+  </main>
+</div>
+
+<footer>
+  <div class="wrap">Règles de la version 1, à jour du document de conception.</div>
+</footer>
+</body>
+</html>
