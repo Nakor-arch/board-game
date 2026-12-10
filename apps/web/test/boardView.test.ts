@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from 'vitest';
-import { newGame, tileOptions, viewFor } from '@boardgame/engine';
+import { newGame, placementSpots, tileOptions, viewFor } from '@boardgame/engine';
 import { hexToPixel, renderBoard } from '../src/boardView';
 import { showSetup } from '../src/setup';
+
+const two = () => newGame({ seed: 1, players: [{ id: 'a', name: 'A', isAI: false }, { id: 'b', name: 'B', isAI: true }] });
+const svgEl = () => document.createElementNS('http://www.w3.org/2000/svg', 'svg');
 
 describe('boardView', () => {
   it('hexToPixel : origine et distance entre voisins', () => {
@@ -10,53 +13,50 @@ describe('boardView', () => {
     const a = hexToPixel({ q: 0, r: 0 }, 10), b = hexToPixel({ q: 1, r: 0 }, 10);
     expect(Math.hypot(b.x - a.x, b.y - a.y)).toBeCloseTo(10 * Math.sqrt(3));
   });
-  it('rend 61 cases, propriétaire et clic', () => {
-    const s = newGame({ seed: 1, difficulty: 'normal', players: [{ id: 'a', name: 'A', isAI: false }, { id: 'b', name: 'B', isAI: true }] });
-    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    const onClick = vi.fn();
-    renderBoard(svg, viewFor(s, 'a'), onClick);
-    const polys = svg.querySelectorAll('polygon');
-    expect(polys.length).toBe(61);
+  it('dessine la grille 10×10 : 2 cases posées et 98 cases vides', () => {
+    const svg = svgEl();
+    renderBoard(svg, viewFor(two(), 'a'), { onHexClick: () => {} });
+    expect(svg.querySelectorAll('polygon[data-terrain]').length).toBe(2);
+    expect(svg.querySelectorAll('polygon.ghost').length).toBe(98);
     expect(svg.querySelectorAll('polygon[data-owner="a"]').length).toBe(1);
-    (polys[3] as unknown as HTMLElement).dispatchEvent(new Event('click'));
-    expect(onClick).toHaveBeenCalledWith(s.tiles[3].hex);
   });
-});
-
-describe('brouillard et actions sur le plateau', () => {
-  const mk = () => {
-    const s = newGame({ seed: 1, difficulty: 'normal', players: [{ id: 'a', name: 'A', isAI: false }, { id: 'b', name: 'B', isAI: true }] });
-    s.players[0].troopsInReserve = 3;
-    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    const v = viewFor(s, 'a');
-    renderBoard(svg, v, () => {}, null, tileOptions(v));
-    return { svg, v };
-  };
-  it('les cases inconnues sont grisées avec un point d’interrogation et sans terrain', () => {
-    const { svg } = mk();
-    const hidden = svg.querySelectorAll('polygon[data-known="hidden"]');
-    expect(hidden.length).toBeGreaterThan(40);
-    for (const p of hidden) { expect(p.getAttribute('data-terrain')).toBeNull(); expect(p.classList.contains('inactive')).toBe(true); }
-    expect([...svg.querySelectorAll('text')].some((t) => t.textContent === '?')).toBe(true);
+  it('met en avant les emplacements de pose et les rend cliquables', () => {
+    const s = two(); const v = viewFor(s, 'a'); const spots = placementSpots(v.tiles, v.cols, v.rows);
+    const svg = svgEl(); const onHexClick = vi.fn();
+    renderBoard(svg, v, { onHexClick, spots });
+    const polys = svg.querySelectorAll('polygon.spot');
+    expect(polys.length).toBe(spots.length);
+    const first = polys[0] as unknown as HTMLElement;
+    first.dispatchEvent(new Event('click'));
+    expect(onHexClick).toHaveBeenCalledWith({ q: Number(first.getAttribute('data-q')), r: Number(first.getAttribute('data-r')) });
+    expect(spots.some((sp) => sp.q === Number(first.getAttribute('data-q')) && sp.r === Number(first.getAttribute('data-r')))).toBe(true);
   });
-  it('les cases prenables sont mises en avant, les autres sont grisées', () => {
-    const { svg, v } = mk();
-    expect(svg.querySelectorAll('polygon.opt-take').length).toBe(tileOptions(v).length);
-    expect(svg.querySelectorAll('polygon.opt-take').length).toBeGreaterThan(0);
-    expect(svg.querySelectorAll('polygon.inactive').length).toBe(61 - 1 - svg.querySelectorAll('polygon.opt-take').length);
+  it('les cases vides non proposées ne réagissent pas au clic', () => {
+    const svg = svgEl(); const onHexClick = vi.fn();
+    renderBoard(svg, viewFor(two(), 'a'), { onHexClick });
+    (svg.querySelector('polygon.ghost') as unknown as HTMLElement).dispatchEvent(new Event('click'));
+    expect(onHexClick).not.toHaveBeenCalled();
+  });
+  it('à l’étape de conquête : cases prenables en vert, les autres grisées', () => {
+    const s = two(); s.phase = 'conquest'; s.players[0].troopsInReserve = 3;
+    s.tiles.push({ hex: { q: 2, r: 2 }, terrain: 'forest', owner: null, troops: 0, declined: false });
+    const v = viewFor(s, 'a'); const opts = tileOptions(v);
+    expect(opts.length).toBe(1);
+    const svg = svgEl();
+    renderBoard(svg, v, { onHexClick: () => {}, options: opts, greyInactive: true });
+    expect(svg.querySelectorAll('polygon.opt-take').length).toBe(1);
+    expect(svg.querySelectorAll('polygon.inactive').length).toBe(1); // la case de départ adverse
   });
 });
 
 describe('setup', () => {
-  it('propose 4 niveaux et renvoie les choix', () => {
+  it('renvoie le nom et le nombre d’IA, sans niveau de difficulté', () => {
     const root = document.createElement('div');
     const onStart = vi.fn();
     showSetup(root, onStart);
-    const diff = root.querySelector('#setup-difficulty') as HTMLSelectElement;
-    expect([...diff.options].map((o) => o.value)).toEqual(['easy', 'normal', 'fast', 'hardcore']);
-    diff.value = 'hardcore';
+    expect(root.querySelector('#setup-difficulty')).toBeNull();
     (root.querySelector('#setup-ai') as HTMLSelectElement).value = '3';
     root.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
-    expect(onStart).toHaveBeenCalledWith(expect.objectContaining({ difficulty: 'hardcore', aiCount: 3 }));
+    expect(onStart).toHaveBeenCalledWith(expect.objectContaining({ aiCount: 3 }));
   });
 });

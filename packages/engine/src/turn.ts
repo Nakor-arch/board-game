@@ -3,10 +3,21 @@ import { addBag, produceFor } from './economy';
 import { currentPlayer } from './ctx';
 import type { Handler } from './ctx';
 import { PEOPLE_IDS } from './peoples';
-import { visibleKeys } from './vision';
+import { autoPlace, pilesEmpty } from './terraform';
 import type { GameState, Hex, PeopleId } from './types';
 
+/** Début du tour du joueur courant : production, puis terraformation (sautée si les piles sont vides). */
+function startTurn(s: GameState): void {
+  const p = currentPlayer(s);
+  p.usedDeclineThisTurn = false;
+  p.jumpUsed = false;
+  s.drawn = null;
+  s.phase = pilesEmpty(s) ? 'recruit' : 'terraform';
+  p.reserve = addBag(p.reserve, produceFor(s, p.id));
+}
+
 export const endTurn: Handler<unknown> = (s: GameState) => {
+  if (s.drawn) return "Posez d'abord la case piochée";
   s.pendingTrade = null;
   s.current += 1;
   if (s.current >= s.players.length) {
@@ -19,11 +30,32 @@ export const endTurn: Handler<unknown> = (s: GameState) => {
     s.log.push('Fin de la partie');
     return null;
   }
-  const p = currentPlayer(s);
-  p.usedDeclineThisTurn = false;
-  p.jumpUsed = false;
-  p.reserve = addBag(p.reserve, produceFor(s, p.id));
+  startTurn(s);
   return null;
+};
+
+/** Passe à l'étape suivante ; depuis la conquête, termine le tour. */
+export const nextStep: Handler<unknown> = (s: GameState) => {
+  if (s.phase === 'terraform') {
+    if (s.drawn) return "Posez d'abord la case piochée";
+    if (!pilesEmpty(s)) return 'Piochez une case';
+    s.phase = 'recruit';
+    return null;
+  }
+  if (s.phase === 'recruit') { s.phase = 'conquest'; return null; }
+  return endTurn(s, undefined);
+};
+
+/** Fin du chrono de l'étape : on avance, en posant au hasard une case piochée mais non posée. */
+export const timeout: Handler<unknown> = (s: GameState) => {
+  if (s.phase === 'terraform') {
+    if (s.drawn) autoPlace(s);
+    s.phase = 'recruit';
+    return null;
+  }
+  if (s.phase === 'recruit') { s.phase = 'conquest'; return null; }
+  s.drawn = null;
+  return endTurn(s, undefined);
 };
 
 export const decline: Handler<{ newPeople: PeopleId; startHex: Hex }> = (s, a) => {
@@ -32,8 +64,7 @@ export const decline: Handler<{ newPeople: PeopleId; startHex: Hex }> = (s, a) =
   if (!PEOPLE_IDS.includes(a.newPeople)) return 'Peuple inconnu';
   if (a.newPeople === p.peopleId || s.players.some((x) => x.id !== p.id && x.peopleId === a.newPeople)) return 'Ce peuple est déjà pris';
   const start = s.tiles.find((t) => hexKey(t.hex) === hexKey(a.startHex));
-  if (!start || !visibleKeys(s, p.id).has(hexKey(start.hex))) return 'Choisissez une case visible';
-  if (start.owner) return 'La case de départ doit être neutre';
+  if (!start || start.owner) return 'La case de départ doit être une case neutre du plateau';
   for (const t of s.tiles) if (t.owner === p.id) { t.declined = true; t.troops = 1; }
   p.troopsInReserve = 0;
   p.declinedCount += 1;

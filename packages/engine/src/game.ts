@@ -1,18 +1,17 @@
-import { generateBoard, hexKey } from './board';
+import { boardSize, buildPiles, startHexes } from './board';
 import { addBag, produceFor } from './economy';
 import { PEOPLE_IDS } from './peoples';
 import { nextRandom } from './rng';
-import { updateExplored } from './vision';
 import { MAX_ROUNDS, emptyBag } from './types';
-import type { Difficulty, GameState, PeopleId, PlayerState } from './types';
+import type { GameState, PeopleId, PlayerState, Tile } from './types';
 
 export type PlayerSetup = { id: string; name: string; isAI: boolean };
 
-export function newGame(opts: { seed: number; players: PlayerSetup[]; difficulty: Difficulty }): GameState {
+export function newGame(opts: { seed: number; players: PlayerSetup[] }): GameState {
   const n = opts.players.length as 2 | 3 | 4;
   if (n < 2 || n > 4) throw new Error('2 à 4 joueurs');
-  const board = generateBoard(opts.seed, n);
-  let rng = board.rng;
+  const { piles, rng: afterPiles } = buildPiles(opts.seed, n);
+  let rng = afterPiles;
   const pool: PeopleId[] = [...PEOPLE_IDS];
   const players: PlayerState[] = opts.players.map((p) => {
     const [v, next] = nextRandom(rng);
@@ -24,17 +23,13 @@ export function newGame(opts: { seed: number; players: PlayerSetup[]; difficulty
       troopsInReserve: 0, usedDeclineThisTurn: false, jumpUsed: false,
     };
   });
-  const tiles = board.tiles;
-  board.starts.forEach((hex, i) => {
-    const t = tiles.find((x) => hexKey(x.hex) === hexKey(hex))!;
-    t.owner = players[i].id;
-    t.troops = 3;
-  });
+  const tiles: Tile[] = startHexes(n).map((hex, i) => ({ hex, terrain: 'plain', owner: players[i].id, troops: 3, declined: false }));
+  const { cols, rows } = boardSize(n);
   const state: GameState = {
     rng, tiles, players, round: 1, maxRounds: MAX_ROUNDS, current: 0,
-    difficulty: opts.difficulty, pendingTrade: null, finished: false, log: [], explored: {},
+    phase: 'terraform', drawn: null, piles, cols, rows,
+    pendingTrade: null, finished: false, log: [],
   };
-  updateExplored(state);
   state.players[0].reserve = addBag(state.players[0].reserve, produceFor(state, players[0].id));
   return state;
 }

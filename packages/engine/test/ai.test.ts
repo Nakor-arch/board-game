@@ -9,7 +9,7 @@ import type { GameState } from '../src/types';
 import { mkGame, tileAt } from './helpers';
 
 function simulate(players: number, seed: number) {
-  let s: GameState = newGame({ seed, difficulty: 'normal', players: Array.from({ length: players }, (_, i) => ({ id: 'p' + i, name: 'P' + i, isAI: true })) });
+  let s: GameState = newGame({ seed, players: Array.from({ length: players }, (_, i) => ({ id: 'p' + i, name: 'P' + i, isAI: true })) });
   let actions = 0;
   while (!s.finished) {
     const id = s.players[s.current].id;

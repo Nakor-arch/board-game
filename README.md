@@ -1,6 +1,6 @@
 # Board Game
 
-Jeu de plateau tour par tour sur hexagones, inspiré de Catan et Small World : peuples à pouvoirs spéciaux, ressources, coffre-fort pour bluffer, combats, échanges et déclin.
+Jeu de plateau tour par tour sur hexagones, inspiré de Catan et Small World : peuples à pouvoirs spéciaux, ressources, coffre-fort pour bluffer, combats, échanges et déclin. Le plateau est construit par les joueurs : à chaque tour, terraformation (on pioche une case dans l'une des 3 piles et on la pose), recrutement, puis conquête, 10 secondes par étape.
 
 ## Lancer
 

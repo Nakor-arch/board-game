@@ -1,10 +1,9 @@
-import { hexKey } from '@boardgame/engine';
+import { fromOffset, hexKey } from '@boardgame/engine';
 import type { GameView, Hex, Terrain, TileOption } from '@boardgame/engine';
 
 export const PLAYER_COLORS = ['#1d4ed8', '#c026d3', '#ea580c', '#0f172a'];
 export const TERRAIN_COLORS: Record<Terrain, string> = { forest: '#7fc48a', plain: '#ecd27a', hill: '#d79a74', mountain: '#aab4be' };
 export const TERRAIN_LABELS: Record<Terrain, string> = { forest: 'Forêt', plain: 'Plaine', hill: 'Colline', mountain: 'Montagne' };
-const HIDDEN_FILL = '#c9d1d3';
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const SIZE = 30;
 
@@ -18,35 +17,68 @@ const corners = (cx: number, cy: number, size: number): string =>
     return `${(cx + size * Math.cos(a)).toFixed(2)},${(cy + size * Math.sin(a)).toFixed(2)}`;
   }).join(' ');
 
-/**
- * Dessine le plateau tel que le joueur le voit : cases inconnues grisées avec « ? »,
- * cases explorées atténuées, cases où il peut agir en vert (prendre) ou rouge (attaquer),
- * toutes les autres cases adverses ou neutres grisées.
- */
-export function renderBoard(
-  svg: SVGSVGElement,
-  view: GameView,
-  onHexClick: (h: Hex) => void,
-  selected: Hex | null = null,
-  options: TileOption[] = [],
-): void {
+export type BoardOptions = {
+  onHexClick: (h: Hex) => void;
+  selected?: Hex | null;
+  /** Cases où le joueur peut agir à l'étape de conquête (vert : prendre, rouge : attaquer). */
+  options?: TileOption[];
+  /** Emplacements où poser la case piochée. */
+  spots?: Hex[];
+  /** Grise les cases adverses ou neutres sur lesquelles on ne peut pas agir. */
+  greyInactive?: boolean;
+};
+
+/** Dessine le plateau borné : grille vide en filigrane, cases posées, emplacements de pose et actions possibles. */
+export function renderBoard(svg: SVGSVGElement, view: GameView, o: BoardOptions): void {
   svg.replaceChildren();
-  const extent = SIZE * 9;
-  svg.setAttribute('viewBox', `${-extent} ${-extent} ${extent * 2} ${extent * 2}`);
-  const opts = new Map(options.map((o) => [hexKey(o.hex), o]));
+  const cells: Hex[] = [];
+  for (let row = 0; row < view.rows; row++) for (let col = 0; col < view.cols; col++) cells.push(fromOffset(col, row));
+  const px = cells.map((c) => hexToPixel(c, SIZE));
+  const minX = Math.min(...px.map((p) => p.x)) - SIZE, maxX = Math.max(...px.map((p) => p.x)) + SIZE;
+  const minY = Math.min(...px.map((p) => p.y)) - SIZE, maxY = Math.max(...px.map((p) => p.y)) + SIZE;
+  svg.setAttribute('viewBox', `${minX} ${minY} ${maxX - minX} ${maxY - minY}`);
+
+  const opts = new Map((o.options ?? []).map((t) => [hexKey(t.hex), t]));
+  const spotKeys = new Set((o.spots ?? []).map(hexKey));
+  const tileKeys = new Set(view.tiles.map((t) => hexKey(t.hex)));
   const colorOf = (id: string | null) => {
     const i = view.players.findIndex((p) => p.id === id);
     return i < 0 ? '' : PLAYER_COLORS[i];
   };
+  const text = (x: number, y: number, label: string, cls?: string) => {
+    const t = document.createElementNS(SVG_NS, 'text');
+    t.setAttribute('x', String(x));
+    t.setAttribute('y', String(y + 5));
+    t.textContent = label;
+    if (cls) t.classList.add(cls);
+    svg.appendChild(t);
+  };
+
+  // Grille vide
+  for (const c of cells) {
+    if (tileKeys.has(hexKey(c))) continue;
+    const { x, y } = hexToPixel(c, SIZE);
+    const poly = document.createElementNS(SVG_NS, 'polygon');
+    poly.setAttribute('points', corners(x, y, SIZE - 1));
+    poly.setAttribute('data-q', String(c.q));
+    poly.setAttribute('data-r', String(c.r));
+    poly.classList.add(spotKeys.has(hexKey(c)) ? 'spot' : 'ghost');
+    if (spotKeys.has(hexKey(c))) {
+      poly.addEventListener('click', () => o.onHexClick(c));
+    }
+    svg.appendChild(poly);
+    if (spotKeys.has(hexKey(c))) text(x, y, '+', 'hint');
+  }
+
+  // Cases posées
   for (const t of view.tiles) {
     const { x, y } = hexToPixel(t.hex, SIZE);
     const poly = document.createElementNS(SVG_NS, 'polygon');
     poly.setAttribute('points', corners(x, y, SIZE - 1));
     poly.setAttribute('data-q', String(t.hex.q));
     poly.setAttribute('data-r', String(t.hex.r));
-    poly.setAttribute('data-known', t.known);
-    poly.setAttribute('fill', t.terrain ? TERRAIN_COLORS[t.terrain] : HIDDEN_FILL);
-    if (t.terrain) poly.setAttribute('data-terrain', t.terrain);
+    poly.setAttribute('data-terrain', t.terrain);
+    poly.setAttribute('fill', TERRAIN_COLORS[t.terrain]);
     const opt = opts.get(hexKey(t.hex));
     const mine = t.owner === view.me;
     if (t.owner) {
@@ -55,20 +87,11 @@ export function renderBoard(
       if (t.declined) poly.setAttribute('fill-opacity', '0.55');
     }
     if (opt) poly.classList.add(opt.kind === 'take' ? 'opt-take' : 'opt-attack', ...(opt.affordable ? [] : ['opt-poor']));
-    else if (!mine) poly.classList.add('inactive');
-    if (t.known === 'hidden') poly.classList.add('hidden');
-    if (selected && selected.q === t.hex.q && selected.r === t.hex.r) poly.classList.add('selected');
-    poly.addEventListener('click', () => onHexClick(t.hex));
+    else if (o.greyInactive && !mine) poly.classList.add('inactive');
+    if (o.selected && o.selected.q === t.hex.q && o.selected.r === t.hex.r) poly.classList.add('selected');
+    poly.addEventListener('click', () => o.onHexClick(t.hex));
     svg.appendChild(poly);
-
-    const label = t.owner ? String(t.troops) : opt ? `≥${opt.minTroops}` : t.known === 'hidden' ? '?' : '';
-    if (label) {
-      const text = document.createElementNS(SVG_NS, 'text');
-      text.setAttribute('x', String(x));
-      text.setAttribute('y', String(y + 5));
-      text.textContent = label;
-      if (!t.owner) text.classList.add('hint');
-      svg.appendChild(text);
-    }
+    const label = t.owner ? String(t.troops) : opt ? `≥${opt.minTroops}` : '';
+    if (label) text(x, y, label, t.owner ? undefined : 'hint');
   }
 }

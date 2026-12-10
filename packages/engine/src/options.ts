@@ -15,7 +15,7 @@ export function tileOptions(view: GameView): TileOption[] {
   rich.players[rich.current].troopsInReserve = 99;
   const out: TileOption[] = [];
   for (const t of view.tiles) {
-    if (t.known !== 'visible' || t.owner === me.id) continue;
+    if (t.owner === me.id) continue;
     if (!t.owner) {
       for (let n = 1; n <= 12; n++) {
         if (applyAction(rich, { type: 'expand', player: me.id, to: t.hex, troops: n }).ok) {

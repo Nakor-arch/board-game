@@ -4,20 +4,46 @@ import { bagTotal } from './economy';
 import { PEOPLES, PEOPLE_IDS } from './peoples';
 import { RESOURCES, TERRAIN_DEFENSE } from './types';
 import type { GameState, Hex } from './types';
+import { hexDistance, placementSpots } from './board';
 import type { GameView } from './view';
 import { stateFromView } from './fromView';
 
 const legal = (s: GameState, a: Action): boolean => applyAction(s, a).ok;
 
-/** Prochaine action d'une IA, calculée à partir de sa seule vue. L'appelant boucle jusqu'à `endTurn`. */
+/** Case où poser la tuile piochée : collée à notre territoire, au plus près d'un adversaire. */
+function bestSpot(s: GameState, me: string): Hex {
+  const spots = placementSpots(s.tiles, s.cols, s.rows);
+  const mine = s.tiles.filter((t) => t.owner === me);
+  const enemies = s.tiles.filter((t) => t.owner && t.owner !== me);
+  const touching = spots.filter((h) => mine.some((t) => hexDistance(t.hex, h) === 1));
+  const pool = touching.length ? touching : spots;
+  const score = (h: Hex) => Math.min(99, ...enemies.map((e) => hexDistance(e.hex, h)));
+  return pool.reduce((best, h) => (score(h) < score(best) ? h : best), pool[0]);
+}
+
+/** Prochaine action d'une IA, calculée à partir de sa seule vue. L'appelant boucle jusqu'à la fin de son tour. */
 export function chooseAction(view: GameView): Action {
   const s = stateFromView(view);
   const player = s.players[s.current];
   const me = player.id;
   const people = PEOPLES[player.peopleId];
-  const maxTroops = Math.min(player.troopsInReserve, 8);
 
-  // 1. Expansion : la case neutre la plus rentable que l'on peut payer maintenant.
+  // Étape 1 : terraformation.
+  if (s.phase === 'terraform') {
+    if (s.drawn) return { type: 'placeTile', player: me, to: bestSpot(s, me) };
+    const biggest = s.piles.reduce((best, p, i) => (p.length > s.piles[best].length ? i : best), 0);
+    if (s.piles[biggest].length > 0) return { type: 'drawTile', player: me, pile: biggest };
+    return { type: 'nextStep', player: me };
+  }
+
+  // Étape 2 : recrutement.
+  if (s.phase === 'recruit') {
+    if (player.troopsInReserve < 8 && legal(s, { type: 'recruit', player: me, count: 1 })) return { type: 'recruit', player: me, count: 1 };
+    return { type: 'nextStep', player: me };
+  }
+
+  // Étape 3 : conquête.
+  const maxTroops = Math.min(player.troopsInReserve, 8);
   let best: { to: Hex; troops: number; score: number } | null = null;
   for (const t of s.tiles) {
     if (t.owner) continue;
@@ -32,7 +58,6 @@ export function chooseAction(view: GameView): Action {
   }
   if (best) return { type: 'expand', player: me, to: best.to, troops: best.troops };
 
-  // 2. Attaque : seulement si l'avantage est net (l'égalité profite au défenseur).
   if (maxTroops >= 2) {
     let target: { hex: Hex; margin: number } | null = null;
     for (const t of s.tiles) {
@@ -48,16 +73,9 @@ export function chooseAction(view: GameView): Action {
     if (target) return { type: 'attack', player: me, target: target.hex, troops: maxTroops, ironPairs: 0 };
   }
 
-  // 3. Recrutement.
-  if (player.troopsInReserve < 8 && legal(s, { type: 'recruit', player: me, count: 1 })) {
-    return { type: 'recruit', player: me, count: 1 };
-  }
-
-  // 4. Déclin tardif, pour les points.
   if (s.round >= 10 && player.declinedCount < 3 && !player.usedDeclineThisTurn) {
     const free = PEOPLE_IDS.find((id) => id !== player.peopleId && !s.players.some((p) => p.peopleId === id));
-    const seen = new Set(view.tiles.filter((t) => t.known === 'visible').map((t) => `${t.hex.q},${t.hex.r}`));
-    const start = s.tiles.find((t) => !t.owner && seen.has(`${t.hex.q},${t.hex.r}`));
+    const start = s.tiles.find((t) => !t.owner);
     if (free && start) {
       const a: Action = { type: 'decline', player: me, newPeople: free, startHex: start.hex };
       if (legal(s, a)) return a;

@@ -1,9 +1,9 @@
-import type { Bag, GameState, Hex, PeopleId, PlayerId, Resource } from './types';
+import type { Bag, GameState, Hex, PeopleId, Phase, PlayerId, Resource } from './types';
 import { currentPlayer } from './ctx';
 import * as eco from './handlers-economy';
 import { attack, expand } from './combat';
-import { decline, endTurn } from './turn';
-import { updateExplored } from './vision';
+import { decline, endTurn, nextStep, timeout } from './turn';
+import { drawTile, placeTile } from './terraform';
 
 export type Action =
   | { type: 'moveResources'; player: PlayerId; resource: Resource; amount: number }
@@ -14,6 +14,9 @@ export type Action =
   | { type: 'expand'; player: PlayerId; to: Hex; troops: number }
   | { type: 'attack'; player: PlayerId; target: Hex; troops: number; ironPairs: number }
   | { type: 'decline'; player: PlayerId; newPeople: PeopleId; startHex: Hex }
+  | { type: 'drawTile'; player: PlayerId; pile: number }
+  | { type: 'placeTile'; player: PlayerId; to: Hex }
+  | { type: 'nextStep'; player: PlayerId }
   | { type: 'endTurn'; player: PlayerId }
   | { type: 'timeout'; player: PlayerId };
 
@@ -30,8 +33,17 @@ const handlers: Record<string, (s: GameState, a: any) => string | null> = {
   attack,
   decline,
   endTurn,
-  timeout: endTurn,
+  nextStep,
+  timeout,
+  drawTile,
+  placeTile,
 };
+
+/** Étape pendant laquelle une action est permise (les autres sont utilisables à tout moment du tour). */
+const PHASE_OF: Partial<Record<Action['type'], Phase>> = {
+  drawTile: 'terraform', placeTile: 'terraform', recruit: 'recruit', expand: 'conquest', attack: 'conquest',
+};
+const PHASE_LABEL: Record<Phase, string> = { terraform: 'la terraformation', recruit: 'le recrutement', conquest: 'la conquête' };
 
 export function registerHandler(type: Action['type'], fn: (s: GameState, a: never) => string | null): void {
   handlers[type] = fn as never;
@@ -46,10 +58,11 @@ export function applyAction(state: GameState, action: Action): Result {
   } else if (currentPlayer(s).id !== action.player) {
     return { ok: false, error: "Ce n'est pas votre tour" };
   }
+  const need = PHASE_OF[action.type];
+  if (need && s.phase !== need) return { ok: false, error: `Action possible seulement pendant ${PHASE_LABEL[need]}` };
   const handler = handlers[action.type];
   if (!handler) return { ok: false, error: 'Action inconnue' };
   const error = handler(s, action);
   if (error) return { ok: false, error };
-  updateExplored(s);
   return { ok: true, state: s };
 }

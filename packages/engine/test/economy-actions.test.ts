@@ -40,23 +40,24 @@ describe('coffre-fort', () => {
 });
 
 describe('recrutement et banque', () => {
+  const gameR = () => { const s = game(); s.phase = 'recruit'; return s; };
   it.each([
     ['marchands', bag({ wood: 5, wheat: 5 }), bag({ wood: 4, wheat: 4 })],
     ['fermiers', bag({ wood: 5, wheat: 5 }), bag({ wood: 5, wheat: 4 })],
     ['orques', bag({ wood: 5, wheat: 5 }), bag({ wood: 4, wheat: 3 })],
     ['nains', bag({ wood: 5, wheat: 5, iron: 2 }), bag({ wood: 4, wheat: 4, iron: 1 })],
   ] as const)('%s recrute 1 troupe', (people, start, expected) => {
-    const s = game(); s.players[0].peopleId = people; s.players[0].reserve = { ...start };
+    const s = gameR(); s.players[0].peopleId = people; s.players[0].reserve = { ...start };
     const n = ok(s, { type: 'recruit', player: 'p0', count: 1 });
     expect(n.players[0].reserve).toEqual(expected);
     expect(n.players[0].troopsInReserve).toBe(1);
   });
   it('refuse sans ressources', () => {
-    const s = game(); s.players[0].reserve = emptyBag();
+    const s = gameR(); s.players[0].reserve = emptyBag();
     expect(applyAction(s, { type: 'recruit', player: 'p0', count: 1 }).ok).toBe(false);
   });
   it('utilise le coffre pour dépenser', () => {
-    const s = game(); s.players[0].reserve = bag({ wood: 0, wheat: 0 }); s.players[0].vault = bag({ wood: 1, wheat: 1 });
+    const s = gameR(); s.players[0].reserve = bag({ wood: 0, wheat: 0 }); s.players[0].vault = bag({ wood: 1, wheat: 1 });
     const n = ok(s, { type: 'recruit', player: 'p0', count: 1 });
     expect(bagTotal(n.players[0].vault)).toBe(0);
   });
@@ -119,11 +120,11 @@ describe('échanges entre joueurs', () => {
 
 describe('règles générales', () => {
   it('refuse une action hors tour', () => {
-    expect(applyAction(game(), { type: 'recruit', player: 'p1', count: 1 }).ok).toBe(false);
+    expect(applyAction({ ...game(), phase: 'recruit' }, { type: 'recruit', player: 'p1', count: 1 }).ok).toBe(false);
   });
   it('ne mute jamais l’état', () => {
     const s = game(); const before = JSON.stringify(s);
-    applyAction(s, { type: 'recruit', player: 'p0', count: 1 });
+    applyAction({ ...s, phase: 'recruit' }, { type: 'recruit', player: 'p0', count: 1 });
     expect(JSON.stringify(s)).toBe(before);
   });
 });

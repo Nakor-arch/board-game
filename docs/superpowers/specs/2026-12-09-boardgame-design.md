@@ -69,3 +69,17 @@ v1 : tout tourne en local sur le Mac de l'utilisateur (serveur + client). Le pro
 
 ## Laissé au builder
 Équilibrage chiffré (coûts, production, valeurs de score), liste exacte des peuples et pouvoirs, taille du plateau, structure des fichiers, bibliothèque WebSocket, choix SVG/canvas, format des messages réseau, gestion des déconnexions.
+
+## Évolution 2 : plateau construit par les joueurs (décidée par l'utilisateur, 2026-12-09)
+Remplace la génération automatique du plateau, le brouillard de guerre et les niveaux de difficulté.
+
+- **Piles** : 3 piles face cachée, terrains mélangés (aléatoire supplémentaire). Les joueurs voient le nombre de cases restantes, pas leur contenu. Mon choix : chaque pile contient 4 cases par joueur (8 à 2 joueurs, 16 à 4), terrains répartis à égalité puis mélangés.
+- **Plateau borné** (décidé : 10 cases de haut et de large pour 2 joueurs). Mon choix : 12×12 à 3 joueurs, 14×14 à 4. Grille hexagonale en lignes décalées ; une case ne peut être posée que dans les limites.
+- **Départ** (décidé : les joueurs ne se touchent pas au départ). Une case de plaine par joueur, 3 troupes, éloignées (à 2 joueurs : colonne 2/ligne 2 et colonne 7/ligne 7). Plus de brouillard : le plateau est public.
+- **Tour en trois étapes**, 10 secondes chacune (décidé), après la production automatique :
+  1. **Terraformation** : choisir une pile, la case du dessus se révèle ; on la pose sur une case libre dans les limites et adjacente à n'importe quelle case existante (la nôtre ou celle d'un adversaire). Pose obligatoire.
+  2. **Recrutement** : recruter ou non, puis passer.
+  3. **Conquête** : prendre une ou plusieurs cases (neutres ou adverses, règles et combats inchangés), puis fin de tour.
+- **Chrono** : 10 s par étape, plus de niveaux de difficulté. Mon choix : à l'échéance, terraformation sans pioche → étape sautée ; case piochée non posée → posée au hasard ; recrutement → conquête ; conquête → fin de tour. Piles vides → terraformation sautée.
+- Banque, coffre-fort, échanges et déclin restent utilisables pendant le tour, sans chrono propre.
+- 12 tours, même score. Les IA suivent les mêmes étapes.

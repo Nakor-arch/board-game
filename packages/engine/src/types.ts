@@ -7,8 +7,8 @@ export type PeopleId = 'sylvains' | 'fermiers' | 'nains' | 'nomades' | 'marchand
 
 export type Tile = { hex: Hex; terrain: Terrain; owner: PlayerId | null; troops: number; declined: boolean };
 
-export type Difficulty = 'easy' | 'normal' | 'fast' | 'hardcore';
-export const TURN_SECONDS: Record<Difficulty, number> = { easy: 45, normal: 30, fast: 20, hardcore: 10 };
+export type Phase = 'terraform' | 'recruit' | 'conquest';
+export const STEP_SECONDS = 10;
 
 export const RESOURCES: Resource[] = ['wood', 'wheat', 'stone', 'iron'];
 export const TERRAIN_RESOURCE: Record<Terrain, Resource> = { forest: 'wood', plain: 'wheat', hill: 'stone', mountain: 'iron' };
@@ -38,12 +38,16 @@ export type GameState = {
   round: number;
   maxRounds: number;
   current: number;
-  difficulty: Difficulty;
+  phase: Phase;
+  /** Case piochée en attente de pose. */
+  drawn: Terrain | null;
+  /** Piles face cachée ; la case du dessus est en tête. */
+  piles: Terrain[][];
+  cols: number;
+  rows: number;
   pendingTrade: TradeOffer | null;
   finished: boolean;
   log: string[];
-  /** Cases déjà découvertes par chaque joueur (clés "q,r"). */
-  explored: Record<PlayerId, string[]>;
 };
 
 export const emptyBag = (): Bag => ({ wood: 0, wheat: 0, stone: 0, iron: 0 });

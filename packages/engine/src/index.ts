@@ -9,6 +9,6 @@ export * from './combat';
 export * from './scoring';
 export * from './view';
 export * from './ai';
-export * from './vision';
+export * from './terraform';
 export * from './fromView';
 export * from './options';

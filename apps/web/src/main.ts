@@ -1,4 +1,4 @@
-import { TURN_SECONDS, computeScores, newGame, winnerOf } from '@boardgame/engine';
+import { STEP_SECONDS, computeScores, newGame, winnerOf } from '@boardgame/engine';
 import type { Action, Hex } from '@boardgame/engine';
 import { GameController } from './controller';
 import { renderGame } from './hud';
@@ -11,17 +11,16 @@ const root = document.getElementById('app')!;
 
 function startGame(cfg: SetupConfig): void {
   const players = [{ id: 'human', name: cfg.name, isAI: false }, ...Array.from({ length: cfg.aiCount }, (_, i) => ({ id: `ai${i}`, name: `IA ${i + 1}`, isAI: true }))];
-  const controller = new GameController(newGame({ seed: cfg.seed, players, difficulty: cfg.difficulty }), 'human');
-  const seconds = TURN_SECONDS[cfg.difficulty];
+  const controller = new GameController(newGame({ seed: cfg.seed, players }), 'human');
   let selected: Hex | null = null;
   let error = '';
-  let left = seconds;
-  let turnKey = '';
+  let left: number = STEP_SECONDS;
+  let stepKey = '';
 
-  const timer = createTurnTimer(seconds, (n) => {
+  const timer = createTurnTimer(STEP_SECONDS, (n) => {
     left = n;
     const el = document.getElementById('timer');
-    if (el) { el.textContent = `${n} s`; el.classList.toggle('low', n <= 5); }
+    if (el) { el.textContent = `${n} s`; el.classList.toggle('low', n <= 3); }
   }, () => {
     selected = null;
     error = controller.dispatch({ type: 'timeout', player: 'human' }) ?? '';
@@ -37,7 +36,7 @@ function startGame(cfg: SetupConfig): void {
     onAction: (a: Action) => {
       const keep = selected;
       error = '';
-      if (a.type === 'endTurn' || a.type === 'decline') selected = null;
+      if (a.type === 'endTurn' || a.type === 'decline' || a.type === 'nextStep') selected = null;
       const err = controller.dispatch(a);
       if (err) { error = err; selected = keep; render(); }
     },
@@ -46,10 +45,11 @@ function startGame(cfg: SetupConfig): void {
 
   function render(): void {
     const view = controller.view;
-    const key = `${view.round}:${view.current}:${view.finished}`;
     const myTurn = !view.finished && view.players[view.current].id === 'human';
-    if (key !== turnKey) {
-      turnKey = key;
+    // Le chrono de 10 s repart à chaque nouvelle étape de notre tour.
+    const key = `${view.round}:${view.current}:${view.phase}:${view.finished}`;
+    if (key !== stepKey) {
+      stepKey = key;
       timer.stop();
       if (myTurn) timer.start();
     }

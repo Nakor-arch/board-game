@@ -17,7 +17,7 @@ export class GameController {
     if (!r.ok) return r.error;
     this.state = r.state;
     if (action.type === 'proposeTrade') this.letAIAnswer(action.to);
-    if ((action.type === 'endTurn' || action.type === 'timeout') && !this.state.finished) this.runAITurns();
+    this.runAITurns();
     this.emit();
     return null;
   }
@@ -36,22 +36,19 @@ export class GameController {
     }
   }
 
+  /** Joue les tours des IA tant que c'est à une IA ; une action refusée termine son tour par une échéance de chrono. */
   private runAITurns(): void {
-    while (!this.state.finished && this.state.players[this.state.current].isAI) {
+    let budget = 5000;
+    while (!this.state.finished && this.state.players[this.state.current].isAI && budget-- > 0) {
       const id = this.state.players[this.state.current].id;
-      for (let guard = 0; guard < 300; guard++) {
-        const a = chooseAction(viewFor(this.state, id));
-        const r = applyAction(this.state, a);
-        if (!r.ok) { this.state = applyOrSkip(this.state, id); break; }
-        this.state = r.state;
-        if (a.type === 'endTurn' || this.state.finished) break;
-      }
+      const a = chooseAction(viewFor(this.state, id));
+      const r = applyAction(this.state, a);
+      this.state = r.ok ? r.state : this.skip(id);
     }
   }
-}
 
-/** Filet de sécurité : si une action d'IA est refusée, on termine simplement son tour. */
-function applyOrSkip(state: GameState, id: PlayerId): GameState {
-  const r = applyAction(state, { type: 'endTurn', player: id });
-  return r.ok ? r.state : state;
+  private skip(id: PlayerId): GameState {
+    const r = applyAction(this.state, { type: 'timeout', player: id });
+    return r.ok ? r.state : this.state;
+  }
 }
