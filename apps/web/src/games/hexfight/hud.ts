@@ -1,0 +1,155 @@
+import { CARDS, HERO_POWERS, PEOPLE_DECKS } from '@boardgame/hexfight';
+import type { Action, GameView, PlayerView, Target } from '@boardgame/hexfight';
+import { PEOPLE_IDENTITY } from '@boardgame/shared';
+import type { PeopleId } from '@boardgame/shared';
+import { h } from '../../dom';
+import { analyzeCard, analyzeHeroPower, attackOptions, isMyTurn, readyAttackers } from './interaction';
+import { cardEl, minionEl } from './views';
+
+export type Mode =
+  | { kind: 'idle' }
+  | { kind: 'cardTarget'; handIndex: number; targets: Target[] }
+  | { kind: 'powerTarget'; targets: Target[] }
+  | { kind: 'powerDiscard'; indexes: number[] }
+  | { kind: 'attack'; uid: number; targets: Target[] };
+
+export type UI = {
+  mode: Mode;
+  error: string;
+  secondsLeft: number;
+  onAction(a: Action): void;
+  onMode(m: Mode): void;
+  onBlocked(reason: string): void;
+  onReplay(): void;
+};
+
+const sameTarget = (a: Target, b: Target) => (a.kind === 'hero' ? b.kind === 'hero' && a.player === b.player : b.kind === 'minion' && a.uid === b.uid);
+const modeTargets = (m: Mode): Target[] => (m.kind === 'cardTarget' || m.kind === 'powerTarget' || m.kind === 'attack' ? m.targets : []);
+
+function renderDraft(root: HTMLElement, view: GameView, ui: UI): void {
+  const offers = view.draft?.offers ?? [];
+  root.replaceChildren(h('section', { class: 'card hf-draft' },
+    h('h2', {}, 'Choisissez votre peuple'),
+    offers.length === 0 ? h('p', { class: 'muted' }, 'En attente des autres joueurs…') : h('div', { class: 'hf-choices' },
+      ...offers.map((id: PeopleId) => {
+        const p = PEOPLE_IDENTITY[id];
+        const power = HERO_POWERS[id];
+        const own = PEOPLE_DECKS[id].filter((c) => CARDS[c].peopleId === id);
+        return h('button', {
+          class: 'hf-choice', id: `choose-${id}`, style: `border-color:${p.color}`,
+          onclick: () => ui.onAction({ type: 'choosePeople', player: view.me, peopleId: id }),
+        },
+        h('b', { style: `color:${p.color}` }, p.name),
+        h('small', {}, p.theme),
+        h('span', {}, `Pouvoir : ${power.name} — ${power.description}`),
+        h('span', { class: 'muted' }, `Cartes : ${own.map((c) => CARDS[c].name).join(', ')}`));
+      }))));
+}
+
+export function renderGame(root: HTMLElement, view: GameView, ui: UI): void {
+  if (view.phase === 'draft') { renderDraft(root, view, ui); return; }
+  const me = view.players.find((p) => p.id === view.me)!;
+  const myTurn = isMyTurn(view);
+  const targets = modeTargets(ui.mode);
+  const isTarget = (t: Target) => targets.some((x) => sameTarget(x, t));
+  const ready = ui.mode.kind === 'attack' || view.phase === 'combat' ? readyAttackers(view) : [];
+
+  const resolve = (t: Target): void => {
+    const m = ui.mode;
+    if (m.kind === 'cardTarget') ui.onAction({ type: 'playCard', player: view.me, handIndex: m.handIndex, target: t });
+    else if (m.kind === 'powerTarget') ui.onAction({ type: 'heroPower', player: view.me, target: t });
+    else if (m.kind === 'attack') ui.onAction({ type: 'attack', player: view.me, attacker: m.uid, target: t });
+  };
+  const onHero = (p: PlayerView) => { const t: Target = { kind: 'hero', player: p.id }; if (isTarget(t)) resolve(t); };
+  const onMinion = (p: PlayerView, uid: number) => {
+    const t: Target = { kind: 'minion', uid };
+    if (isTarget(t)) { resolve(t); return; }
+    if (ui.mode.kind === 'attack' && ui.mode.uid === uid) { ui.onMode({ kind: 'idle' }); return; }
+    if (p.id === view.me && ready.includes(uid)) ui.onMode({ kind: 'attack', uid, targets: attackOptions(view, uid) });
+  };
+
+  const zone = (p: PlayerView): HTMLElement => {
+    const id = PEOPLE_IDENTITY[p.peopleId];
+    const hero = h('div', {
+      class: `hf-hero ${isTarget({ kind: 'hero', player: p.id }) ? 'target' : ''}`, 'data-player': p.id, role: 'button', tabindex: 0,
+      onclick: () => onHero(p),
+    },
+    h('b', {}, `${p.name}${p.id === view.me ? ' (vous)' : ''} — ${id.name}`),
+    h('span', {}, `♥ ${p.hp}${p.armor ? ` · 🛡 ${p.armor}` : ''} · mana ${p.mana}/${p.maxMana}`),
+    h('small', {}, `${p.handSize} carte${p.handSize > 1 ? 's' : ''} en main · ${p.deckSize} en deck`),
+    ...(p.alive ? [] : [h('em', { class: 'hf-dead' }, 'éliminé')]));
+    return h('section', { class: `hf-player ${p.alive ? '' : 'dead'}`, 'data-player': p.id, style: `--c:${id.color}` },
+      hero,
+      h('div', { class: 'hf-board' }, ...p.board.map((m) => minionEl(m, {
+        ready: p.id === view.me && ready.includes(m.uid),
+        target: isTarget({ kind: 'minion', uid: m.uid }),
+        selected: ui.mode.kind === 'attack' && ui.mode.uid === m.uid,
+        onClick: () => onMinion(p, m.uid),
+      }))));
+  };
+
+  const onHandClick = (i: number): void => {
+    if (ui.mode.kind === 'powerDiscard') {
+      if (ui.mode.indexes.includes(i)) ui.onAction({ type: 'heroPower', player: view.me, handIndex: i });
+      return;
+    }
+    const a = analyzeCard(view, i);
+    if (a.kind === 'direct') ui.onAction({ type: 'playCard', player: view.me, handIndex: i });
+    else if (a.kind === 'target') ui.onMode({ kind: 'cardTarget', handIndex: i, targets: a.targets });
+    else if (a.kind === 'blocked') ui.onBlocked(a.reason);
+  };
+
+  const hand = (me.hand ?? []).map((id, i) => {
+    const a = myTurn && view.phase === 'play' ? analyzeCard(view, i) : null;
+    const discardable = ui.mode.kind === 'powerDiscard' && ui.mode.indexes.includes(i);
+    const reason = a ? (a.kind === 'blocked' ? a.reason : null) : (myTurn ? 'Les cartes se jouent pendant l’étape de jeu.' : 'Ce n’est pas votre tour.');
+    const el = cardEl(id, { index: i, playable: a !== null && a.kind !== 'blocked', reason, onClick: () => onHandClick(i) });
+    if (discardable) el.classList.add('target');
+    return el;
+  });
+
+  const power = HERO_POWERS[me.peopleId];
+  const pa = myTurn && view.phase === 'play' && me.alive ? analyzeHeroPower(view) : null;
+  const powerBtn = h('button', {
+    id: 'hero-power', ...(pa && pa.kind !== 'blocked' ? {} : { disabled: true }),
+    title: pa ? (pa.kind === 'blocked' ? pa.reason : power.description) : 'Disponible pendant votre étape de jeu.',
+    onclick: () => {
+      const a = analyzeHeroPower(view);
+      if (a.kind === 'direct') ui.onAction({ type: 'heroPower', player: view.me });
+      else if (a.kind === 'target') ui.onMode({ kind: 'powerTarget', targets: a.targets });
+      else if (a.kind === 'discard') ui.onMode({ kind: 'powerDiscard', indexes: a.indexes });
+      else if (a.kind === 'blocked') ui.onBlocked(a.reason);
+    },
+  }, `${power.name} (2)`);
+
+  const current = view.players[view.current];
+  const stepBtn = h('button', {
+    id: 'next-step', class: 'primary', ...(myTurn ? {} : { disabled: true }),
+    onclick: () => ui.onAction({ type: 'nextStep', player: view.me }),
+  }, view.phase === 'combat' ? 'Terminer le tour' : 'Passer au combat');
+
+  const banner: Node[] = [];
+  if (view.finished) {
+    banner.push(h('div', { class: 'card hf-end' },
+      h('h2', {}, view.winner === view.me ? 'Vous avez gagné !' : `${view.players.find((p) => p.id === view.winner)?.name ?? 'Personne'} a gagné`),
+      h('button', { class: 'primary', id: 'replay', onclick: () => ui.onReplay() }, 'Rejouer')));
+  } else if (!me.alive) banner.push(h('div', { class: 'card hf-banner' }, 'Vous êtes éliminé : les IA terminent la partie.'));
+
+  root.replaceChildren(h('div', { class: 'hf-game' },
+    h('div', { class: 'hf-main' },
+      h('div', { class: 'card top' },
+        h('div', {}, h('b', {}, `Manche ${view.round}`), ` — tour de ${current.name}`),
+        h('div', { class: 'steps' },
+          h('span', { class: `step ${view.phase === 'play' ? 'current' : ''}` }, 'Jeu'),
+          h('span', { class: `step ${view.phase === 'combat' ? 'current' : ''}` }, 'Combat')),
+        ...(myTurn ? [h('span', { class: 'timer', id: 'timer' }, `${ui.secondsLeft} s`)] : [])),
+      ...(ui.error ? [h('p', { class: 'error', role: 'alert' }, ui.error)] : []),
+      ...banner,
+      h('div', { class: 'hf-opponents' }, ...view.players.filter((p) => p.id !== view.me).map(zone)),
+      zone(me),
+      h('div', { class: 'card hf-controls' }, powerBtn, stepBtn,
+        ...(ui.mode.kind !== 'idle' ? [h('button', { id: 'cancel-mode', onclick: () => ui.onMode({ kind: 'idle' }) }, 'Annuler')] : []),
+        ...(ui.mode.kind === 'powerDiscard' ? [h('small', { class: 'muted' }, 'Choisissez la carte à défausser.')] : [])),
+      h('div', { class: 'hf-hand' }, ...hand)),
+    h('aside', { class: 'card hf-log' }, h('h3', {}, 'Journal'), h('ul', {}, ...view.log.slice(-10).map((l) => h('li', {}, l))))));
+}
