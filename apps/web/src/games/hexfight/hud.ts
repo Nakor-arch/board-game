@@ -7,6 +7,7 @@ import { analyzeCard, analyzeHeroPower, attackOptions, isMyTurn, readyAttackers 
 import { artEl, peopleArtUrl, PEOPLE_GLYPH } from './art';
 import type { FX } from './playback';
 import { sectorsFor } from './tableLayout';
+import { ambientEl } from './ambient';
 import { backEl, cardEl, castEl, minionEl } from './views';
 
 export type Mode =
@@ -112,7 +113,9 @@ export function renderGame(root: HTMLElement, view: GameView, ui: UI, fx: FX = {
         ...sectorsFor(view.players.length).map((sec) => {
           const p = peopleAt(sec.pos);
           return h('div', { class: `hf-sector ${sec.pos}`, 'data-people': p.peopleId, 'data-player': p.id, style: `--a:${sec.start}deg;--w:${sec.width}deg` });
-        }))),
+        }),
+        // Ambiance : particules propres au peuple de chaque secteur (sous les cartes, sans effet sur les clics).
+        ...sectorsFor(view.players.length).map((sec) => ambientEl(peopleAt(sec.pos).peopleId, sec)))),
     h('div', { class: 'hf-rim' }));
   const isSide = (i: number) => seatPos[i] === 'left' || seatPos[i] === 'right';
   const seat = (p: PlayerView, i: number): HTMLElement =>

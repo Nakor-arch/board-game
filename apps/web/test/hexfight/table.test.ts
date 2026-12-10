@@ -1,7 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
 import { CARDS } from '@boardgame/hexfight';
 import { PEOPLE_IDS } from '@boardgame/shared';
-import { sectorsFor } from '../../src/games/hexfight/tableLayout';
+import { sectorsFor, TABLE_ART } from '../../src/games/hexfight/tableLayout';
+import { AMBIENT, ambientEl, particlesFor } from '../../src/games/hexfight/ambient';
 // @ts-ignore : pas de types Node dans le projet web ; lecture du CSS réel pour vérifier les 6 styles de peuple
 import { existsSync, readFileSync } from 'node:fs';
 import { renderGame } from '../../src/games/hexfight/hud';
@@ -104,5 +105,42 @@ describe('table HexFight', () => {
       expect(css, id).toContain(`[data-people="${id}"]`);
       expect(css, id).toContain(`/art/tables/${id}.webp`);
     }
+  });
+
+  describe('ambiance', () => {
+    it('chaque secteur a sa couche de particules, au peuple du joueur, sans effet sur les clics', () => {
+      const root = document.createElement('div');
+      renderGame(root, v(mkState(4, ['orques', 'nains', 'sylvains', 'marchands'])), ui());
+      const layers = [...root.querySelectorAll('.hf-ambient')];
+      expect(layers.map((l) => l.getAttribute('data-people'))).toEqual(['orques', 'sylvains', 'nains', 'marchands']);
+      for (const l of layers) expect(l.querySelectorAll('.hf-p').length).toBeGreaterThan(3);
+    });
+    it('positions déterministes, toutes dans le disque du dessus, et nombre proportionnel au secteur', () => {
+      const R = (TABLE_ART.surface / TABLE_ART.canvas) * 100;
+      for (const people of Object.keys(AMBIENT) as Array<keyof typeof AMBIENT>) {
+        const sec = { pos: 'left' as const, start: 225, width: 90 };
+        const a = particlesFor(people, sec);
+        expect(particlesFor(people, sec)).toEqual(a);
+        expect(a).toHaveLength(12); // 16 × 90/120
+        for (const p of a) expect(Math.hypot(p.left - 50, p.top - 50), people).toBeLessThanOrEqual(R);
+      }
+      expect(particlesFor('nains', { pos: 'mine', start: 90, width: 180 })).toHaveLength(24);
+    });
+    it('densité 0 : aucune particule', () => {
+      expect(ambientEl('nains', { pos: 'top', start: 270, width: 180 }, 0, 0).querySelectorAll('.hf-p')).toHaveLength(0);
+    });
+    it('la phase suit l’horloge : le redessin ne relance pas l’animation à zéro', () => {
+      const sec = { pos: 'top' as const, start: 270, width: 180 };
+      const delay = (now: number) => (ambientEl('orques', sec, now).querySelector('.hf-p') as HTMLElement).style.animationDelay;
+      const dur = (ambientEl('orques', sec, 0).querySelector('.hf-p') as HTMLElement).style.animationDuration;
+      expect(delay(0)).toMatch(/^-\d+ms$/);
+      expect(delay(1000)).not.toBe(delay(0));
+      expect(delay(parseInt(dur))).toBe(delay(0)); // une période plus tard : même phase
+    });
+    it('le CSS définit la forme des 6 peuples et coupe l’ambiance si le mouvement est réduit', () => {
+      const css: string = readFileSync('apps/web/src/style.css', 'utf8');
+      for (const id of PEOPLE_IDS) expect(css, id).toContain(`.hf-ambient[data-people="${id}"] .hf-p`);
+      expect(css).toMatch(/prefers-reduced-motion: reduce\) \{ \.hf-ambient \{ display:none/);
+    });
   });
 });

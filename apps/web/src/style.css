@@ -203,10 +203,12 @@ details.card > summary { cursor:pointer; font-weight:700; }
 .hf-surface { inset:0; background:url(/art/table/surface.webp) center / 100% 100% no-repeat; }
 .hf-rim { inset:0; background:url(/art/table/rim.webp) center / 100% 100% no-repeat; }
 .hf-felt { position:absolute; inset:0; clip-path:circle(43.9% at 50% 50%); }
-.hf-sector { position:absolute; inset:0; background:var(--zone-img, none), var(--zone-bg, none); background-size:cover, auto; mix-blend-mode:multiply; opacity:.62;
+.hf-sector { position:absolute; inset:0; background:var(--zone-img, none), var(--zone-bg, none); background-size:cover, auto; mix-blend-mode:multiply; opacity:.62; }
+.hf-sector, .hf-ambient {
   -webkit-mask-image:conic-gradient(from var(--a), transparent 0deg, #000 8deg, #000 calc(var(--w) - 8deg), transparent var(--w), transparent 360deg), radial-gradient(circle closest-side, transparent 8%, #000 34%);
   mask-image:conic-gradient(from var(--a), transparent 0deg, #000 8deg, #000 calc(var(--w) - 8deg), transparent var(--w), transparent 360deg), radial-gradient(circle closest-side, transparent 8%, #000 34%);
   -webkit-mask-composite:source-in; mask-composite:intersect; }
+.hf-ambient { position:absolute; inset:0; pointer-events:none; }
 .hf-player[data-people] { position:relative; }
 .hf-player[data-people]::after { content:var(--orn,''); position:absolute; bottom:4px; right:8px; font-size:1.3rem; opacity:.55; pointer-events:none; }
 .hf-player[data-people] .hf-base { background:var(--base,#e9efec); filter:grayscale(.55) brightness(.8); }
@@ -224,3 +226,16 @@ details.card > summary { cursor:pointer; font-weight:700; }
 [data-people="orques"] { --orn:'☠'; --base:#e6c8c4; --zone-img:url(/art/tables/orques.webp);
   --zone-bg: radial-gradient(circle at 75% 25%, rgba(220,38,38,.45), transparent 55%), repeating-linear-gradient(-20deg, rgba(20,10,10,.55) 0 12px, rgba(80,20,20,.5) 12px 26px), #3a1414; }
 @media (max-width: 800px) { .hf-disc { display:none; } }
+
+/* Ambiance : particules en CSS pur (transform + opacity seulement), une forme par peuple */
+.hf-p { position:absolute; width:var(--s); height:var(--s); opacity:0; will-change:transform, opacity; animation:hf-drift linear infinite; }
+@keyframes hf-drift { 0% { opacity:0; transform:translate(0,0) rotate(0deg) scale(.6); } 15% { opacity:.9; } 85% { opacity:.9; } 100% { opacity:0; transform:translate(var(--dx),var(--dy)) rotate(var(--rot)) scale(1); } }
+@keyframes hf-twinkle { 0%, 100% { opacity:0; transform:scale(.2) rotate(0deg); } 50% { opacity:1; transform:scale(1) rotate(45deg); } }
+.hf-ambient[data-people="sylvains"] .hf-p { background:linear-gradient(135deg,#bbf7d0,#15803d); border-radius:0 100% 0 100%; }
+.hf-ambient[data-people="sylvains"] .hf-p:nth-child(3n) { background:linear-gradient(135deg,#fde68a,#b45309); }
+.hf-ambient[data-people="fermiers"] .hf-p { background:#fde68a; border-radius:50%; box-shadow:0 0 4px #facc15; }
+.hf-ambient[data-people="nains"] .hf-p { background:#fdba74; border-radius:50%; box-shadow:0 0 6px 2px #f97316; }
+.hf-ambient[data-people="nomades"] .hf-p { background:rgba(255,236,190,.85); border-radius:50%; }
+.hf-ambient[data-people="marchands"] .hf-p { background:#fde047; clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%); animation-name:hf-twinkle; }
+.hf-ambient[data-people="orques"] .hf-p { background:radial-gradient(circle,#fee2e2,#ef4444 55%,transparent 72%); border-radius:50%; box-shadow:0 0 8px #dc2626; }
+@media (prefers-reduced-motion: reduce) { .hf-ambient { display:none; } }
