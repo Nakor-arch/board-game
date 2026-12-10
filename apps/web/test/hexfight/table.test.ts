@@ -14,10 +14,10 @@ const render = (n: number) => {
 
 describe('table HexFight', () => {
   it('sièges selon le nombre d’adversaires', () => {
-    const pos = (n: number) => [...render(n).root.querySelectorAll('.hf-seat')].map((e) => ['left', 'center', 'right'].find((c) => e.classList.contains(c)));
-    expect(pos(2)).toEqual(['center']);
+    const pos = (n: number) => [...render(n).root.querySelectorAll('.hf-seat')].map((e) => ['top', 'left', 'right'].find((c) => e.classList.contains(c)));
+    expect(pos(2)).toEqual(['top']);
     expect(pos(3)).toEqual(['left', 'right']);
-    expect(pos(4)).toEqual(['left', 'center', 'right']);
+    expect(pos(4)).toEqual(['top', 'left', 'right']);
   });
   it('un dos de carte par carte adverse, sans aucun id de carte adverse', () => {
     const { root, s } = render(3);
@@ -25,7 +25,7 @@ describe('table HexFight', () => {
       if (i === 0) continue;
       expect(root.querySelectorAll(`.hf-seat[data-player="${p.id}"] .hf-back`)).toHaveLength(p.hand.length);
     }
-    expect(root.querySelector('.hf-seats')!.innerHTML).not.toMatch(/colosse|capitaine|geant|Colosse|Capitaine|Géant/);
+    expect([...root.querySelectorAll('.hf-seat')].map((e) => e.innerHTML).join('')).not.toMatch(/colosse|capitaine|geant|Colosse|Capitaine|Géant/);
   });
   it('éventail de ma main : --i et --n', () => {
     const { root, s } = render(2);

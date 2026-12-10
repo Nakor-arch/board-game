@@ -35,9 +35,9 @@ describe('parcours HexFight', () => {
     const { root, dispose } = start();
     vi.advanceTimersByTime(20_500);
     expect(q(root, '#next-step')!.textContent).toBe('Terminer le tour');
-    const round = q(root, '.top b')!.textContent;
+    const round = q(root, '.hf-head b')!.textContent;
     vi.advanceTimersByTime(10_500);
-    expect(q(root, '.top b')!.textContent).not.toBe(round);
+    expect(q(root, '.hf-head b')!.textContent).not.toBe(round);
     dispose();
   });
   it('carte bloquée : la raison s’affiche, rien n’est joué', () => {

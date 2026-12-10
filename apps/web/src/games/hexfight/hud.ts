@@ -95,9 +95,9 @@ export function renderGame(root: HTMLElement, view: GameView, ui: UI): void {
     return b;
   }));
   const seats = view.players.filter((p) => p.id !== view.me);
-  const seatPos = seats.length === 1 ? ['center'] : seats.length === 2 ? ['left', 'right'] : ['left', 'center', 'right'];
+  const seatPos = seats.length === 1 ? ['top'] : seats.length === 2 ? ['left', 'right'] : ['top', 'left', 'right'];
   const seat = (p: PlayerView, i: number): HTMLElement =>
-    h('section', zoneAttrs(p, `hf-seat ${seatPos[i] ?? 'center'}`), heroEl(p), fan(p.handSize), boardEl(p));
+    h('section', zoneAttrs(p, `hf-seat ${seatPos[i] ?? 'top'}`), heroEl(p), fan(p.handSize), boardEl(p));
   const mine = (p: PlayerView): HTMLElement => h('section', zoneAttrs(p, 'hf-mine'), boardEl(p));
 
   const onHandClick = (i: number): void => {
@@ -149,23 +149,22 @@ export function renderGame(root: HTMLElement, view: GameView, ui: UI): void {
   } else if (!me.alive) banner.push(h('div', { class: 'card hf-banner' }, 'Vous êtes éliminé : les IA terminent la partie.'));
 
   root.replaceChildren(h('div', { class: 'hf-game' },
-    h('div', { class: 'hf-main' },
-      h('div', { class: 'card top' },
-        h('div', {}, h('b', {}, `Manche ${view.round}`), ` — tour de ${current.name}`),
-        h('div', { class: 'steps' },
-          h('span', { class: `step ${view.phase === 'play' ? 'current' : ''}` }, 'Jeu'),
-          h('span', { class: `step ${view.phase === 'combat' ? 'current' : ''}` }, 'Combat')),
-        ...(myTurn ? [h('span', { class: 'timer', id: 'timer' }, `${ui.secondsLeft} s`)] : [])),
-      ...(ui.error ? [h('p', { class: 'error', role: 'alert' }, ui.error)] : []),
-      ...banner,
-      h('div', { class: 'hf-table' },
-        h('div', { class: 'hf-seats' }, ...seats.map(seat)),
-        mine(me),
+    h('div', { class: 'hf-head' },
+      h('div', {}, h('b', {}, `Manche ${view.round}`), ` — tour de ${current.name}`),
+      h('div', { class: 'steps' },
+        h('span', { class: `step ${view.phase === 'play' ? 'current' : ''}` }, 'Jeu'),
+        h('span', { class: `step ${view.phase === 'combat' ? 'current' : ''}` }, 'Combat')),
+      ...(myTurn ? [h('span', { class: 'timer', id: 'timer' }, `${ui.secondsLeft} s`)] : [])),
+    ...(ui.error ? [h('p', { class: 'error hf-toast', role: 'alert' }, ui.error)] : []),
+    ...banner,
+    h('div', { class: 'hf-table' },
+      ...seats.map(seat),
+      mine(me),
+      h('div', { class: 'hf-bottom' },
         h('div', { class: 'hf-bar' }, heroEl(me), h('div', { class: 'hf-deck', title: 'Votre deck' }, h('b', {}, String(me.deckSize)), h('small', {}, 'deck')),
           h('div', { class: 'hf-controls' }, powerBtn, stepBtn,
             ...(ui.mode.kind !== 'idle' ? [h('button', { id: 'cancel-mode', onclick: () => ui.onMode({ kind: 'idle' }) }, 'Annuler')] : []),
             ...(ui.mode.kind === 'powerDiscard' ? [h('small', { class: 'muted' }, 'Choisissez la carte à défausser.')] : []))),
         h('div', { class: 'hf-hand' }, ...hand))),
-
-    h('aside', { class: 'card hf-log' }, h('h3', {}, 'Journal'), h('ul', {}, ...view.log.slice(-10).map((l) => h('li', {}, l))))));
+    h('details', { class: 'hf-log' }, h('summary', {}, 'Journal'), h('ul', {}, ...view.log.slice(-10).map((l) => h('li', {}, l))))));
 }
