@@ -3,7 +3,8 @@ export type Terrain = 'forest' | 'plain' | 'hill' | 'mountain';
 export type PlayerId = string;
 export type Hex = { q: number; r: number };
 export type Bag = Record<Resource, number>;
-export type PeopleId = 'sylvains' | 'fermiers' | 'nains' | 'nomades' | 'marchands' | 'orques';
+import type { PeopleId } from '@boardgame/shared';
+export type { PeopleId };
 
 export type Tile = { hex: Hex; terrain: Terrain; owner: PlayerId | null; troops: number; declined: boolean };
 
