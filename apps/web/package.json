@@ -3,6 +3,13 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "scripts": { "dev": "vite", "build": "tsc --noEmit -p . && vite build" },
-  "dependencies": { "@boardgame/engine": "*" }
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit -p . && vite build"
+  },
+  "dependencies": {
+    "@boardgame/engine": "*",
+    "@boardgame/hexfight": "*",
+    "@boardgame/shared": "*"
+  }
 }
