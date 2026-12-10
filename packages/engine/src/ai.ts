@@ -28,6 +28,9 @@ export function chooseAction(view: GameView): Action {
   const me = player.id;
   const people = PEOPLES[player.peopleId];
 
+  // Avant la partie : choix du peuple.
+  if (s.phase === 'draft' && s.draft?.offers.length) return { type: 'choosePeople', player: me, people: s.draft.offers[0] };
+
   // Étape 1 : terraformation.
   if (s.phase === 'terraform') {
     if (s.drawn) return { type: 'placeTile', player: me, to: bestSpot(s, me) };

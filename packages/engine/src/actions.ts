@@ -2,7 +2,7 @@ import type { Bag, GameState, Hex, PeopleId, Phase, PlayerId, Resource } from '.
 import { currentPlayer } from './ctx';
 import * as eco from './handlers-economy';
 import { attack, expand } from './combat';
-import { decline, endTurn, nextStep, timeout } from './turn';
+import { choosePeople, decline, endTurn, nextStep, timeout } from './turn';
 import { drawTile, placeTile } from './terraform';
 
 export type Action =
@@ -14,6 +14,7 @@ export type Action =
   | { type: 'expand'; player: PlayerId; to: Hex; troops: number }
   | { type: 'attack'; player: PlayerId; target: Hex; troops: number; ironPairs: number }
   | { type: 'decline'; player: PlayerId; newPeople: PeopleId; startHex: Hex }
+  | { type: 'choosePeople'; player: PlayerId; people: PeopleId }
   | { type: 'drawTile'; player: PlayerId; pile: number }
   | { type: 'placeTile'; player: PlayerId; to: Hex }
   | { type: 'nextStep'; player: PlayerId }
@@ -35,15 +36,16 @@ const handlers: Record<string, (s: GameState, a: any) => string | null> = {
   endTurn,
   nextStep,
   timeout,
+  choosePeople,
   drawTile,
   placeTile,
 };
 
 /** Étape pendant laquelle une action est permise (les autres sont utilisables à tout moment du tour). */
 const PHASE_OF: Partial<Record<Action['type'], Phase>> = {
-  drawTile: 'terraform', placeTile: 'terraform', recruit: 'recruit', expand: 'conquest', attack: 'conquest',
+  choosePeople: 'draft', drawTile: 'terraform', placeTile: 'terraform', recruit: 'recruit', expand: 'conquest', attack: 'conquest',
 };
-const PHASE_LABEL: Record<Phase, string> = { terraform: 'la terraformation', recruit: 'le recrutement', conquest: 'la conquête' };
+const PHASE_LABEL: Record<Phase, string> = { draft: 'le choix du peuple', terraform: 'la terraformation', recruit: 'le recrutement', conquest: 'la conquête' };
 
 export function registerHandler(type: Action['type'], fn: (s: GameState, a: never) => string | null): void {
   handlers[type] = fn as never;
@@ -58,6 +60,7 @@ export function applyAction(state: GameState, action: Action): Result {
   } else if (currentPlayer(s).id !== action.player) {
     return { ok: false, error: "Ce n'est pas votre tour" };
   }
+  if (s.phase === 'draft' && action.type !== 'choosePeople' && action.type !== 'timeout') return { ok: false, error: "Choisissez d'abord un peuple" };
   const need = PHASE_OF[action.type];
   if (need && s.phase !== need) return { ok: false, error: `Action possible seulement pendant ${PHASE_LABEL[need]}` };
   const handler = handlers[action.type];

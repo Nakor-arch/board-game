@@ -75,4 +75,34 @@ describe('HUD par étape', () => {
     const closed = [...root.querySelectorAll('details')].filter((d) => !d.open).map((d) => d.querySelector('summary')!.textContent).join('|');
     expect(closed).toContain('Banque'); expect(closed).toContain('Échanger avec un voisin');
   });
+  it('la légende associe une couleur à chaque joueur et repère le joueur', () => {
+    const root = document.createElement('div');
+    renderGame(root, controller().view, mkUI());
+    const chips = [...root.querySelectorAll('#legend .chip')] as HTMLElement[];
+    expect(chips.length).toBe(2);
+    expect(chips[0].textContent).toContain('(vous)');
+    expect(chips[0].style.getPropertyValue('--c')).not.toBe(chips[1].style.getPropertyValue('--c'));
+  });
+});
+
+describe('HUD : choix du peuple', () => {
+  const drafting = () => new GameController(newGame({ seed: 2, draft: true, players: [{ id: 'human', name: 'Moi', isAI: false }, { id: 'ai0', name: 'IA', isAI: true }] }), 'human');
+  it('propose les 3 peuples tirés par le moteur', () => {
+    const c = drafting(); const root = document.createElement('div');
+    renderGame(root, c.view, mkUI());
+    const buttons = [...root.querySelectorAll('button.choice')];
+    expect(buttons.length).toBe(3);
+    expect(buttons.map((b) => b.id.replace('choose-', ''))).toEqual(c.view.draft!.offers);
+    expect(root.textContent).toContain('Choisissez votre peuple');
+    expect(root.querySelector('.steps')).toBeNull();
+  });
+  it('choisir envoie l’action, puis la partie démarre avec des peuples différents', () => {
+    const c = drafting(); const root = document.createElement('div'); const onAction = vi.fn();
+    renderGame(root, c.view, mkUI({ onAction }));
+    (root.querySelector('button.choice') as HTMLButtonElement).click();
+    expect(onAction).toHaveBeenCalledWith({ type: 'choosePeople', player: 'human', people: c.view.draft!.offers[0] });
+    expect(c.dispatch(onAction.mock.calls[0][0])).toBeNull();
+    expect(c.view.phase).toBe('terraform'); // l'IA a choisi automatiquement
+    expect(new Set(c.view.players.map((p) => p.peopleId)).size).toBe(2);
+  });
 });

@@ -7,7 +7,7 @@ export type PeopleId = 'sylvains' | 'fermiers' | 'nains' | 'nomades' | 'marchand
 
 export type Tile = { hex: Hex; terrain: Terrain; owner: PlayerId | null; troops: number; declined: boolean };
 
-export type Phase = 'terraform' | 'recruit' | 'conquest';
+export type Phase = 'draft' | 'terraform' | 'recruit' | 'conquest';
 export const STEP_SECONDS = 10;
 
 export const RESOURCES: Resource[] = ['wood', 'wheat', 'stone', 'iron'];
@@ -39,6 +39,8 @@ export type GameState = {
   maxRounds: number;
   current: number;
   phase: Phase;
+  /** Choix des peuples en début de partie : propositions du joueur courant et peuples déjà pris. */
+  draft: { offers: PeopleId[]; taken: PeopleId[] } | null;
   /** Case piochée en attente de pose. */
   drawn: Terrain | null;
   /** Piles face cachée ; la case du dessus est en tête. */

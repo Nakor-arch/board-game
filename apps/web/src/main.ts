@@ -11,7 +11,7 @@ const root = document.getElementById('app')!;
 
 function startGame(cfg: SetupConfig): void {
   const players = [{ id: 'human', name: cfg.name, isAI: false }, ...Array.from({ length: cfg.aiCount }, (_, i) => ({ id: `ai${i}`, name: `IA ${i + 1}`, isAI: true }))];
-  const controller = new GameController(newGame({ seed: cfg.seed, players }), 'human');
+  const controller = new GameController(newGame({ seed: cfg.seed, players, draft: true }), 'human');
   let selected: Hex | null = null;
   let error = '';
   let left: number = STEP_SECONDS;
@@ -45,7 +45,7 @@ function startGame(cfg: SetupConfig): void {
 
   function render(): void {
     const view = controller.view;
-    const myTurn = !view.finished && view.players[view.current].id === 'human';
+    const myTurn = !view.finished && view.phase !== 'draft' && view.players[view.current].id === 'human';
     // Le chrono de 10 s repart à chaque nouvelle étape de notre tour.
     const key = `${view.round}:${view.current}:${view.phase}:${view.finished}`;
     if (key !== stepKey) {

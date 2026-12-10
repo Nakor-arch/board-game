@@ -50,12 +50,15 @@ export function renderGame(root: HTMLElement, view: GameView, ui: UI, end?: EndI
   const vault = RESOURCES.reduce((n, r) => n + (me.vault?.[r] ?? 0), 0);
   const steps = h('div', { class: 'steps' }, ...STEPS.map((st, i) =>
     h('span', { class: 'step' + (myTurn && view.phase === st.phase ? ' current' : '') }, `${i + 1}. ${st.label}`)));
+  const legend = h('div', { class: 'legend', id: 'legend' }, ...view.players.map((p, i) =>
+    h('span', { class: 'chip' + (p.id === me.id ? ' me' : ''), style: `--c:${PLAYER_COLORS[i]}` }, p.id === me.id ? `${p.name} (vous)` : p.name)));
   const head = h('div', { class: 'card' },
     h('div', { class: 'top' },
       h('div', {}, h('b', {}, `Tour ${view.round}/${view.maxRounds}`), ' · ', view.finished ? 'Partie terminée' : myTurn ? 'À vous de jouer' : `Tour de ${current.name}`),
       h('div', { class: 'timer' + (ui.secondsLeft <= 3 ? ' low' : ''), id: 'timer' }, myTurn ? `${ui.secondsLeft} s` : '—')),
-    steps,
-    h('div', {}, h('b', {}, `${me.name} · ${people.name}`), ` — ${people.tagline}`),
+    legend,
+    ...(view.phase === 'draft' ? [] : [steps]),
+    h('div', {}, h('b', {}, `${me.name} · ${view.phase === 'draft' ? 'peuple à choisir' : people.name}`), view.phase === 'draft' ? '' : ` — ${people.tagline}`),
     h('div', {}, RESOURCES.map((r) => `${RESOURCE_LABELS[r]} ${me.reserve[r]}`).join(' · '), ` · Coffre ${vault}/6 · `, h('b', {}, `${me.troopsInReserve} troupe(s)`)));
 
   // Étape en cours
@@ -65,7 +68,17 @@ export function renderGame(root: HTMLElement, view: GameView, ui: UI, end?: EndI
   const reasonFor = (a: Action): string | null => (myTurn ? checkAction(view, a) : view.finished ? 'Partie terminée' : "Ce n'est pas votre tour");
   const stepCard = h('div', { class: 'card', id: 'step-card' });
 
-  if (view.finished || !myTurn) {
+  if (view.phase === 'draft' && view.draft) {
+    stepCard.classList.add('draft');
+    stepCard.append(h('h3', {}, 'Choisissez votre peuple'));
+    if (myTurn && view.draft.offers.length) {
+      stepCard.append(h('div', { class: 'muted' }, 'Trois peuples tirés au hasard. Un peuple choisi par un joueur ne peut pas être pris par un autre.'),
+        h('div', { class: 'choices' }, ...view.draft.offers.map((id) =>
+          h('button', { class: 'choice', id: `choose-${id}`, onclick: () => act({ type: 'choosePeople', people: id }) },
+            h('b', {}, PEOPLES[id].name), h('small', {}, PEOPLES[id].tagline)))));
+      if (view.draft.taken.length) stepCard.append(h('div', { class: 'muted' }, `Déjà pris : ${view.draft.taken.map((id) => PEOPLES[id].name).join(', ')}`));
+    } else stepCard.append(h('div', { class: 'muted' }, `${current.name} choisit son peuple.`));
+  } else if (view.finished || !myTurn) {
     stepCard.append(h('h3', {}, 'En attente'), h('div', { class: 'muted' }, view.finished ? 'La partie est terminée.' : `${current.name} joue son tour.`));
   } else if (view.phase === 'terraform') {
     stepCard.append(h('h3', {}, '1. Terraformation'));
@@ -144,7 +157,7 @@ export function renderGame(root: HTMLElement, view: GameView, ui: UI, end?: EndI
   const tileCount = (id: string) => view.tiles.filter((t) => t.owner === id).length;
   const players = h('details', { class: 'card' }, h('summary', {}, 'Joueurs'),
     ...view.players.map((p, i) => h('div', {}, h('span', { class: 'dot', style: `background:${PLAYER_COLORS[i]}` }),
-      `${p.name} (${PEOPLES[p.peopleId].name}) · ${tileCount(p.id)} cases · ${RESOURCES.map((r) => `${RESOURCE_LABELS[r]} ${p.reserve[r]}`).join(' ')} · ${p.troopsInReserve} troupes`)));
+      `${p.name}${view.phase === 'draft' ? '' : ` (${PEOPLES[p.peopleId].name})`} · ${tileCount(p.id)} cases · ${RESOURCES.map((r) => `${RESOURCE_LABELS[r]} ${p.reserve[r]}`).join(' ')} · ${p.troopsInReserve} troupes`)));
   const log = h('details', { class: 'card', open: true }, h('summary', {}, 'Journal'),
     h('div', { class: 'log' },
       ...ui.notices.slice(-3).reverse().map((l) => h('div', {}, h('b', {}, l))),

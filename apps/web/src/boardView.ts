@@ -73,8 +73,17 @@ export function renderBoard(svg: SVGSVGElement, view: GameView, o: BoardOptions)
   // Cases posées
   for (const t of view.tiles) {
     const { x, y } = hexToPixel(t.hex, SIZE);
+    if (t.owner) {
+      // Cadre épais à la couleur du joueur, sous la case.
+      const frame = document.createElementNS(SVG_NS, 'polygon');
+      frame.setAttribute('points', corners(x, y, SIZE - 1));
+      frame.setAttribute('fill', colorOf(t.owner));
+      frame.setAttribute('data-frame-owner', t.owner);
+      frame.classList.add('frame');
+      svg.appendChild(frame);
+    }
     const poly = document.createElementNS(SVG_NS, 'polygon');
-    poly.setAttribute('points', corners(x, y, SIZE - 1));
+    poly.setAttribute('points', corners(x, y, t.owner ? SIZE - 8 : SIZE - 1));
     poly.setAttribute('data-q', String(t.hex.q));
     poly.setAttribute('data-r', String(t.hex.r));
     poly.setAttribute('data-terrain', t.terrain);
@@ -83,7 +92,6 @@ export function renderBoard(svg: SVGSVGElement, view: GameView, o: BoardOptions)
     const mine = t.owner === view.me;
     if (t.owner) {
       poly.setAttribute('data-owner', t.owner);
-      poly.setAttribute('stroke', colorOf(t.owner));
       if (t.declined) poly.setAttribute('fill-opacity', '0.55');
     }
     if (opt) poly.classList.add(opt.kind === 'take' ? 'opt-take' : 'opt-attack', ...(opt.affordable ? [] : ['opt-poor']));

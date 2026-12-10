@@ -1,13 +1,14 @@
 import { boardSize, buildPiles, startHexes } from './board';
 import { addBag, produceFor } from './economy';
 import { PEOPLE_IDS } from './peoples';
+import { drawOffers } from './draft';
 import { nextRandom } from './rng';
 import { MAX_ROUNDS, emptyBag } from './types';
 import type { GameState, PeopleId, PlayerState, Tile } from './types';
 
 export type PlayerSetup = { id: string; name: string; isAI: boolean };
 
-export function newGame(opts: { seed: number; players: PlayerSetup[] }): GameState {
+export function newGame(opts: { seed: number; players: PlayerSetup[]; draft?: boolean }): GameState {
   const n = opts.players.length as 2 | 3 | 4;
   if (n < 2 || n > 4) throw new Error('2 à 4 joueurs');
   const { piles, rng: afterPiles } = buildPiles(opts.seed, n);
@@ -27,9 +28,15 @@ export function newGame(opts: { seed: number; players: PlayerSetup[] }): GameSta
   const { cols, rows } = boardSize(n);
   const state: GameState = {
     rng, tiles, players, round: 1, maxRounds: MAX_ROUNDS, current: 0,
-    phase: 'terraform', drawn: null, piles, cols, rows,
+    phase: opts.draft ? 'draft' : 'terraform', draft: null, drawn: null, piles, cols, rows,
     pendingTrade: null, finished: false, log: [],
   };
-  state.players[0].reserve = addBag(state.players[0].reserve, produceFor(state, players[0].id));
+  if (opts.draft) {
+    const { offers, rng: next } = drawOffers(state.rng, []);
+    state.rng = next;
+    state.draft = { offers, taken: [] };
+  } else {
+    state.players[0].reserve = addBag(state.players[0].reserve, produceFor(state, players[0].id));
+  }
   return state;
 }

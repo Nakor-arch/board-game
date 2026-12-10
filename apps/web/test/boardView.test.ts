@@ -49,6 +49,26 @@ describe('boardView', () => {
   });
 });
 
+describe('cadres de couleur par joueur', () => {
+  it('chaque case possédée a un cadre à la couleur de son joueur, différente d’un joueur à l’autre', () => {
+    const svg = svgEl();
+    renderBoard(svg, viewFor(two(), 'a'), { onHexClick: () => {} });
+    const frames = [...svg.querySelectorAll('polygon.frame')];
+    expect(frames.length).toBe(2);
+    const colors = frames.map((f) => f.getAttribute('fill'));
+    expect(colors[0]).toBeTruthy();
+    expect(colors[0]).not.toBe(colors[1]);
+    expect(frames.map((f) => f.getAttribute('data-frame-owner')).sort()).toEqual(['a', 'b']);
+  });
+  it('une case neutre n’a pas de cadre', () => {
+    const s = two(); s.tiles.push({ hex: { q: 2, r: 2 }, terrain: 'forest', owner: null, troops: 0, declined: false });
+    const svg = svgEl();
+    renderBoard(svg, viewFor(s, 'a'), { onHexClick: () => {} });
+    expect(svg.querySelectorAll('polygon.frame').length).toBe(2);
+    expect(svg.querySelectorAll('polygon[data-terrain]').length).toBe(3);
+  });
+});
+
 describe('setup', () => {
   it('renvoie le nom et le nombre d’IA, sans niveau de difficulté', () => {
     const root = document.createElement('div');

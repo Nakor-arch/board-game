@@ -2,12 +2,13 @@ import { hexKey } from './board';
 import { addBag, produceFor } from './economy';
 import { currentPlayer } from './ctx';
 import type { Handler } from './ctx';
-import { PEOPLE_IDS } from './peoples';
+import { PEOPLE_IDS, PEOPLES } from './peoples';
+import { drawOffers } from './draft';
 import { autoPlace, pilesEmpty } from './terraform';
 import type { GameState, Hex, PeopleId } from './types';
 
 /** Début du tour du joueur courant : production, puis terraformation (sautée si les piles sont vides). */
-function startTurn(s: GameState): void {
+export function startTurn(s: GameState): void {
   const p = currentPlayer(s);
   p.usedDeclineThisTurn = false;
   p.jumpUsed = false;
@@ -48,6 +49,7 @@ export const nextStep: Handler<unknown> = (s: GameState) => {
 
 /** Fin du chrono de l'étape : on avance, en posant au hasard une case piochée mais non posée. */
 export const timeout: Handler<unknown> = (s: GameState) => {
+  if (s.phase === 'draft') return choosePeople(s, { people: s.draft!.offers[0] });
   if (s.phase === 'terraform') {
     if (s.drawn) autoPlace(s);
     s.phase = 'recruit';
@@ -72,5 +74,27 @@ export const decline: Handler<{ newPeople: PeopleId; startHex: Hex }> = (s, a) =
   p.peopleId = a.newPeople;
   start.owner = p.id; start.troops = 1; start.declined = false;
   s.log.push(`${p.name} met son peuple en déclin`);
+  return null;
+};
+
+/** Choix du peuple en début de partie : parmi 3 propositions tirées au hasard, jamais un peuple déjà pris. */
+export const choosePeople: Handler<{ people: PeopleId }> = (s, a) => {
+  const d = s.draft;
+  if (!d) return 'Aucun choix de peuple en cours';
+  if (!d.offers.includes(a.people)) return 'Ce peuple ne vous est pas proposé';
+  const p = currentPlayer(s);
+  p.peopleId = a.people;
+  d.taken.push(a.people);
+  s.log.push(`${p.name} choisit les ${PEOPLES[a.people].name}`);
+  s.current += 1;
+  if (s.current >= s.players.length) {
+    s.current = 0;
+    s.draft = null;
+    startTurn(s);
+    return null;
+  }
+  const next = drawOffers(s.rng, d.taken);
+  s.rng = next.rng;
+  d.offers = next.offers;
   return null;
 };

@@ -16,6 +16,7 @@ export function viewFor(state: GameState, playerId: PlayerId): GameView {
   return {
     ...rest,
     pendingTrade: visibleTrade,
+    draft: rest.draft ? { taken: rest.draft.taken, offers: state.players[state.current]?.id === playerId ? rest.draft.offers : [] } : null,
     me: playerId,
     pileSizes: piles.map((p) => p.length),
     players: players.map((p) => {
