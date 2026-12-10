@@ -169,4 +169,12 @@ describe('table HexFight', () => {
     expect(root.querySelector('.hf-badge.armor')).toBeNull();
     expect(root.querySelector('.hf-medal')!.getAttribute('role')).toBe('button');
   });
+
+  it('pas de tremblement : le survol ne déplace rien, la table est inerte pendant la lecture, les nombres flottants n’animent pas la mise en page', () => {
+    const css: string = readFileSync('apps/web/src/style.css', 'utf8');
+    expect(css).not.toMatch(/\.hf-minion[^{]*:hover\s*\{[^}]*transform/);
+    expect(css).toMatch(/\.hf-game\.locked \.hf-table \{ pointer-events:none/);
+    expect(css).not.toMatch(/@keyframes hf-float[^\n]*margin/);
+    expect(css).toMatch(/\.hf-creature \{ pointer-events:none/);
+  });
 });
