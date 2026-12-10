@@ -1,0 +1,10 @@
+export const HERO_HP = 30;
+export const MAX_MANA = 10;
+export const START_HAND = 3;
+export const MAX_HAND = 7;
+export const MAX_BOARD = 5;
+export const DECK_SIZE = 20;
+export const MAX_ROUNDS = 20;
+export const HERO_POWER_COST = 2;
+export const FATIGUE_DAMAGE = 1;
+export const STEP_SECONDS = { play: 20, combat: 10 } as const;
