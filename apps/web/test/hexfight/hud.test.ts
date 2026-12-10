@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { newGame, viewFor } from '@boardgame/hexfight';
-import { renderGame } from '../../src/games/hexfight/hud';
+import { TIP_DELAY_MS, renderGame } from '../../src/games/hexfight/hud';
 import type { Mode, UI } from '../../src/games/hexfight/hud';
 import { mk, mkState, v } from './helpers';
 
@@ -132,5 +132,39 @@ describe('hud HexFight', () => {
     const t = mkState(3); t.players[0].alive = false;
     root = render(t, ui());
     expect(root.textContent).toMatch(/Vous êtes éliminé/);
+  });
+
+  it('infobulle du pouvoir : après 1 seconde de survol, masquée en quittant', () => {
+    vi.useFakeTimers();
+    try {
+      const s = mkState(2, ['nains', 'orques']); s.players[0].mana = 3;
+      const root = document.createElement('div');
+      document.body.appendChild(root);
+      renderGame(root, v(s), ui());
+      const wrap = root.querySelector('.hf-power')!;
+      const tip = root.querySelector('.hf-tip') as HTMLElement;
+      expect(tip.textContent).toMatch(/Bouclier de pierre/);
+      expect(tip.textContent).toMatch(/\+2 armure/);
+      wrap.dispatchEvent(new Event('mouseenter'));
+      vi.advanceTimersByTime(TIP_DELAY_MS - 100);
+      expect(tip.classList.contains('show')).toBe(false);
+      vi.advanceTimersByTime(150);
+      expect(tip.classList.contains('show')).toBe(true);
+      wrap.dispatchEvent(new Event('mouseleave'));
+      expect(tip.classList.contains('show')).toBe(false);
+      wrap.dispatchEvent(new Event('mouseenter'));
+      vi.advanceTimersByTime(500);
+      wrap.dispatchEvent(new Event('mouseleave'));
+      vi.advanceTimersByTime(2000);
+      expect(tip.classList.contains('show')).toBe(false);
+      root.remove();
+    } finally { vi.useRealTimers(); }
+  });
+  it('infobulle sur un pouvoir indisponible : donne la raison', () => {
+    const s = mkState(2, ['nains', 'orques']); s.players[0].mana = 0;
+    const root = document.createElement('div');
+    renderGame(root, v(s), ui());
+    expect((root.querySelector('#hero-power') as HTMLButtonElement).disabled).toBe(true);
+    expect(root.querySelector('.hf-tip-why')!.textContent!.length).toBeGreaterThan(0);
   });
 });

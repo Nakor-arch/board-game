@@ -26,6 +26,9 @@ export type UI = {
   locked?: boolean;
 };
 
+/** Délai de survol avant l'affichage de l'infobulle du pouvoir. */
+export const TIP_DELAY_MS = 1000;
+
 const sameTarget = (a: Target, b: Target) => (a.kind === 'hero' ? b.kind === 'hero' && a.player === b.player : b.kind === 'minion' && a.uid === b.uid);
 const modeTargets = (m: Mode): Target[] => (m.kind === 'cardTarget' || m.kind === 'powerTarget' || m.kind === 'attack' ? m.targets : []);
 
@@ -131,8 +134,7 @@ export function renderGame(root: HTMLElement, view: GameView, ui: UI, fx: FX = {
   const power = HERO_POWERS[me.peopleId];
   const pa = myTurn && view.phase === 'play' && me.alive ? analyzeHeroPower(view) : null;
   const powerBtn = h('button', {
-    id: 'hero-power', ...(pa && pa.kind !== 'blocked' ? {} : { disabled: true }),
-    title: pa ? (pa.kind === 'blocked' ? pa.reason : power.description) : 'Disponible pendant votre étape de jeu.',
+    id: 'hero-power', 'aria-describedby': 'hero-power-tip', ...(pa && pa.kind !== 'blocked' ? {} : { disabled: true }),
     onclick: () => {
       const a = analyzeHeroPower(view);
       if (a.kind === 'direct') ui.onAction({ type: 'heroPower', player: view.me });
@@ -141,6 +143,20 @@ export function renderGame(root: HTMLElement, view: GameView, ui: UI, fx: FX = {
       else if (a.kind === 'blocked') ui.onBlocked(a.reason);
     },
   }, `${power.name} (${HERO_POWER_COST})`);
+  // Infobulle : apparaît après 1 seconde de survol (aussi sur un bouton désactivé, d'où l'enveloppe).
+  const why = pa ? (pa.kind === 'blocked' ? pa.reason : '') : (me.alive ? 'Disponible pendant votre étape de jeu.' : '');
+  const tip = h('div', { class: 'hf-tip', id: 'hero-power-tip', role: 'tooltip' },
+    h('b', {}, `${power.name} — ${HERO_POWER_COST} mana`),
+    h('p', {}, power.description),
+    h('small', {}, 'Une fois par tour.'),
+    ...(why ? [h('small', { class: 'hf-tip-why' }, why)] : []));
+  let tipTimer: ReturnType<typeof setTimeout> | null = null;
+  const hideTip = () => { if (tipTimer) clearTimeout(tipTimer); tipTimer = null; tip.classList.remove('show'); };
+  const powerWrap = h('span', {
+    class: 'hf-power',
+    onmouseenter: () => { hideTip(); tipTimer = setTimeout(() => { if (powerWrap.isConnected) tip.classList.add('show'); }, TIP_DELAY_MS); },
+    onmouseleave: hideTip,
+  }, powerBtn, tip);
 
   const current = view.players[view.current];
   const stepBtn = h('button', {
@@ -168,7 +184,7 @@ export function renderGame(root: HTMLElement, view: GameView, ui: UI, fx: FX = {
       mine(me),
       h('div', { class: 'hf-bottom' },
         h('div', { class: 'hf-bar' }, heroEl(me), h('div', { class: 'hf-deck', title: 'Votre deck' }, h('b', {}, String(me.deckSize)), h('small', {}, 'deck')),
-          h('div', { class: 'hf-controls' }, powerBtn, stepBtn,
+          h('div', { class: 'hf-controls' }, powerWrap, stepBtn,
             ...(ui.mode.kind !== 'idle' ? [h('button', { id: 'cancel-mode', onclick: () => ui.onMode({ kind: 'idle' }) }, 'Annuler')] : []),
             ...(ui.mode.kind === 'powerDiscard' ? [h('small', { class: 'muted' }, 'Choisissez la carte à défausser.')] : []))),
         h('div', { class: 'hf-phasebar' },

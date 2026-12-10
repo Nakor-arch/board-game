@@ -186,3 +186,10 @@ details.card > summary { cursor:pointer; font-weight:700; }
   .hf-minion.summoning .hf-base, .hf-minion.summoning .hf-creature, .hf-cast, .hf-float { animation:none; }
   .hf-cast { opacity:1; } .hf-float { opacity:1; }
 }
+
+.hf-power { position:relative; display:inline-block; }
+.hf-tip { display:none; position:absolute; bottom:calc(100% + 8px); left:50%; transform:translateX(-50%); width:230px; padding:8px 10px; background:#0f172a; color:#f8fafc; border:1px solid #94a3b8; border-radius:8px; box-shadow:0 6px 16px rgba(0,0,0,.5); font-size:.82rem; text-align:left; z-index:50; pointer-events:none; }
+.hf-tip.show { display:block; }
+.hf-tip p { margin:4px 0; }
+.hf-tip small { display:block; color:#cbd5e1; }
+.hf-tip .hf-tip-why { color:#fca5a5; margin-top:4px; }
