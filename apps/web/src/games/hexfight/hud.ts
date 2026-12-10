@@ -89,6 +89,21 @@ export function renderGame(root: HTMLElement, view: GameView, ui: UI, fx: FX = {
       h('small', {}, `${p.handSize} carte${p.handSize > 1 ? 's' : ''} en main · ${p.deckSize} en deck`),
       ...(p.alive ? [] : [h('em', { class: 'hf-dead' }, 'éliminé')])));
   };
+  /** Médaillon du héros du joueur : grand portrait, vie / mana / armure en pastilles. Cible des attaques adverses. */
+  const medalEl = (p: PlayerView): HTMLElement => {
+    const id = PEOPLE_IDENTITY[p.peopleId];
+    return h('div', {
+      class: `hf-hero hf-medal ${isTarget({ kind: 'hero', player: p.id }) ? 'target' : ''}`, 'data-player': p.id, role: 'button', tabindex: 0,
+      'aria-label': `${p.name} : ${p.hp} points de vie, mana ${p.mana} sur ${p.maxMana}${p.armor ? `, armure ${p.armor}` : ''}`,
+      title: `${id.name} — ${p.name}`,
+      onclick: () => onHero(p),
+    },
+    artEl(peopleArtUrl(p.peopleId), { color: id.color, glyph: PEOPLE_GLYPH[p.peopleId], cls: 'round' }),
+    h('span', { class: 'hf-badge hp', title: 'Points de vie' }, `♥${p.hp}`),
+    h('span', { class: 'hf-badge mana', title: 'Mana' }, `${p.mana}/${p.maxMana}`),
+    ...(p.armor ? [h('span', { class: 'hf-badge armor', title: 'Armure' }, `🛡${p.armor}`)] : []),
+    ...(p.alive ? [] : [h('em', { class: 'hf-dead' }, 'éliminé')]));
+  };
   const boardEl = (p: PlayerView): HTMLElement => h('div', { class: 'hf-board' }, ...p.board.map((m) => minionEl(m, {
     ready: p.id === view.me && ready.includes(m.uid),
     target: isTarget({ kind: 'minion', uid: m.uid }),
@@ -199,15 +214,22 @@ export function renderGame(root: HTMLElement, view: GameView, ui: UI, fx: FX = {
       ...seats.flatMap((p, i) => (isSide(i) ? [lane(p, i)] : [])),
       mine(me),
       h('div', { class: 'hf-bottom' },
-        h('div', { class: 'hf-bar' }, heroEl(me), h('div', { class: 'hf-deck', title: 'Votre deck' }, h('b', {}, String(me.deckSize)), h('small', {}, 'deck')),
-          h('div', { class: 'hf-controls' }, powerWrap, stepBtn,
+        h('div', { class: 'hf-dock' },
+          // Gauche : médaillon du héros, nom et deck.
+          h('div', { class: 'hf-dock-left' }, medalEl(me),
+            h('div', { class: 'hf-me-name' }, h('b', {}, `${me.name} (vous)`), h('small', {}, PEOPLE_IDENTITY[me.peopleId].name)),
+            h('div', { class: 'hf-deck', title: 'Votre deck' }, h('b', {}, String(me.deckSize)), h('small', {}, 'deck'))),
+          // Centre : phases et compteur, puis la main.
+          h('div', { class: 'hf-dock-center' },
+            h('div', { class: 'hf-phasebar' },
+              h('div', { class: 'steps' },
+                h('span', { class: `step ${view.phase === 'play' ? 'current' : ''}` }, 'Jeu'),
+                h('span', { class: `step ${view.phase === 'combat' ? 'current' : ''}` }, 'Combat')),
+              ...(myTurn ? [h('span', { class: 'timer', id: 'timer' }, `${ui.secondsLeft} s`)] : [])),
+            h('div', { class: 'hf-hand' }, ...hand)),
+          // Droite : pouvoir du peuple et bouton d'action.
+          h('div', { class: 'hf-dock-right hf-controls' }, powerWrap, stepBtn,
             ...(ui.mode.kind !== 'idle' ? [h('button', { id: 'cancel-mode', onclick: () => ui.onMode({ kind: 'idle' }) }, 'Annuler')] : []),
-            ...(ui.mode.kind === 'powerDiscard' ? [h('small', { class: 'muted' }, 'Choisissez la carte à défausser.')] : []))),
-        h('div', { class: 'hf-phasebar' },
-          h('div', { class: 'steps' },
-            h('span', { class: `step ${view.phase === 'play' ? 'current' : ''}` }, 'Jeu'),
-            h('span', { class: `step ${view.phase === 'combat' ? 'current' : ''}` }, 'Combat')),
-          ...(myTurn ? [h('span', { class: 'timer', id: 'timer' }, `${ui.secondsLeft} s`)] : [])),
-        h('div', { class: 'hf-hand' }, ...hand))),
+            ...(ui.mode.kind === 'powerDiscard' ? [h('small', { class: 'muted' }, 'Choisissez la carte à défausser.')] : []))))),
     h('details', { class: 'hf-log' }, h('summary', {}, 'Journal'), h('ul', {}, ...view.log.slice(-10).map((l) => h('li', {}, l))))));
 }

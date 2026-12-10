@@ -143,4 +143,30 @@ describe('table HexFight', () => {
       expect(css).toMatch(/prefers-reduced-motion: reduce\) \{ \.hf-ambient \{ display:none/);
     });
   });
+
+  it('bas d’écran : médaillon, nom et deck à gauche ; phases et main au centre ; pouvoir et action à droite', () => {
+    const s = mkState(2, ['nains', 'orques']); s.players[0].armor = 2;
+    const root = document.createElement('div');
+    renderGame(root, v(s), ui());
+    const left = root.querySelector('.hf-dock-left')!, center = root.querySelector('.hf-dock-center')!, right = root.querySelector('.hf-dock-right')!;
+    expect(left.querySelector('.hf-medal[data-player="human"]')).not.toBeNull();
+    expect(left.querySelector('.hf-badge.hp')!.textContent).toBe('♥30');
+    expect(left.querySelector('.hf-badge.mana')!.textContent).toMatch(/^\d+\/\d+$/);
+    expect(left.querySelector('.hf-badge.armor')!.textContent).toBe('🛡2');
+    expect(left.querySelector('.hf-me-name')!.textContent).toMatch(/Moi.*Nains/);
+    expect(left.querySelector('.hf-deck')).not.toBeNull();
+    expect(center.querySelector('.hf-phasebar #timer')).not.toBeNull();
+    expect(center.querySelectorAll('.hf-hand .hf-card').length).toBeGreaterThan(0);
+    expect(right.querySelector('#hero-power')).not.toBeNull();
+    expect(right.querySelector('#next-step')).not.toBeNull();
+    // ordre gauche → centre → droite
+    const order = [...root.querySelector('.hf-dock')!.children];
+    expect(order).toEqual([left, center, right]);
+  });
+  it('sans armure, pas de pastille d’armure ; le médaillon reste cliquable comme cible', () => {
+    const root = document.createElement('div');
+    renderGame(root, v(mkState(2)), ui());
+    expect(root.querySelector('.hf-badge.armor')).toBeNull();
+    expect(root.querySelector('.hf-medal')!.getAttribute('role')).toBe('button');
+  });
 });
