@@ -1,6 +1,6 @@
 import { RESOURCES } from '@boardgame/engine';
 import type { Bag, GameView, Resource } from '@boardgame/engine';
-import { h } from './dom';
+import { h } from '../../dom';
 
 export const RESOURCE_LABELS: Record<Resource, string> = { wood: 'Bois', wheat: 'Blé', stone: 'Pierre', iron: 'Fer' };
 

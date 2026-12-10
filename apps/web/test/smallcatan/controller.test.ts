@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { newGame, placementSpots } from '@boardgame/engine';
-import { GameController } from '../src/controller';
+import { GameController } from '../../src/games/smallcatan/controller';
 
 const make = (ai = 1) =>
   new GameController(

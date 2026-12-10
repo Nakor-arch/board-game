@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from 'vitest';
 import { newGame, placementSpots, tileOptions, viewFor } from '@boardgame/engine';
-import { hexToPixel, renderBoard } from '../src/boardView';
-import { showSetup } from '../src/setup';
+import { hexToPixel, renderBoard } from '../../src/games/smallcatan/boardView';
+import { showSetup } from '../../src/games/smallcatan/setup';
 
 const two = () => newGame({ seed: 1, players: [{ id: 'a', name: 'A', isAI: false }, { id: 'b', name: 'B', isAI: true }] });
 const svgEl = () => document.createElementNS('http://www.w3.org/2000/svg', 'svg');

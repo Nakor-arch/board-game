@@ -1,7 +1,7 @@
 import { PEOPLES, PEOPLE_IDS, RESOURCES, checkAction, hexKey, placementSpots, tileOptions } from '@boardgame/engine';
 import type { Action, GameView, Hex, PeopleId, Phase, Resource, TileOption } from '@boardgame/engine';
 import { PLAYER_COLORS, TERRAIN_LABELS, renderBoard } from './boardView';
-import { h } from './dom';
+import { h } from '../../dom';
 import { RESOURCE_LABELS, tradePanel } from './trade';
 
 export type UI = {

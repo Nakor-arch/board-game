@@ -5,7 +5,7 @@ export function showSetup(root: HTMLElement, onStart: (cfg: SetupConfig) => void
   const form = document.createElement('form');
   form.className = 'setup';
   form.innerHTML = `
-    <h1>Board Game</h1>
+    <h1>SmallCatan</h1>
     <label>Votre nom <input id="setup-name" value="Joueur" maxlength="20"></label>
     <label>Nombre d'IA adverses
       <select id="setup-ai"><option value="1">1</option><option value="2">2</option><option value="3">3</option></select>

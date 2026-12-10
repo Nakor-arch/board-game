@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from 'vitest';
 import { newGame, placementSpots } from '@boardgame/engine';
-import { GameController } from '../src/controller';
-import { renderGame } from '../src/hud';
-import type { UI } from '../src/hud';
+import { GameController } from '../../src/games/smallcatan/controller';
+import { renderGame } from '../../src/games/smallcatan/hud';
+import type { UI } from '../../src/games/smallcatan/hud';
 
 const mkUI = (over: Partial<UI> = {}): UI => ({
   selected: null, error: '', notices: [], secondsLeft: 10,
