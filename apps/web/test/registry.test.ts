@@ -6,8 +6,7 @@ describe('registre', () => {
     expect(GAMES.map((g) => g.id)).toEqual(['smallcatan', 'hexfight']);
     expect(new Set(GAMES.map((g) => g.id)).size).toBe(GAMES.length);
   });
-  it('disponibilité', () => {
-    expect(GAMES.find((g) => g.id === 'smallcatan')!.available).toBe(true);
-    expect(GAMES.find((g) => g.id === 'hexfight')!.available).toBe(false);
+  it('les deux jeux sont disponibles', () => {
+    expect(GAMES.every((g) => g.available)).toBe(true);
   });
 });

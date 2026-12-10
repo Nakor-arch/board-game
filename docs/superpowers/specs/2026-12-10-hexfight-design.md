@@ -112,6 +112,13 @@ Durées (mon choix) : pioche instantanée, jeu 20 s, combat 10 s. Fin du temps :
 - **Provocation à plusieurs** : elle protège le joueur qui la porte, ses serviteurs avec Provocation doivent être attaqués avant son héros et ses autres serviteurs. Les autres adversaires restent attaquables normalement.
 - **Fin du temps** : l'étape suivante démarre sans action forcée. Un joueur qui laisse passer les chronos ne perd rien d'autre.
 
+## Statut
+
+- Étape 1 (socle et accueil) : livrée.
+- Étape 2 (moteur HexFight) : livrée.
+- Étape 3 (interface HexFight) : livrée.
+- Étape 4 (mode en ligne) : à planifier.
+
 ## Ce qui est laissé au constructeur
 
 - Liste exacte des cartes de chaque deck et leurs valeurs, selon les contraintes ci-dessus.

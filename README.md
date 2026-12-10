@@ -16,7 +16,7 @@ npm run build    # vérification des types et build de production
 - `packages/shared` : identité des peuples (nom, couleur, thème), tirage de 3 peuples sans doublon et hasard à graine, partagés par tous les jeux.
 - `packages/engine` : moteur de SmallCatan — moteur de règles pur (TypeScript, sans DOM ni réseau) : plateau, peuples, actions, vues par joueur (coffre invisible), IA.
 - `packages/hexfight` : moteur de HexFight (jeu de cartes 2 à 4 joueurs, chacun pour soi), pur et sans interface : cartes, decks imposés par peuple, pouvoirs de héros, tour (pioche, jeu, combat), vues cachées (`viewFor`), validation d'action (`checkAction`) et IA (`chooseAction`). Tous les chiffres d'équilibrage sont dans `src/config.ts`, les cartes dans `src/cards.ts`, les decks dans `src/decks.ts`.
-- `apps/web` : interface web (Vite). Une page d'accueil (`#/`) liste les jeux ; SmallCatan (`#/smallcatan`, plateau en SVG, solo contre 1 à 3 IA) vit dans `src/games/smallcatan`. HexFight (jeu de cartes, `#/hexfight`) est annoncé « bientôt ».
+- `apps/web` : interface web (Vite). Une page d'accueil (`#/`) liste les jeux ; SmallCatan (`#/smallcatan`, plateau en SVG, solo contre 1 à 3 IA) vit dans `src/games/smallcatan`. HexFight (jeu de cartes, `#/hexfight`, solo contre 1 à 3 IA) vit dans `src/games/hexfight` : configuration, choix du peuple, table de jeu avec actions faisables surlignées, chrono de 20 s (jeu) et 10 s (combat).
 
 ### Ajouter un jeu
 

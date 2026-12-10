@@ -1,0 +1,64 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { mount } from '../../src/games/hexfight';
+
+const q = (root: HTMLElement, sel: string) => root.querySelector(sel) as HTMLElement | null;
+function start(): { root: HTMLElement; dispose: () => void } {
+  const root = document.createElement('div');
+  document.body.appendChild(root);
+  const dispose = mount(root);
+  q(root, 'form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+  q(root, 'button.hf-choice')!.click();
+  return { root, dispose };
+}
+
+describe('parcours HexFight', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => { vi.useRealTimers(); document.body.replaceChildren(); });
+
+  it('table au tour de l’humain avec chrono ; jouer une carte puis passer les étapes', () => {
+    const { root, dispose } = start();
+    expect(q(root, '#timer')!.textContent).toBe('20 s');
+    const handBefore = root.querySelectorAll('.hf-hand .hf-card').length;
+    const playable = q(root, '.hf-card.playable');
+    if (playable && !playable.textContent?.match(/Sort/)) {
+      playable.click();
+      expect(root.querySelectorAll('.hf-hand .hf-card').length).toBe(handBefore - 1);
+    }
+    q(root, '#next-step')!.click();
+    expect(q(root, '#next-step')!.textContent).toBe('Terminer le tour');
+    expect(q(root, '#timer')!.textContent).toBe('10 s');
+    q(root, '#next-step')!.click();
+    expect(q(root, '#next-step')!.textContent).toBe('Passer au combat');
+    dispose();
+  });
+  it('chrono : 20 s en jeu puis 10 s en combat envoient un timeout', () => {
+    const { root, dispose } = start();
+    vi.advanceTimersByTime(20_500);
+    expect(q(root, '#next-step')!.textContent).toBe('Terminer le tour');
+    const round = q(root, '.top b')!.textContent;
+    vi.advanceTimersByTime(10_500);
+    expect(q(root, '.top b')!.textContent).not.toBe(round);
+    dispose();
+  });
+  it('carte bloquée : la raison s’affiche, rien n’est joué', () => {
+    const { root, dispose } = start();
+    const blocked = q(root, '.hf-card.blocked');
+    expect(blocked).not.toBeNull();
+    const n = root.querySelectorAll('.hf-hand .hf-card').length;
+    blocked!.click();
+    expect(q(root, '.error')!.textContent!.length).toBeGreaterThan(0);
+    expect(root.querySelectorAll('.hf-hand .hf-card').length).toBe(n);
+    dispose();
+  });
+  it('partie menée à son terme : bandeau de fin, Rejouer ramène à la configuration', () => {
+    const { root, dispose } = start();
+    for (let i = 0; i < 3000 && !q(root, '#replay'); i++) {
+      if (q(root, '#next-step')?.hasAttribute('disabled')) break;
+      q(root, '#next-step')!.click();
+    }
+    expect(q(root, '#replay')).not.toBeNull();
+    q(root, '#replay')!.click();
+    expect(q(root, 'form.setup')).not.toBeNull();
+    dispose();
+  });
+});

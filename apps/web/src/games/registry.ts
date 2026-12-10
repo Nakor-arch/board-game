@@ -15,7 +15,7 @@ export const GAMES: GameEntry[] = [
     description: 'Un plateau hexagonal construit par les joueurs : terraformez, recrutez, conquérez. Solo contre 1 à 3 IA.',
   },
   {
-    id: 'hexfight', title: 'HexFight', available: false, mount: mountHexFight,
+    id: 'hexfight', title: 'HexFight', available: true, mount: mountHexFight,
     description: 'Un jeu de cartes jusqu\'à 4 joueurs avec les mêmes peuples : un deck par peuple, un pouvoir de héros, chacun pour soi.',
   },
 ];
