@@ -78,7 +78,7 @@ apps/web             accueil + un dossier par jeu (src/games/smallcatan, src/gam
 2. **Jeu** : jouer des cartes, utiliser le pouvoir de héros (2 mana, une fois par tour).
 3. **Combat** : chaque serviteur capable d'attaquer attaque une fois, un héros ou un serviteur adverse.
 
-Durées (mon choix) : pioche instantanée, jeu 20 s, combat 10 s. Fin du temps : l'étape suivante démarre, aucune action forcée.
+Durées (mon choix) : pioche instantanée, jeu 15 s, combat 15 s (modifié le 2026-12-10, constante `STEP_SECONDS`). Fin du temps : l'étape suivante démarre, aucune action forcée.
 
 **Élimination** : un héros à 0 point de vie est éliminé, sa main, son deck et ses serviteurs disparaissent.
 

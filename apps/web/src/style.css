@@ -154,3 +154,8 @@ details.card > summary { cursor:pointer; font-weight:700; }
 .hf-table .hf-minion .hf-kw { color:#6d28d9; }
 .hf-table .hf-card .hf-why { color:#b3261e; }
 .hf-lane.right .hf-board { justify-content:flex-end; }
+
+.hf-phasebar { display:flex; align-items:center; justify-content:center; gap:16px; padding:2px 14px; border-radius:999px; background:rgba(0,0,0,.28); color:#f3f7f6; }
+.hf-phasebar .steps { margin:0; }
+.hf-phasebar .timer { color:#fff; font-size:1.3rem; min-width:3.2em; text-align:center; }
+.hf-phasebar .timer.low { color:#fca5a5; }

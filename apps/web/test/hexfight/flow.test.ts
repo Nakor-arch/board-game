@@ -17,7 +17,7 @@ describe('parcours HexFight', () => {
 
   it('table au tour de l’humain avec chrono ; jouer une carte puis passer les étapes', () => {
     const { root, dispose } = start();
-    expect(q(root, '#timer')!.textContent).toBe('20 s');
+    expect(q(root, '#timer')!.textContent).toBe('15 s');
     const handBefore = root.querySelectorAll('.hf-hand .hf-card').length;
     const playable = q(root, '.hf-card.playable');
     if (playable && !playable.textContent?.match(/Sort/)) {
@@ -26,17 +26,17 @@ describe('parcours HexFight', () => {
     }
     q(root, '#next-step')!.click();
     expect(q(root, '#next-step')!.textContent).toBe('Terminer le tour');
-    expect(q(root, '#timer')!.textContent).toBe('10 s');
+    expect(q(root, '#timer')!.textContent).toBe('15 s');
     q(root, '#next-step')!.click();
     expect(q(root, '#next-step')!.textContent).toBe('Passer au combat');
     dispose();
   });
-  it('chrono : 20 s en jeu puis 10 s en combat envoient un timeout', () => {
+  it('chrono : 15 s en jeu puis 15 s en combat envoient un timeout', () => {
     const { root, dispose } = start();
-    vi.advanceTimersByTime(20_500);
+    vi.advanceTimersByTime(15_500);
     expect(q(root, '#next-step')!.textContent).toBe('Terminer le tour');
     const round = q(root, '.hf-head b')!.textContent;
-    vi.advanceTimersByTime(10_500);
+    vi.advanceTimersByTime(15_500);
     expect(q(root, '.hf-head b')!.textContent).not.toBe(round);
     dispose();
   });

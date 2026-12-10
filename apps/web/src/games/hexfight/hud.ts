@@ -155,10 +155,7 @@ export function renderGame(root: HTMLElement, view: GameView, ui: UI): void {
   root.replaceChildren(h('div', { class: 'hf-game' },
     h('div', { class: 'hf-head' },
       h('div', {}, h('b', {}, `Manche ${view.round}`), ` — tour de ${current.name}`),
-      h('div', { class: 'steps' },
-        h('span', { class: `step ${view.phase === 'play' ? 'current' : ''}` }, 'Jeu'),
-        h('span', { class: `step ${view.phase === 'combat' ? 'current' : ''}` }, 'Combat')),
-      ...(myTurn ? [h('span', { class: 'timer', id: 'timer' }, `${ui.secondsLeft} s`)] : [])),
+      h('span', { class: 'muted' }, `${view.players.length} joueurs`)),
     ...(ui.error ? [h('p', { class: 'error hf-toast', role: 'alert' }, ui.error)] : []),
     ...banner,
     h('div', { class: `hf-table ${seats.some((_, i) => isSide(i)) ? 'sides' : ''}` },
@@ -170,6 +167,11 @@ export function renderGame(root: HTMLElement, view: GameView, ui: UI): void {
           h('div', { class: 'hf-controls' }, powerBtn, stepBtn,
             ...(ui.mode.kind !== 'idle' ? [h('button', { id: 'cancel-mode', onclick: () => ui.onMode({ kind: 'idle' }) }, 'Annuler')] : []),
             ...(ui.mode.kind === 'powerDiscard' ? [h('small', { class: 'muted' }, 'Choisissez la carte à défausser.')] : []))),
+        h('div', { class: 'hf-phasebar' },
+          h('div', { class: 'steps' },
+            h('span', { class: `step ${view.phase === 'play' ? 'current' : ''}` }, 'Jeu'),
+            h('span', { class: `step ${view.phase === 'combat' ? 'current' : ''}` }, 'Combat')),
+          ...(myTurn ? [h('span', { class: 'timer', id: 'timer' }, `${ui.secondsLeft} s`)] : [])),
         h('div', { class: 'hf-hand' }, ...hand))),
     h('details', { class: 'hf-log' }, h('summary', {}, 'Journal'), h('ul', {}, ...view.log.slice(-10).map((l) => h('li', {}, l))))));
 }

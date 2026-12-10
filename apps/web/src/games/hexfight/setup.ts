@@ -10,7 +10,7 @@ export function showSetup(root: HTMLElement, onStart: (cfg: SetupConfig) => void
     <label>Nombre d'IA adverses
       <select id="setup-ai"><option value="1">1</option><option value="2">2</option><option value="3">3</option></select>
     </label>
-    <p class="muted">Chacun pour soi. Votre étape de jeu dure 20 secondes, le combat 10 secondes.</p>
+    <p class="muted">Chacun pour soi. Chaque étape de votre tour (jeu, combat) dure 15 secondes.</p>
     <button class="primary" type="submit">Lancer la partie</button>`;
   form.addEventListener('submit', (e) => {
     e.preventDefault();
