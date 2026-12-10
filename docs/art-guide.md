@@ -6,7 +6,11 @@ Les images vont dans `apps/web/public/art/` (servies telles quelles). Sans image
 |---|---|---|
 | Illustration d'une carte ou d'un serviteur | `cards/<id-de-carte>.webp` | 512 × 384 px (4:3) |
 | Créature d'un serviteur (détourée, fond transparent) | `creatures/<id-de-carte>.webp` | 256 × 256 px |
-| Texture de la zone de table d'un peuple | `tables/<id-de-peuple>.webp` | 1600 × 900 px (le bord du joueur en haut de l'image est le plus visible, le fond s'estompe vers le centre) |
+| Texture de la zone de table d'un peuple | `tables/<id-de-peuple>.webp` | 1024 × 1024 px, carrée : elle recouvre tout le disque de la table et seul le secteur du joueur est visible, fondu dans le bois (mode multiplication : préférer des teintes claires à moyennes) |
+| Table ronde : dessus en bois | `table/surface.webp` | 2048 × 2048 px, disque de rayon 900 centré, transparent autour |
+| Table ronde : bord | `table/rim.webp` | 2048 × 2048 px, anneau du rayon 880 au rayon 978, centre transparent |
+| Table ronde : ombre portée | `table/shadow.webp` | 2048 × 2048 px, ombre noire à fond transparent (affichée à 1,45 × la table) |
+| Sol de la pièce (se répète) | `table/room.webp` | 2048 × 2048 px, parquet sans couture |
 | Portrait d'un héros / peuple | `peoples/<id-de-peuple>.webp` | 256 × 256 px (carré, rogné en cercle) |
 | Dos de carte | `card-back.webp` | 256 × 358 px |
 

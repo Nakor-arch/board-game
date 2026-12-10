@@ -1,8 +1,9 @@
 import { describe, it, expect, vi } from 'vitest';
 import { CARDS } from '@boardgame/hexfight';
 import { PEOPLE_IDS } from '@boardgame/shared';
+import { sectorsFor } from '../../src/games/hexfight/tableLayout';
 // @ts-ignore : pas de types Node dans le projet web ; lecture du CSS réel pour vérifier les 6 styles de peuple
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { renderGame } from '../../src/games/hexfight/hud';
 import { mk, mkState, v } from './helpers';
 
@@ -61,24 +62,41 @@ describe('table HexFight', () => {
     expect(Object.keys(CARDS).length).toBeGreaterThan(0);
   });
 
-  it('chaque côté de table prend le style du peuple assis de ce côté', () => {
+  it('la table ronde a un secteur par joueur, au style de son peuple', () => {
     const s = mkState(4, ['orques', 'nains', 'sylvains', 'marchands']);
     const root = document.createElement('div');
     renderGame(root, v(s), ui());
-    const zone = (cls: string) => root.querySelector(`.hf-zone.${cls}`)!.getAttribute('data-people');
-    expect(zone('mine')).toBe('orques');
-    expect(zone('top')).toBe('nains');
-    expect(zone('left')).toBe('sylvains');
-    expect(zone('right')).toBe('marchands');
-    expect(root.querySelectorAll('.hf-zone')).toHaveLength(4);
+    const sector = (cls: string) => root.querySelector(`.hf-sector.${cls}`)!.getAttribute('data-people');
+    expect(sector('mine')).toBe('orques');
+    expect(sector('top')).toBe('nains');
+    expect(sector('left')).toBe('sylvains');
+    expect(sector('right')).toBe('marchands');
+    expect(root.querySelectorAll('.hf-sector')).toHaveLength(4);
+    for (const l of ['.hf-shadow', '.hf-surface', '.hf-rim']) expect(root.querySelector(`.hf-disc ${l}`), l).not.toBeNull();
     expect(root.querySelector('.hf-seat.left')!.getAttribute('data-people')).toBe('sylvains');
     expect(root.querySelector('.hf-lane.right')!.getAttribute('data-people')).toBe('marchands');
     expect(root.querySelector('.hf-mine')!.getAttribute('data-people')).toBe('orques');
   });
-  it('2 joueurs : zone du haut et la mienne seulement', () => {
+  it('2 joueurs : moitié haute et moitié basse ; 3 joueurs : trois tiers', () => {
     const root = document.createElement('div');
     renderGame(root, v(mkState(2)), ui());
-    expect([...root.querySelectorAll('.hf-zone')].map((z) => z.className.replace('hf-zone ', ''))).toEqual(['top', 'mine']);
+    expect([...root.querySelectorAll('.hf-sector')].map((z) => z.className.replace('hf-sector ', ''))).toEqual(['mine', 'top']);
+    const three = document.createElement('div');
+    renderGame(three, v(mkState(3, ['orques', 'nains', 'sylvains'])), ui());
+    expect([...three.querySelectorAll('.hf-sector')].map((z) => z.className.replace('hf-sector ', ''))).toEqual(['mine', 'left', 'right']);
+  });
+  it('les secteurs couvrent le cercle sans trou ni chevauchement (2, 3, 4 joueurs)', () => {
+    for (const n of [2, 3, 4]) {
+      const secs = sectorsFor(n);
+      expect(secs.reduce((a, x) => a + x.width, 0), `n=${n}`).toBe(360);
+      const covered = new Set<number>();
+      for (const x of secs) for (let d = 0; d < x.width; d++) { const a = (x.start + d) % 360; expect(covered.has(a), `${n}:${a}`).toBe(false); covered.add(a); }
+      expect(covered.size).toBe(360);
+      expect(secs.find((x) => x.pos === 'mine')!.start + secs.find((x) => x.pos === 'mine')!.width / 2).toBe(180);
+    }
+  });
+  it('les images de la table existent dans public/art/table', () => {
+    for (const f of ['surface', 'rim', 'shadow', 'room']) expect(existsSync(`apps/web/public/art/table/${f}.webp`), f).toBe(true);
   });
   it('le CSS définit un style pour chacun des 6 peuples', () => {
     const css: string = readFileSync('apps/web/src/style.css', 'utf8');

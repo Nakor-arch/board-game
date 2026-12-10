@@ -95,7 +95,7 @@ details.card > summary { cursor:pointer; font-weight:700; }
 .hf-seat.right .hf-fan { transform:rotate(-90deg); }
 .hf-log { position:fixed; left:8px; bottom:8px; z-index:12; background:rgba(255,255,255,.92); border-radius:8px; padding:4px 8px; max-width:260px; font-size:.8rem; }
 .hf-log summary { cursor:pointer; font-weight:600; }
-.hf-player { border:3px solid var(--c); border-radius:14px; padding:8px; display:grid; gap:6px; background:rgba(0,0,0,.22); }
+.hf-player { border:3px solid var(--c); border-radius:14px; padding:8px; display:grid; gap:6px; background:rgba(26,16,10,.66); backdrop-filter:blur(2px); }
 .hf-player.dead { opacity:.45; }
 .hf-hero { display:flex; gap:8px; align-items:center; padding:4px 6px; border-radius:12px; background:rgba(0,0,0,.25); }
 .hf-hero.target { outline:3px solid #f87171; cursor:pointer; }
@@ -194,14 +194,19 @@ details.card > summary { cursor:pointer; font-weight:700; }
 .hf-tip small { display:block; color:#cbd5e1; }
 .hf-tip .hf-tip-why { color:#fca5a5; margin-top:4px; }
 
-/* Table : chaque côté prend le style du peuple assis de ce côté */
-.hf-table { position:relative; }
-.hf-table > *:not(.hf-zone) { position:relative; z-index:1; }
-.hf-zone { position:absolute; z-index:0; pointer-events:none; background:var(--zone-img, none), var(--zone-bg, none); background-size:cover, auto; opacity:.95; }
-.hf-zone.top { top:0; left:0; right:0; height:52%; -webkit-mask-image:linear-gradient(to bottom,#000 35%,transparent); mask-image:linear-gradient(to bottom,#000 35%,transparent); }
-.hf-zone.mine { bottom:0; left:0; right:0; height:46%; -webkit-mask-image:linear-gradient(to top,#000 35%,transparent); mask-image:linear-gradient(to top,#000 35%,transparent); }
-.hf-zone.left { top:0; bottom:0; left:0; width:42%; -webkit-mask-image:linear-gradient(to right,#000 35%,transparent); mask-image:linear-gradient(to right,#000 35%,transparent); }
-.hf-zone.right { top:0; bottom:0; right:0; width:42%; -webkit-mask-image:linear-gradient(to left,#000 35%,transparent); mask-image:linear-gradient(to left,#000 35%,transparent); }
+/* Table ronde en bois : sol, ombre, dessus, secteurs de peuple, bord (images dans public/art/table/) */
+.hf-table { position:relative; container-type:size; background:url(/art/table/room.webp) 0 0 / 1024px 1024px, #17110c; border:0; box-shadow:none; }
+.hf-table > *:not(.hf-disc) { position:relative; z-index:1; }
+.hf-disc { --t:min(100cqw - 16px, 112cqh); --d:calc(var(--t) * 1.0469); position:absolute; left:50%; top:50%; width:var(--d); height:var(--d); transform:translate(-50%,-50%); z-index:0; isolation:isolate; pointer-events:none; }
+.hf-disc > * { position:absolute; }
+.hf-shadow { left:50%; top:50%; width:calc(var(--d) * 1.45); height:calc(var(--d) * 1.45); transform:translate(-50%,-50%); background:url(/art/table/shadow.webp) center / 100% 100% no-repeat; opacity:.85; }
+.hf-surface { inset:0; background:url(/art/table/surface.webp) center / 100% 100% no-repeat; }
+.hf-rim { inset:0; background:url(/art/table/rim.webp) center / 100% 100% no-repeat; }
+.hf-felt { position:absolute; inset:0; clip-path:circle(43.9% at 50% 50%); }
+.hf-sector { position:absolute; inset:0; background:var(--zone-img, none), var(--zone-bg, none); background-size:cover, auto; mix-blend-mode:multiply; opacity:.62;
+  -webkit-mask-image:conic-gradient(from var(--a), transparent 0deg, #000 8deg, #000 calc(var(--w) - 8deg), transparent var(--w), transparent 360deg), radial-gradient(circle closest-side, transparent 8%, #000 34%);
+  mask-image:conic-gradient(from var(--a), transparent 0deg, #000 8deg, #000 calc(var(--w) - 8deg), transparent var(--w), transparent 360deg), radial-gradient(circle closest-side, transparent 8%, #000 34%);
+  -webkit-mask-composite:source-in; mask-composite:intersect; }
 .hf-player[data-people] { position:relative; }
 .hf-player[data-people]::after { content:var(--orn,''); position:absolute; bottom:4px; right:8px; font-size:1.3rem; opacity:.55; pointer-events:none; }
 .hf-player[data-people] .hf-base { background:var(--base,#e9efec); filter:grayscale(.55) brightness(.8); }
@@ -218,4 +223,4 @@ details.card > summary { cursor:pointer; font-weight:700; }
   --zone-bg: radial-gradient(circle at 30% 30%, rgba(250,204,21,.3), transparent 45%), repeating-linear-gradient(60deg, rgba(88,28,135,.5) 0 14px, rgba(126,34,206,.45) 14px 28px), #5b2a86; }
 [data-people="orques"] { --orn:'☠'; --base:#e6c8c4; --zone-img:url(/art/tables/orques.webp);
   --zone-bg: radial-gradient(circle at 75% 25%, rgba(220,38,38,.45), transparent 55%), repeating-linear-gradient(-20deg, rgba(20,10,10,.55) 0 12px, rgba(80,20,20,.5) 12px 26px), #3a1414; }
-@media (max-width: 800px) { .hf-zone { display:none; } }
+@media (max-width: 800px) { .hf-disc { display:none; } }

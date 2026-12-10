@@ -6,6 +6,7 @@ import { h } from '../../dom';
 import { analyzeCard, analyzeHeroPower, attackOptions, isMyTurn, readyAttackers } from './interaction';
 import { artEl, peopleArtUrl, PEOPLE_GLYPH } from './art';
 import type { FX } from './playback';
+import { sectorsFor } from './tableLayout';
 import { backEl, cardEl, castEl, minionEl } from './views';
 
 export type Mode =
@@ -102,7 +103,17 @@ export function renderGame(root: HTMLElement, view: GameView, ui: UI, fx: FX = {
   }));
   const seats = view.players.filter((p) => p.id !== view.me);
   const seatPos = seats.length === 1 ? ['top'] : seats.length === 2 ? ['left', 'right'] : ['top', 'left', 'right'];
-  const zoneEl = (p: PlayerView, pos: string): HTMLElement => h('div', { class: `hf-zone ${pos}`, 'data-people': p.peopleId, 'data-player': p.id, 'aria-hidden': 'true' });
+  // Table ronde : ombre, dessus en bois, un secteur par joueur (style de son peuple), bord.
+  const peopleAt = (pos: string): PlayerView => (pos === 'mine' ? me : seats[seatPos.indexOf(pos as never)] ?? me);
+  const discEl = (): HTMLElement => h('div', { class: 'hf-disc', 'aria-hidden': 'true' },
+    h('div', { class: 'hf-shadow' }),
+    h('div', { class: 'hf-surface' },
+      h('div', { class: 'hf-felt' },
+        ...sectorsFor(view.players.length).map((sec) => {
+          const p = peopleAt(sec.pos);
+          return h('div', { class: `hf-sector ${sec.pos}`, 'data-people': p.peopleId, 'data-player': p.id, style: `--a:${sec.start}deg;--w:${sec.width}deg` });
+        }))),
+    h('div', { class: 'hf-rim' }));
   const isSide = (i: number) => seatPos[i] === 'left' || seatPos[i] === 'right';
   const seat = (p: PlayerView, i: number): HTMLElement =>
     h('section', zoneAttrs(p, `hf-seat ${seatPos[i] ?? 'top'}`), heroEl(p), fan(p.handSize), ...(isSide(i) ? [] : [boardEl(p)]));
@@ -180,9 +191,7 @@ export function renderGame(root: HTMLElement, view: GameView, ui: UI, fx: FX = {
     ...(ui.error ? [h('p', { class: 'error hf-toast', role: 'alert' }, ui.error)] : []),
     ...banner,
     h('div', { class: `hf-table ${seats.some((_, i) => isSide(i)) ? 'sides' : ''}` },
-      // Chaque côté de table prend le style du peuple assis de ce côté (fond qui s'estompe vers le centre).
-      ...seats.map((p, i) => zoneEl(p, seatPos[i] ?? 'top')),
-      zoneEl(me, 'mine'),
+      discEl(),
       ...seats.map(seat),
       ...seats.flatMap((p, i) => (isSide(i) ? [lane(p, i)] : [])),
       mine(me),
