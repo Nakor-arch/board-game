@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { applyAction, viewFor } from '@boardgame/hexfight';
 import type { Action, GameState } from '@boardgame/hexfight';
-import { PACE, diffViews } from '../../src/games/hexfight/anim';
+import { PACE, diffViews, shakeFrames, shakeIntensity } from '../../src/games/hexfight/anim';
 import { HexFightController, createGame } from '../../src/games/hexfight/controller';
 import type { Frame } from '../../src/games/hexfight/controller';
 import { renderGame } from '../../src/games/hexfight/hud';
@@ -113,6 +113,20 @@ describe('Playback', () => {
     vi.advanceTimersByTime(PACE.attack);
     expect(pb.locked).toBe(false);
   });
+  it('à l’impact d’une attaque, l’écran tremble ; sans dégât, non', () => {
+    const calls: Array<{ cls: string; n: number }> = [];
+    const orig = (Element.prototype as { animate?: unknown }).animate;
+    (Element.prototype as unknown as { animate: unknown }).animate = function (this: Element, k: Keyframe[]) { calls.push({ cls: this.className, n: k.length }); return {} as Animation; };
+    try {
+      const s = mkState(2); s.phase = 'combat'; s.players[0].board = [mk(1, 'soldat')]; s.players[1].board = [mk(2, 'recrue')];
+      const a = frame(s, { type: 'attack', player: 'human', attacker: 1, target: { kind: 'minion', uid: 2 } });
+      const { pb } = setup(s);
+      pb.play([a.f]);
+      vi.advanceTimersByTime(PACE.lunge);
+      expect(calls.some((c) => c.cls.includes('hf-game') && c.n > 5)).toBe(true);
+      vi.advanceTimersByTime(PACE.attack);
+    } finally { (Element.prototype as unknown as { animate: unknown }).animate = orig; }
+  });
   it('cancel : plus aucun rendu', () => {
     const s = mkState(2);
     const a = frame(s, { type: 'nextStep', player: 'human' });
@@ -132,5 +146,25 @@ describe('hud : verrouillage', () => {
     const root = document.createElement('div');
     renderGame(root, v(mkState(2)), ui(true), {});
     expect(root.querySelector('.hf-game.locked')).not.toBeNull();
+  });
+});
+
+describe('secousse de l’écran', () => {
+  it('intensité : nulle sans dégât, croît avec les dégâts, bornée, plus forte si destruction ou héros touché', () => {
+    const dmg = (n: number, kind: 'minion' | 'hero' = 'minion', dead = false) => ({ target: kind === 'hero' ? { kind: 'hero' as const, player: 'ai0' } : { kind: 'minion' as const, uid: 1 }, delta: -n, dead });
+    expect(shakeIntensity([])).toBe(0);
+    expect(shakeIntensity([{ target: { kind: 'hero', player: 'ai0' }, delta: 3, dead: false }])).toBe(0);
+    expect(shakeIntensity([dmg(1)])).toBeLessThan(shakeIntensity([dmg(6)]));
+    expect(shakeIntensity([dmg(2)])).toBeLessThan(shakeIntensity([dmg(2, 'minion', true)]));
+    expect(shakeIntensity([dmg(2)])).toBeLessThan(shakeIntensity([dmg(2, 'hero')]));
+    expect(shakeIntensity([dmg(99, 'hero', true)])).toBe(16);
+  });
+  it('images clés : part et revient à zéro, amplitude décroissante et bornée', () => {
+    const f = shakeFrames(10);
+    expect(f[0].transform).toBe('translate(0,0)');
+    expect(f[f.length - 1].transform).toBe('translate(0,0)');
+    const amp = f.slice(1, -1).map((k) => Math.abs(parseFloat(String(k.transform).slice(10))));
+    expect(Math.max(...amp)).toBeLessThanOrEqual(10);
+    expect(amp[amp.length - 1]).toBeLessThan(amp[0]);
   });
 });

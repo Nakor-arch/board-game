@@ -10,6 +10,7 @@ export const PACE = {
   power: 900,
   step: 800,
   draft: 450,
+  shake: 460,       // secousse de l'écran à l'impact
   humanScale: 0.55, // les actions du joueur humain bloquent moins longtemps
 } as const;
 
@@ -77,4 +78,31 @@ export function floatAt(at: { x: number; y: number }, text: string, kind: 'damag
   document.body.appendChild(el);
   sink.push(el);
   setTimeout(() => el.remove(), 1100);
+}
+
+/** Intensité (px) de la secousse : plus les dégâts sont forts, plus l'écran tremble ; une destruction ajoute de la force. */
+export function shakeIntensity(changes: Change[]): number {
+  const hurt = changes.filter((c) => c.delta < 0);
+  if (hurt.length === 0) return 0;
+  const dmg = Math.max(...hurt.map((c) => (c.dead ? Math.max(-c.delta, 3) : -c.delta)));
+  const heroHit = hurt.some((c) => c.target.kind === 'hero');
+  return Math.min(16, 4 + dmg * 1.4 + (hurt.some((c) => c.dead) ? 3 : 0) + (heroHit ? 2 : 0));
+}
+
+/** Images clés d'une secousse : va-et-vient décroissant, part et revient à zéro. */
+export function shakeFrames(intensity: number, steps = 9): Keyframe[] {
+  const f: Keyframe[] = [{ transform: 'translate(0,0)' }];
+  for (let i = 1; i <= steps; i++) {
+    const k = 1 - i / (steps + 1);
+    const sx = i % 2 ? 1 : -1, sy = i % 3 === 0 ? -1 : 1;
+    f.push({ transform: `translate(${(sx * intensity * k).toFixed(1)}px,${(sy * intensity * 0.6 * k * (i % 2 ? -1 : 1)).toFixed(1)}px)` });
+  }
+  f.push({ transform: 'translate(0,0)' });
+  return f;
+}
+
+/** Fait trembler l'élément (sans effet si le mouvement est réduit ou si l'animation n'est pas disponible). */
+export function shake(el: HTMLElement, intensity: number, ms: number = PACE.shake): void {
+  if (intensity <= 0 || typeof el.animate !== 'function' || reduced()) return;
+  el.animate(shakeFrames(intensity), { duration: ms, easing: 'linear' });
 }

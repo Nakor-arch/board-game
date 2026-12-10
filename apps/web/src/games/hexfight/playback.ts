@@ -1,6 +1,6 @@
 import { viewFor } from '@boardgame/hexfight';
 import type { GameView, Target } from '@boardgame/hexfight';
-import { PACE, centerOf, diffViews, elementOf, floatAt, keyOf, lunge, settleBack } from './anim';
+import { PACE, centerOf, diffViews, elementOf, floatAt, keyOf, lunge, settleBack, shake, shakeIntensity } from './anim';
 import type { Frame } from './controller';
 
 export type FX = { summon?: number[]; cast?: string };
@@ -94,6 +94,8 @@ export class Playback {
     this.shown = view;
     this.o.render(view, fx);
     const { changes } = diffViews(prev, view);
+    const game = this.o.root.querySelector<HTMLElement>('.hf-game');
+    if (game) shake(game, shakeIntensity(changes));
     for (const c of changes) {
       const at = rects.get(keyOf(c.target)) ?? (elementOf(this.o.root, c.target) ? centerOf(elementOf(this.o.root, c.target)!) : null);
       if (!at) continue;
