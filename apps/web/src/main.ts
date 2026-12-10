@@ -1,3 +1,4 @@
-import { mount } from './games/smallcatan';
+import { GAMES } from './games/registry';
+import { startRouter } from './router';
 
-mount(document.getElementById('app')!);
+startRouter(document.getElementById('app')!, GAMES);

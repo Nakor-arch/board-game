@@ -61,3 +61,12 @@ details.card > summary { cursor:pointer; font-weight:700; }
 .draft .choice { text-align:left; display:grid; gap:4px; padding:10px; height:100%; }
 .draft .choice b { font-size:1.05rem; }
 .draft .choice small { color:var(--muted); font-weight:400; }
+
+.home { max-width:720px; margin:0 auto; padding:24px 16px; display:grid; gap:12px; }
+.home .games { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:14px; }
+.game-card { display:block; padding:16px; border:2px solid var(--line); border-radius:12px; background:#fff; color:inherit; text-decoration:none; }
+.game-card:hover { border-color:var(--accent); }
+.game-card h2 { margin:0 0 6px; }
+.game-card p { margin:0; color:var(--muted); }
+.back-link { display:inline-block; margin:8px 12px; color:var(--accent); text-decoration:none; font-weight:600; }
+.soon { max-width:480px; margin:24px auto; padding:16px; }

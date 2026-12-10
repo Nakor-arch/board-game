@@ -13,8 +13,13 @@ npm run build    # vérification des types et build de production
 
 ## Structure
 
-- `packages/engine` : moteur de règles pur (TypeScript, sans DOM ni réseau) : plateau, peuples, actions, vues par joueur (coffre invisible), IA.
-- `apps/web` : interface web (Vite, plateau en SVG) pour le mode solo contre 1 à 3 IA.
+- `packages/shared` : identité des peuples (nom, couleur, thème), tirage de 3 peuples sans doublon et hasard à graine, partagés par tous les jeux.
+- `packages/engine` : moteur de SmallCatan — moteur de règles pur (TypeScript, sans DOM ni réseau) : plateau, peuples, actions, vues par joueur (coffre invisible), IA.
+- `apps/web` : interface web (Vite). Une page d'accueil (`#/`) liste les jeux ; SmallCatan (`#/smallcatan`, plateau en SVG, solo contre 1 à 3 IA) vit dans `src/games/smallcatan`. HexFight (jeu de cartes, `#/hexfight`) est annoncé « bientôt ».
+
+### Ajouter un jeu
+
+Créer `apps/web/src/games/<jeu>/index.ts` qui exporte `mount(root): () => void` (la fonction renvoyée nettoie tout : chrono, écouteurs, DOM), puis ajouter une entrée dans `apps/web/src/games/registry.ts`.
 - `docs/regles-et-peuples.html` : livret de règles. `docs/superpowers/` : conception et plan.
 
 ## Suite
