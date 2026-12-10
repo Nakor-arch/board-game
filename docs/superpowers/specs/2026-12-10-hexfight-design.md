@@ -133,3 +133,7 @@ Durées (mon choix) : pioche instantanée, jeu 15 s, combat 15 s (modifié le 20
 ## Table visuelle (ajout du 2026-12-10)
 
 Validé par l'utilisateur : ambiance table de jeu (feutre, adversaires en haut avec dos de cartes, plateau, main en éventail face visible), cartes avec zone d'illustration. Les illustrations seront travaillées ensuite : pipeline `apps/web/public/art/` avec substituts générés, guide `docs/art-guide.md`, commande `npm run art:check`. Détails dans `docs/superpowers/plans/2026-12-10-table-hexfight.md`.
+
+## Lecture des actions et animations (ajout du 2026-12-10)
+
+Le contrôleur enregistre chaque action appliquée avec l'état qui suit (`Frame`) ; l'interface les rejoue une par une (`playback.ts`), avec pauses et animations (`anim.ts`, durées dans `PACE`). Pendant la lecture, les clics sont bloqués et le chrono est arrêté. Une carte posée reste sur la table, grisée, et la créature se matérialise dessus ; en attaque, la créature file vers sa cible puis revient ; des nombres flottants montrent dégâts et soins.

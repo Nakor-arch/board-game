@@ -2,7 +2,7 @@ import { CARDS } from '@boardgame/hexfight';
 import type { CardDef, Minion } from '@boardgame/hexfight';
 import { PEOPLE_IDENTITY } from '@boardgame/shared';
 import { h } from '../../dom';
-import { CARD_BACK_URL, artEl, cardArtUrl } from './art';
+import { CARD_BACK_URL, artEl, cardArtUrl, creatureArtUrl } from './art';
 import { describeCard } from './cardText';
 
 const NEUTRAL = '#64748b';
@@ -29,19 +29,31 @@ export function cardEl(cardId: string, o: { index: number; playable: boolean; re
   return el;
 }
 
-export function minionEl(m: Minion, o: { ready: boolean; target: boolean; selected: boolean; onClick: () => void }): HTMLElement {
+export function minionEl(m: Minion, o: { ready: boolean; target: boolean; selected: boolean; summoning?: boolean; onClick: () => void }): HTMLElement {
   const c = CARDS[m.cardId];
   const attack = m.attack + m.bonusAttack;
   const taunt = m.keywords.includes('taunt');
-  const cls = ['hf-minion', o.ready ? 'ready' : '', m.exhausted ? 'exhausted' : '', o.target ? 'target' : '', o.selected ? 'selected' : '', taunt ? 'taunt' : '']
+  const cls = ['hf-minion', o.ready ? 'ready' : '', m.exhausted ? 'exhausted' : '', o.target ? 'target' : '', o.selected ? 'selected' : '', taunt ? 'taunt' : '', o.summoning ? 'summoning' : '']
     .filter(Boolean).join(' ');
+  // La carte posée reste sur la table, grisée, fondue dans le feutre ; la créature se matérialise dessus.
   return h('div', { class: cls, style: `--c:${cardColor(c)}`, 'data-uid': m.uid, role: 'button', tabindex: 0, onclick: o.onClick },
-    artEl(cardArtUrl(m.cardId), { color: cardColor(c), glyph: glyphOf(c), cls: 'round' }),
-    h('b', { class: 'hf-name' }, c?.name ?? m.cardId),
-    h('span', { class: 'hf-stats' }, h('span', { class: 'hf-atk' }, String(attack)), '/', h('span', { class: 'hf-hp' }, String(m.health))),
-    ...(taunt ? [h('small', { class: 'hf-kw' }, 'Provocation')] : []),
-    ...(m.keywords.includes('charge') ? [h('small', { class: 'hf-kw' }, 'Charge')] : []),
-    h('small', { class: 'hf-state' }, m.exhausted ? 'épuisé' : m.attacked ? 'a attaqué' : 'prêt'));
+    h('div', { class: 'hf-base' },
+      artEl(cardArtUrl(m.cardId), { color: cardColor(c), glyph: glyphOf(c), cls: 'thumb' }),
+      h('b', { class: 'hf-name' }, c?.name ?? m.cardId),
+      h('span', { class: 'hf-stats' }, h('span', { class: 'hf-atk' }, String(attack)), '/', h('span', { class: 'hf-hp' }, String(m.health))),
+      ...(taunt ? [h('small', { class: 'hf-kw' }, 'Provocation')] : []),
+      ...(m.keywords.includes('charge') ? [h('small', { class: 'hf-kw' }, 'Charge')] : []),
+      h('small', { class: 'hf-state' }, m.exhausted ? 'épuisé' : m.attacked ? 'a attaqué' : 'prêt')),
+    h('div', { class: 'hf-creature' }, artEl(creatureArtUrl(m.cardId), { color: cardColor(c), glyph: glyphOf(c), cls: 'round' })));
+}
+
+/** Carte jouée (sort) montrée un instant au centre de la table. */
+export function castEl(cardId: string): HTMLElement {
+  const el = cardEl(cardId, { index: -1, playable: true, reason: null, onClick: () => {} });
+  el.removeAttribute('data-hand-index');
+  el.removeAttribute('role');
+  el.removeAttribute('tabindex');
+  return h('div', { class: 'hf-cast' }, el);
 }
 
 /** Dos de carte : n'expose rien du contenu de la main. */

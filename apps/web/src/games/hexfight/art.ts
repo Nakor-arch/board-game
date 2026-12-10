@@ -3,6 +3,7 @@ import { h } from '../../dom';
 
 export const ART_BASE = '/art';
 export const cardArtUrl = (id: string): string => `${ART_BASE}/cards/${id}.webp`;
+export const creatureArtUrl = (id: string): string => `${ART_BASE}/creatures/${id}.webp`;
 export const peopleArtUrl = (id: PeopleId): string => `${ART_BASE}/peoples/${id}.webp`;
 export const CARD_BACK_URL = `${ART_BASE}/card-back.webp`;
 

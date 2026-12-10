@@ -29,4 +29,4 @@ Le serveur et les salles en ligne (lien d'invitation) viennent dans un second pl
 
 ## Illustrations de HexFight
 
-Les images (cartes, portraits de peuples, dos de carte) se déposent dans `apps/web/public/art/` ; sans image, un substitut est affiché. Voir `docs/art-guide.md` (tailles, noms) et lancer `npm run art:check` pour lister les illustrations manquantes.
+Les images (cartes, portraits de peuples, dos de carte) se déposent dans `apps/web/public/art/` ; sans image, un substitut est affiché. Une carte posée reste sur la table, grisée, et la créature (`creatures/<id>.webp`) se matérialise dessus. Voir `docs/art-guide.md` (tailles, noms) et lancer `npm run art:check` pour lister les illustrations manquantes.

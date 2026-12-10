@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { mount } from '../../src/games/hexfight';
+import { drain } from './helpers';
 
 const launch = (root: HTMLElement) => root.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
 
@@ -22,6 +23,7 @@ describe('hexfight mount', () => {
     const dispose = mount(root);
     launch(root);
     (root.querySelector('button.hf-choice') as HTMLElement).click();
+    drain(root);
     expect(root.querySelector('#timer')).not.toBeNull();
     dispose();
     expect(root.childElementCount).toBe(0);

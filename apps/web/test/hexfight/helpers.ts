@@ -10,3 +10,12 @@ export function mk(uid: number, cardId = 'soldat', o: Partial<Minion> = {}): Min
   return { uid, cardId, attack: c.attack!, health: c.health!, maxHealth: c.health!, keywords: [...(c.keywords ?? [])], exhausted: false, attacked: false, bonusAttack: 0, ...o };
 }
 export const v = (s: GameState) => viewFor(s, 'human');
+
+import { vi } from 'vitest';
+/** Laisse se terminer la lecture des actions (pauses et animations) avec des minuteries factices. */
+export function drain(root: HTMLElement): void {
+  for (let i = 0; i < 3000; i++) {
+    if (root.querySelector('.hf-game') && !root.querySelector('.hf-game.locked')) return;
+    vi.advanceTimersByTime(100);
+  }
+}

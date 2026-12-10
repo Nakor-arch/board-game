@@ -5,7 +5,8 @@ import type { PeopleId } from '@boardgame/shared';
 import { h } from '../../dom';
 import { analyzeCard, analyzeHeroPower, attackOptions, isMyTurn, readyAttackers } from './interaction';
 import { artEl, peopleArtUrl, PEOPLE_GLYPH } from './art';
-import { backEl, cardEl, minionEl } from './views';
+import type { FX } from './playback';
+import { backEl, cardEl, castEl, minionEl } from './views';
 
 export type Mode =
   | { kind: 'idle' }
@@ -22,6 +23,7 @@ export type UI = {
   onMode(m: Mode): void;
   onBlocked(reason: string): void;
   onReplay(): void;
+  locked?: boolean;
 };
 
 const sameTarget = (a: Target, b: Target) => (a.kind === 'hero' ? b.kind === 'hero' && a.player === b.player : b.kind === 'minion' && a.uid === b.uid);
@@ -47,7 +49,7 @@ function renderDraft(root: HTMLElement, view: GameView, ui: UI): void {
       }))));
 }
 
-export function renderGame(root: HTMLElement, view: GameView, ui: UI): void {
+export function renderGame(root: HTMLElement, view: GameView, ui: UI, fx: FX = {}): void {
   if (view.phase === 'draft') { renderDraft(root, view, ui); return; }
   const me = view.players.find((p) => p.id === view.me)!;
   const myTurn = isMyTurn(view);
@@ -86,6 +88,7 @@ export function renderGame(root: HTMLElement, view: GameView, ui: UI): void {
     ready: p.id === view.me && ready.includes(m.uid),
     target: isTarget({ kind: 'minion', uid: m.uid }),
     selected: ui.mode.kind === 'attack' && ui.mode.uid === m.uid,
+    summoning: fx.summon?.includes(m.uid),
     onClick: () => onMinion(p, m.uid),
   })));
   const zoneAttrs = (p: PlayerView, extra: string) => ({ class: `hf-player ${extra} ${p.alive ? '' : 'dead'}`, 'data-player': p.id, style: `--c:${PEOPLE_IDENTITY[p.peopleId].color}` });
@@ -152,7 +155,8 @@ export function renderGame(root: HTMLElement, view: GameView, ui: UI): void {
       h('button', { class: 'primary', id: 'replay', onclick: () => ui.onReplay() }, 'Rejouer')));
   } else if (!me.alive) banner.push(h('div', { class: 'card hf-banner' }, 'Vous êtes éliminé : les IA terminent la partie.'));
 
-  root.replaceChildren(h('div', { class: 'hf-game' },
+  root.replaceChildren(h('div', { class: `hf-game ${ui.locked ? 'locked' : ''}` },
+    ...(fx.cast ? [castEl(fx.cast)] : []),
     h('div', { class: 'hf-head' },
       h('div', {}, h('b', {}, `Manche ${view.round}`), ` — tour de ${current.name}`),
       h('span', { class: 'muted' }, `${view.players.length} joueurs`)),

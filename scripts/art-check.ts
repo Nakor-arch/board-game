@@ -6,6 +6,7 @@ import { PEOPLE_IDS } from '../packages/shared/src/index';
 const root = resolve(import.meta.dirname ?? '.', '../apps/web/public/art');
 const rows: Array<[string, string]> = [
   ...Object.keys(CARDS).map((id): [string, string] => [`cards/${id}.webp`, CARDS[id].name + (CARDS[id].token ? ' (jeton)' : '')]),
+  ...Object.keys(CARDS).filter((id) => CARDS[id].type === 'minion').map((id): [string, string] => [`creatures/${id}.webp`, `créature (détourée) ${CARDS[id].name}`]),
   ...PEOPLE_IDS.map((id): [string, string] => [`peoples/${id}.webp`, `portrait ${id}`]),
   ['card-back.webp', 'dos de carte'],
 ];

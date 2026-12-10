@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { mount } from '../../src/games/hexfight';
+import { drain } from './helpers';
 
 const q = (root: HTMLElement, sel: string) => root.querySelector(sel) as HTMLElement | null;
 function start(): { root: HTMLElement; dispose: () => void } {
@@ -8,6 +9,7 @@ function start(): { root: HTMLElement; dispose: () => void } {
   const dispose = mount(root);
   q(root, 'form')!.dispatchEvent(new Event('submit', { cancelable: true }));
   q(root, 'button.hf-choice')!.click();
+  drain(root);
   return { root, dispose };
 }
 
@@ -25,9 +27,11 @@ describe('parcours HexFight', () => {
       expect(root.querySelectorAll('.hf-hand .hf-card').length).toBe(handBefore - 1);
     }
     q(root, '#next-step')!.click();
+    drain(root);
     expect(q(root, '#next-step')!.textContent).toBe('Terminer le tour');
     expect(q(root, '#timer')!.textContent).toBe('15 s');
     q(root, '#next-step')!.click();
+    drain(root);
     expect(q(root, '#next-step')!.textContent).toBe('Passer au combat');
     dispose();
   });
@@ -36,8 +40,9 @@ describe('parcours HexFight', () => {
     vi.advanceTimersByTime(15_500);
     expect(q(root, '#next-step')!.textContent).toBe('Terminer le tour');
     const round = q(root, '.hf-head b')!.textContent;
-    vi.advanceTimersByTime(15_500);
+    vi.advanceTimersByTime(16_500);
     expect(q(root, '.hf-head b')!.textContent).not.toBe(round);
+    drain(root);
     dispose();
   });
   it('carte bloquée : la raison s’affiche, rien n’est joué', () => {
@@ -53,6 +58,8 @@ describe('parcours HexFight', () => {
   it('partie menée à son terme : bandeau de fin, Rejouer ramène à la configuration', () => {
     const { root, dispose } = start();
     for (let i = 0; i < 3000 && !q(root, '#replay'); i++) {
+      drain(root);
+      if (q(root, '#replay')) break;
       if (q(root, '#next-step')?.hasAttribute('disabled')) break;
       q(root, '#next-step')!.click();
     }
