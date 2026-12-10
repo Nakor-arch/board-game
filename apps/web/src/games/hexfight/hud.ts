@@ -96,8 +96,12 @@ export function renderGame(root: HTMLElement, view: GameView, ui: UI): void {
   }));
   const seats = view.players.filter((p) => p.id !== view.me);
   const seatPos = seats.length === 1 ? ['top'] : seats.length === 2 ? ['left', 'right'] : ['top', 'left', 'right'];
+  const isSide = (i: number) => seatPos[i] === 'left' || seatPos[i] === 'right';
   const seat = (p: PlayerView, i: number): HTMLElement =>
-    h('section', zoneAttrs(p, `hf-seat ${seatPos[i] ?? 'top'}`), heroEl(p), fan(p.handSize), boardEl(p));
+    h('section', zoneAttrs(p, `hf-seat ${seatPos[i] ?? 'top'}`), heroEl(p), fan(p.handSize), ...(isSide(i) ? [] : [boardEl(p)]));
+  // Les joueurs des bords posent leurs cartes sur leur côté de la table, entre leur place et le centre.
+  const lane = (p: PlayerView, i: number): HTMLElement =>
+    h('section', zoneAttrs(p, `hf-lane ${seatPos[i]}`), boardEl(p));
   const mine = (p: PlayerView): HTMLElement => h('section', zoneAttrs(p, 'hf-mine'), boardEl(p));
 
   const onHandClick = (i: number): void => {
@@ -157,8 +161,9 @@ export function renderGame(root: HTMLElement, view: GameView, ui: UI): void {
       ...(myTurn ? [h('span', { class: 'timer', id: 'timer' }, `${ui.secondsLeft} s`)] : [])),
     ...(ui.error ? [h('p', { class: 'error hf-toast', role: 'alert' }, ui.error)] : []),
     ...banner,
-    h('div', { class: 'hf-table' },
+    h('div', { class: `hf-table ${seats.some((_, i) => isSide(i)) ? 'sides' : ''}` },
       ...seats.map(seat),
+      ...seats.flatMap((p, i) => (isSide(i) ? [lane(p, i)] : [])),
       mine(me),
       h('div', { class: 'hf-bottom' },
         h('div', { class: 'hf-bar' }, heroEl(me), h('div', { class: 'hf-deck', title: 'Votre deck' }, h('b', {}, String(me.deckSize)), h('small', {}, 'deck')),

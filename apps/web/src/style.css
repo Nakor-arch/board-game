@@ -84,7 +84,13 @@ details.card > summary { cursor:pointer; font-weight:700; }
 .hf-seat.left { grid-column:1; grid-row:1 / 3; align-self:center; }
 .hf-seat.right { grid-column:3; grid-row:1 / 3; align-self:center; }
 .hf-mine { grid-column:2; grid-row:2; align-self:center; }
-.hf-bottom { grid-column:1 / 4; grid-row:3; display:grid; gap:4px; justify-items:center; }
+.hf-table.sides { grid-template-columns:200px 220px minmax(0,1fr) 220px 200px; }
+.hf-table.sides .hf-seat.top, .hf-table.sides .hf-mine { grid-column:3; }
+.hf-table.sides .hf-seat.left { grid-column:1; } .hf-table.sides .hf-seat.right { grid-column:5; }
+.hf-lane { align-self:center; min-height:130px; }
+.hf-lane.left { grid-column:2; grid-row:1 / 3; } .hf-lane.right { grid-column:4; grid-row:1 / 3; }
+.hf-lane .hf-board { justify-content:flex-start; }
+.hf-bottom { grid-column:1 / -1; grid-row:3; display:grid; gap:4px; justify-items:center; }
 .hf-seat.left .hf-fan, .hf-seat.right .hf-fan { transform:rotate(90deg); height:46px; margin:32px 0 28px; }
 .hf-seat.right .hf-fan { transform:rotate(-90deg); }
 .hf-log { position:fixed; left:8px; bottom:8px; z-index:12; background:rgba(255,255,255,.92); border-radius:8px; padding:4px 8px; max-width:260px; font-size:.8rem; }
@@ -138,7 +144,8 @@ details.card > summary { cursor:pointer; font-weight:700; }
 .hf-end, .hf-banner { text-align:center; }
 @media (max-width: 800px) {
   .hf-table { grid-template-columns:1fr; grid-template-rows:none; overflow-y:auto; }
-  .hf-seat.top, .hf-seat.left, .hf-seat.right, .hf-mine, .hf-bottom { grid-column:1; grid-row:auto; }
+  .hf-table, .hf-table.sides { grid-template-columns:1fr; }
+  .hf-seat.top, .hf-seat.left, .hf-seat.right, .hf-mine, .hf-bottom, .hf-lane.left, .hf-lane.right, .hf-table.sides .hf-seat, .hf-table.sides .hf-mine { grid-column:1; grid-row:auto; }
   .hf-seat.left .hf-fan, .hf-seat.right .hf-fan { transform:none; margin:0; }
   .hf-hand { justify-content:flex-start; }
 }
@@ -146,3 +153,4 @@ details.card > summary { cursor:pointer; font-weight:700; }
 .hf-table .hf-minion small, .hf-table .hf-card small { color:var(--muted); }
 .hf-table .hf-minion .hf-kw { color:#6d28d9; }
 .hf-table .hf-card .hf-why { color:#b3261e; }
+.hf-lane.right .hf-board { justify-content:flex-end; }
