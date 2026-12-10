@@ -14,8 +14,8 @@ function start(): { root: HTMLElement; dispose: () => void } {
 }
 
 describe('parcours HexFight', () => {
-  beforeEach(() => vi.useFakeTimers());
-  afterEach(() => { vi.useRealTimers(); document.body.replaceChildren(); });
+  beforeEach(() => { vi.useFakeTimers(); vi.spyOn(Math, 'random').mockReturnValue(0.37); });
+  afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); document.body.replaceChildren(); });
 
   it('table au tour de l’humain avec chrono ; jouer une carte puis passer les étapes', () => {
     const { root, dispose } = start();
@@ -39,9 +39,9 @@ describe('parcours HexFight', () => {
     const { root, dispose } = start();
     vi.advanceTimersByTime(15_500);
     expect(q(root, '#next-step')!.textContent).toBe('Terminer le tour');
-    const round = q(root, '.hf-head b')!.textContent;
+    const round = q(root, '.hf-head div')!.textContent;
     vi.advanceTimersByTime(16_500);
-    expect(q(root, '.hf-head b')!.textContent).not.toBe(round);
+    expect(q(root, '.hf-head div')!.textContent).not.toBe(round);
     drain(root);
     dispose();
   });
