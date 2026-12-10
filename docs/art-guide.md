@@ -6,6 +6,7 @@ Les images vont dans `apps/web/public/art/` (servies telles quelles). Sans image
 |---|---|---|
 | Illustration d'une carte ou d'un serviteur | `cards/<id-de-carte>.webp` | 512 × 384 px (4:3) |
 | Créature d'un serviteur (détourée, fond transparent) | `creatures/<id-de-carte>.webp` | 256 × 256 px |
+| Texture de la zone de table d'un peuple | `tables/<id-de-peuple>.webp` | 1600 × 900 px (le bord du joueur en haut de l'image est le plus visible, le fond s'estompe vers le centre) |
 | Portrait d'un héros / peuple | `peoples/<id-de-peuple>.webp` | 256 × 256 px (carré, rogné en cercle) |
 | Dos de carte | `card-back.webp` | 256 × 358 px |
 

@@ -193,3 +193,29 @@ details.card > summary { cursor:pointer; font-weight:700; }
 .hf-tip p { margin:4px 0; }
 .hf-tip small { display:block; color:#cbd5e1; }
 .hf-tip .hf-tip-why { color:#fca5a5; margin-top:4px; }
+
+/* Table : chaque côté prend le style du peuple assis de ce côté */
+.hf-table { position:relative; }
+.hf-table > *:not(.hf-zone) { position:relative; z-index:1; }
+.hf-zone { position:absolute; z-index:0; pointer-events:none; background:var(--zone-img, none), var(--zone-bg, none); background-size:cover, auto; opacity:.95; }
+.hf-zone.top { top:0; left:0; right:0; height:52%; -webkit-mask-image:linear-gradient(to bottom,#000 35%,transparent); mask-image:linear-gradient(to bottom,#000 35%,transparent); }
+.hf-zone.mine { bottom:0; left:0; right:0; height:46%; -webkit-mask-image:linear-gradient(to top,#000 35%,transparent); mask-image:linear-gradient(to top,#000 35%,transparent); }
+.hf-zone.left { top:0; bottom:0; left:0; width:42%; -webkit-mask-image:linear-gradient(to right,#000 35%,transparent); mask-image:linear-gradient(to right,#000 35%,transparent); }
+.hf-zone.right { top:0; bottom:0; right:0; width:42%; -webkit-mask-image:linear-gradient(to left,#000 35%,transparent); mask-image:linear-gradient(to left,#000 35%,transparent); }
+.hf-player[data-people] { position:relative; }
+.hf-player[data-people]::after { content:var(--orn,''); position:absolute; bottom:4px; right:8px; font-size:1.3rem; opacity:.55; pointer-events:none; }
+.hf-player[data-people] .hf-base { background:var(--base,#e9efec); filter:grayscale(.55) brightness(.8); }
+
+[data-people="sylvains"] { --orn:'🍃'; --base:#cfe6d2; --zone-img:url(/art/tables/sylvains.webp);
+  --zone-bg: radial-gradient(circle at 15% 25%, rgba(74,170,90,.55), transparent 55%), radial-gradient(circle at 80% 70%, rgba(20,90,45,.6), transparent 60%), repeating-linear-gradient(98deg, rgba(10,60,30,.35) 0 16px, rgba(30,100,50,.25) 16px 34px), #1c5a37; }
+[data-people="fermiers"] { --orn:'🌾'; --base:#f1e4b8; --zone-img:url(/art/tables/fermiers.webp);
+  --zone-bg: radial-gradient(circle at 25% 30%, rgba(250,204,21,.45), transparent 55%), repeating-linear-gradient(0deg, rgba(120,80,20,.35) 0 10px, rgba(218,165,32,.3) 10px 22px), #8a6a1f; }
+[data-people="nains"] { --orn:'⚒'; --base:#c9ced6; --zone-img:url(/art/tables/nains.webp);
+  --zone-bg: radial-gradient(circle at 20% 80%, rgba(251,146,60,.4), transparent 50%), repeating-linear-gradient(45deg, rgba(30,41,59,.5) 0 12px, rgba(71,85,105,.5) 12px 24px), #3b4658; }
+[data-people="nomades"] { --orn:'☾'; --base:#f0dcb4; --zone-img:url(/art/tables/nomades.webp);
+  --zone-bg: repeating-linear-gradient(135deg, rgba(190,100,50,.35) 0 8px, rgba(240,200,120,.3) 8px 16px), radial-gradient(circle at 70% 30%, rgba(255,230,160,.4), transparent 55%), #b78b4a; }
+[data-people="marchands"] { --orn:'🪙'; --base:#e0cdf0; --zone-img:url(/art/tables/marchands.webp);
+  --zone-bg: radial-gradient(circle at 30% 30%, rgba(250,204,21,.3), transparent 45%), repeating-linear-gradient(60deg, rgba(88,28,135,.5) 0 14px, rgba(126,34,206,.45) 14px 28px), #5b2a86; }
+[data-people="orques"] { --orn:'☠'; --base:#e6c8c4; --zone-img:url(/art/tables/orques.webp);
+  --zone-bg: radial-gradient(circle at 75% 25%, rgba(220,38,38,.45), transparent 55%), repeating-linear-gradient(-20deg, rgba(20,10,10,.55) 0 12px, rgba(80,20,20,.5) 12px 26px), #3a1414; }
+@media (max-width: 800px) { .hf-zone { display:none; } }

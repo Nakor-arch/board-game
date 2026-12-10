@@ -1,5 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
 import { CARDS } from '@boardgame/hexfight';
+import { PEOPLE_IDS } from '@boardgame/shared';
+// @ts-ignore : pas de types Node dans le projet web ; lecture du CSS réel pour vérifier les 6 styles de peuple
+import { readFileSync } from 'node:fs';
 import { renderGame } from '../../src/games/hexfight/hud';
 import { mk, mkState, v } from './helpers';
 
@@ -56,5 +59,32 @@ describe('table HexFight', () => {
     for (const c of root.querySelectorAll('.hf-hand .hf-card')) expect(c.querySelector('.hf-art img')).not.toBeNull();
     expect(root.querySelector('.hf-deck b')!.textContent).toMatch(/^\d+$/);
     expect(Object.keys(CARDS).length).toBeGreaterThan(0);
+  });
+
+  it('chaque côté de table prend le style du peuple assis de ce côté', () => {
+    const s = mkState(4, ['orques', 'nains', 'sylvains', 'marchands']);
+    const root = document.createElement('div');
+    renderGame(root, v(s), ui());
+    const zone = (cls: string) => root.querySelector(`.hf-zone.${cls}`)!.getAttribute('data-people');
+    expect(zone('mine')).toBe('orques');
+    expect(zone('top')).toBe('nains');
+    expect(zone('left')).toBe('sylvains');
+    expect(zone('right')).toBe('marchands');
+    expect(root.querySelectorAll('.hf-zone')).toHaveLength(4);
+    expect(root.querySelector('.hf-seat.left')!.getAttribute('data-people')).toBe('sylvains');
+    expect(root.querySelector('.hf-lane.right')!.getAttribute('data-people')).toBe('marchands');
+    expect(root.querySelector('.hf-mine')!.getAttribute('data-people')).toBe('orques');
+  });
+  it('2 joueurs : zone du haut et la mienne seulement', () => {
+    const root = document.createElement('div');
+    renderGame(root, v(mkState(2)), ui());
+    expect([...root.querySelectorAll('.hf-zone')].map((z) => z.className.replace('hf-zone ', ''))).toEqual(['top', 'mine']);
+  });
+  it('le CSS définit un style pour chacun des 6 peuples', () => {
+    const css: string = readFileSync('apps/web/src/style.css', 'utf8');
+    for (const id of PEOPLE_IDS) {
+      expect(css, id).toContain(`[data-people="${id}"]`);
+      expect(css, id).toContain(`/art/tables/${id}.webp`);
+    }
   });
 });

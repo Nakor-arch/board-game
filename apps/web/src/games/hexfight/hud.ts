@@ -94,7 +94,7 @@ export function renderGame(root: HTMLElement, view: GameView, ui: UI, fx: FX = {
     summoning: fx.summon?.includes(m.uid),
     onClick: () => onMinion(p, m.uid),
   })));
-  const zoneAttrs = (p: PlayerView, extra: string) => ({ class: `hf-player ${extra} ${p.alive ? '' : 'dead'}`, 'data-player': p.id, style: `--c:${PEOPLE_IDENTITY[p.peopleId].color}` });
+  const zoneAttrs = (p: PlayerView, extra: string) => ({ class: `hf-player ${extra} ${p.alive ? '' : 'dead'}`, 'data-player': p.id, 'data-people': p.peopleId, style: `--c:${PEOPLE_IDENTITY[p.peopleId].color}` });
   const fan = (n: number) => h('div', { class: 'hf-fan' }, ...Array.from({ length: n }, (_, i) => {
     const b = backEl();
     b.setAttribute('style', `--i:${i};--n:${n}`);
@@ -102,6 +102,7 @@ export function renderGame(root: HTMLElement, view: GameView, ui: UI, fx: FX = {
   }));
   const seats = view.players.filter((p) => p.id !== view.me);
   const seatPos = seats.length === 1 ? ['top'] : seats.length === 2 ? ['left', 'right'] : ['top', 'left', 'right'];
+  const zoneEl = (p: PlayerView, pos: string): HTMLElement => h('div', { class: `hf-zone ${pos}`, 'data-people': p.peopleId, 'data-player': p.id, 'aria-hidden': 'true' });
   const isSide = (i: number) => seatPos[i] === 'left' || seatPos[i] === 'right';
   const seat = (p: PlayerView, i: number): HTMLElement =>
     h('section', zoneAttrs(p, `hf-seat ${seatPos[i] ?? 'top'}`), heroEl(p), fan(p.handSize), ...(isSide(i) ? [] : [boardEl(p)]));
@@ -179,6 +180,9 @@ export function renderGame(root: HTMLElement, view: GameView, ui: UI, fx: FX = {
     ...(ui.error ? [h('p', { class: 'error hf-toast', role: 'alert' }, ui.error)] : []),
     ...banner,
     h('div', { class: `hf-table ${seats.some((_, i) => isSide(i)) ? 'sides' : ''}` },
+      // Chaque côté de table prend le style du peuple assis de ce côté (fond qui s'estompe vers le centre).
+      ...seats.map((p, i) => zoneEl(p, seatPos[i] ?? 'top')),
+      zoneEl(me, 'mine'),
       ...seats.map(seat),
       ...seats.flatMap((p, i) => (isSide(i) ? [lane(p, i)] : [])),
       mine(me),

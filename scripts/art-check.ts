@@ -8,6 +8,7 @@ const rows: Array<[string, string]> = [
   ...Object.keys(CARDS).map((id): [string, string] => [`cards/${id}.webp`, CARDS[id].name + (CARDS[id].token ? ' (jeton)' : '')]),
   ...Object.keys(CARDS).filter((id) => CARDS[id].type === 'minion').map((id): [string, string] => [`creatures/${id}.webp`, `créature (détourée) ${CARDS[id].name}`]),
   ...PEOPLE_IDS.map((id): [string, string] => [`peoples/${id}.webp`, `portrait ${id}`]),
+  ...PEOPLE_IDS.map((id): [string, string] => [`tables/${id}.webp`, `texture de table ${id}`]),
   ['card-back.webp', 'dos de carte'],
 ];
 const missing = rows.filter(([f]) => !existsSync(resolve(root, f)));
