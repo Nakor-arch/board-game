@@ -129,3 +129,7 @@ Durées (mon choix) : pioche instantanée, jeu 20 s, combat 10 s. Fin du temps :
 
 - Valider les règles ci-dessus (mana, 30 points de vie, 20 tours maximum, chronos).
 - Nom définitif : HexFight est utilisé partout, un simple texte à changer.
+
+## Table visuelle (ajout du 2026-12-10)
+
+Validé par l'utilisateur : ambiance table de jeu (feutre, adversaires en haut avec dos de cartes, plateau, main en éventail face visible), cartes avec zone d'illustration. Les illustrations seront travaillées ensuite : pipeline `apps/web/public/art/` avec substituts générés, guide `docs/art-guide.md`, commande `npm run art:check`. Détails dans `docs/superpowers/plans/2026-12-10-table-hexfight.md`.

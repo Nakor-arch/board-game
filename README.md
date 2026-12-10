@@ -26,3 +26,7 @@ Créer `apps/web/src/games/<jeu>/index.ts` qui exporte `mount(root): () => void`
 ## Suite
 
 Le serveur et les salles en ligne (lien d'invitation) viennent dans un second plan. L'adresse du serveur devra être configurable pour passer ensuite sur un serveur personnel.
+
+## Illustrations de HexFight
+
+Les images (cartes, portraits de peuples, dos de carte) se déposent dans `apps/web/public/art/` ; sans image, un substitut est affiché. Voir `docs/art-guide.md` (tailles, noms) et lancer `npm run art:check` pour lister les illustrations manquantes.

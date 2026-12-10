@@ -1,0 +1,14 @@
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { CARDS } from '../packages/hexfight/src/index';
+import { PEOPLE_IDS } from '../packages/shared/src/index';
+
+const root = resolve(import.meta.dirname ?? '.', '../apps/web/public/art');
+const rows: Array<[string, string]> = [
+  ...Object.keys(CARDS).map((id): [string, string] => [`cards/${id}.webp`, CARDS[id].name + (CARDS[id].token ? ' (jeton)' : '')]),
+  ...PEOPLE_IDS.map((id): [string, string] => [`peoples/${id}.webp`, `portrait ${id}`]),
+  ['card-back.webp', 'dos de carte'],
+];
+const missing = rows.filter(([f]) => !existsSync(resolve(root, f)));
+console.log(`Illustrations : ${rows.length - missing.length}/${rows.length} présentes dans apps/web/public/art/`);
+for (const [f, label] of missing) console.log(`  manquante : ${f}  — ${label}`);
