@@ -68,6 +68,8 @@ describe('parties de référence', () => {
     const st = JSON.parse(files['static.json']);
     expect(st.cards.length).toBeGreaterThan(30);
     expect(st.rng).toHaveLength(10);
+    expect(Object.keys(st.cardTexts)).toHaveLength(st.cards.length);
+    expect(st.cardTexts.eclair).toMatch(/3 dégâts/);
     const v = JSON.parse(files['canonical-vectors.json']);
     expect(v.length).toBeGreaterThan(15);
     for (const x of v) expect(x.fnv).toBe(fnv1a(x.canonical));

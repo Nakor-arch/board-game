@@ -5,6 +5,7 @@ import {
 } from '../packages/hexfight/src/index';
 import type { Action, GameState } from '../packages/hexfight/src/index';
 import { canonical, fnv1a, hashOf } from './canonical';
+import { describeCard } from '../apps/web/src/games/hexfight/cardText';
 
 /** Parties de référence pour la parité du port GDScript (voir docs/superpowers/plans/2026-12-11-godot-moteur.md). */
 
@@ -27,7 +28,7 @@ function staticData(): unknown {
   return {
     config: { HERO_HP, MAX_MANA, START_HAND, MAX_HAND, MAX_BOARD, DECK_SIZE, MAX_ROUNDS, HERO_POWER_COST, FATIGUE_DAMAGE, STEP_SECONDS },
     peoples: { ids: PEOPLE_IDS, identity: PEOPLE_IDENTITY },
-    cards: Object.values(CARDS), decks: PEOPLE_DECKS, heroPowers: HERO_POWERS, rng, offers,
+    cards: Object.values(CARDS), cardTexts: Object.fromEntries(Object.values(CARDS).map((c) => [c.id, describeCard(c)])), decks: PEOPLE_DECKS, heroPowers: HERO_POWERS, rng, offers,
   };
 }
 
