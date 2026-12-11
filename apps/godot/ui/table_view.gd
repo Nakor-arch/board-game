@@ -5,6 +5,8 @@ extends Control
 const Art = preload("res://ui/art.gd")
 const Sectors = preload("res://visual/sectors.gd")
 const Theme_ = preload("res://ui/theme.gd")
+const Ambient = preload("res://ui/ambient.gd")
+const Settings = preload("res://visual/settings.gd")
 const SECTOR_SHADER = preload("res://ui/sector_shader.gdshader")
 
 var room: TextureRect
@@ -14,6 +16,8 @@ var surface: TextureRect
 var rim: TextureRect
 var sector_nodes: Dictionary = {}   # position -> ColorRect
 var diameter: float = 0.0
+var density: float = Settings.AMBIENT_DENSITY
+var ambient_nodes: Dictionary = {}   # position -> Ambient (créé une fois par peuple de secteur : la phase reste continue)
 var area: Rect2 = Rect2()
 
 
@@ -69,6 +73,9 @@ func update(assignments: Array, player_count: int) -> void:
 		if not wanted.has(k):
 			sector_nodes[k].free()
 			sector_nodes.erase(k)
+			if ambient_nodes.has(k):
+				ambient_nodes[k].free()
+				ambient_nodes.erase(k)
 	for sec in secs:
 		if not wanted.has(sec.pos) or wanted[sec.pos] == null:
 			continue
@@ -93,3 +100,12 @@ func update(assignments: Array, player_count: int) -> void:
 		if tex != null:
 			m.set_shader_parameter("zone_tex", tex)
 		m.set_shader_parameter("tint", Theme_.people_color(people))
+		var amb: Control = ambient_nodes.get(sec.pos)
+		if amb != null and (amb.people != people or amb.sector != sec):
+			amb.free()
+			amb = null
+		if amb == null:
+			amb = Ambient.new(people, sec, density)
+			disc.add_child(amb)
+			disc.move_child(amb, disc.get_child_count() - 2)  # sous le bord
+			ambient_nodes[sec.pos] = amb

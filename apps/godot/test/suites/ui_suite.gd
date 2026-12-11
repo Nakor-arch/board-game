@@ -11,6 +11,8 @@ const Controller = preload("res://game/controller.gd")
 const GameScreen = preload("res://ui/game_screen.gd")
 const TableView = preload("res://ui/table_view.gd")
 const Art = preload("res://ui/art.gd")
+const Particles = preload("res://visual/particles.gd")
+const Settings = preload("res://visual/settings.gd")
 const Tooltip = preload("res://ui/tooltip.gd")
 const H = preload("res://test/helpers.gd")
 
@@ -28,6 +30,7 @@ static func run(t) -> void:
 	await _interactions(t)
 	await _medallion(t)
 	await _table(t)
+	await _ambient(t)
 	_tooltip(t)
 	await _end(t)
 
@@ -416,4 +419,56 @@ static func _table(t) -> void:
 	t.ok(Art.texture("tables", "orques") == null, "pas de texture de peuple : substitut")
 	r2[1].dispose()
 	r2[0].queue_free()
+	await t.tree.process_frame
+
+
+static func _ambient(t) -> void:
+	var r: Array = await _screen(t, _fab(4))
+	var g = r[0]
+	var s = r[1]
+	var tv = g.table_view
+	t.ok(tv.ambient_nodes.size() == 4, "4 joueurs : 4 ambiances")
+	var limit: float = 0.92 * float(Sectors.TABLE.surface) / float(Sectors.TABLE.canvas) * 100.0 + 0.01
+	for pos in tv.ambient_nodes:
+		var amb = tv.ambient_nodes[pos]
+		t.ok(amb.particles.size() == 12, "ambiance %s : 12 particules (secteur de 90°)" % pos)
+		var ok: bool = true
+		for p in amb.particles:
+			ok = ok and Vector2(p.left - 50.0, p.top - 50.0).length() <= limit
+		t.ok(ok, "ambiance %s : toutes les particules dans le disque du dessus" % pos)
+	var before: Dictionary = tv.ambient_nodes.duplicate()
+	for i in 100:
+		s.changed.emit()
+	var same: bool = true
+	for pos in before:
+		same = same and tv.ambient_nodes[pos] == before[pos]
+	t.ok(same, "les ambiances survivent à 100 changements (phase continue)")
+	var amb0 = tv.ambient_nodes["mine"]
+	var u0: float = amb0.progress(amb0.particles[0])
+	amb0._process(0.5)
+	t.ok(absf(amb0.progress(amb0.particles[0]) - u0) > 0.001, "le temps fait avancer les particules")
+	# un changement de peuple de secteur recrée l'ambiance
+	tv.update([{"pos": "mine", "people": "nains"}, {"pos": "top", "people": "orques"}, {"pos": "left", "people": "nains"}, {"pos": "right", "people": "nomades"}], 4)
+	t.ok(tv.ambient_nodes["mine"] != amb0 and tv.ambient_nodes["mine"].people == "nains", "peuple changé : ambiance recréée")
+	r[1].dispose()
+	var amb_ref = tv.ambient_nodes["top"]
+	g.queue_free()
+	await t.tree.process_frame
+	await t.tree.process_frame
+	t.ok(not is_instance_valid(amb_ref), "ambiances libérées avec l'écran")
+
+	# densité 0 et mouvement réduit : aucune particule
+	var tv2 = TableView.new()
+	tv2.density = 0.0
+	t.tree.root.add_child(tv2)
+	tv2.update([{"pos": "mine", "people": "sylvains"}, {"pos": "top", "people": "orques"}], 2)
+	t.ok(tv2.ambient_nodes["mine"].particles.is_empty() and not tv2.ambient_nodes["mine"].is_processing(), "densité 0 : aucune particule")
+	tv2.queue_free()
+	Settings.forced = true
+	var tv3 = TableView.new()
+	t.tree.root.add_child(tv3)
+	tv3.update([{"pos": "mine", "people": "sylvains"}, {"pos": "top", "people": "orques"}], 2)
+	t.ok(tv3.ambient_nodes["top"].particles.is_empty(), "mouvement réduit : aucune particule")
+	Settings.forced = false
+	tv3.queue_free()
 	await t.tree.process_frame

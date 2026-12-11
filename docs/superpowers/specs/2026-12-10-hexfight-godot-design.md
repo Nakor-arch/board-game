@@ -1,6 +1,6 @@
 # HexFight sous Godot — design
 
-Statut : approuvé le 2026-12-10. **Étape 1 (moteur et parité) terminée le 2026-12-11** (voir `apps/godot/README.md`) ; **étape 2 (interface jouable et sobre) terminée le 2026-12-11** ; les étapes 3 à 5 restent à planifier. Remplace l'interface web de HexFight (voir `2026-12-10-hexfight-design.md`, qui reste la référence des **règles**).
+Statut : approuvé le 2026-12-10. **Étape 1 (moteur et parité) terminée le 2026-12-11** (voir `apps/godot/README.md`) ; **étape 2 (interface jouable) terminée le 2026-12-11** ; **étape 3 (parité visuelle) terminée le 2026-12-11** ; les étapes 4 et 5 restent à planifier. Remplace l'interface web de HexFight (voir `2026-12-10-hexfight-design.md`, qui reste la référence des **règles**).
 
 ## Intention
 
