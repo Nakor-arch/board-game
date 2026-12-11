@@ -16,6 +16,10 @@ const Tooltip = preload("res://ui/tooltip.gd")
 const Click = preload("res://ui/click.gd")
 const TableView = preload("res://ui/table_view.gd")
 const FxLayer = preload("res://ui/fx_layer.gd")
+const Platform = preload("res://ui/platform.gd")
+
+const SIDE_MARGIN := 12.0   # les pastilles des médaillons latéraux dépassent un peu du bord
+const EDGE_MARGIN := 4.0
 
 signal replay_requested
 
@@ -63,8 +67,7 @@ func _init() -> void:
 	var margin := MarginContainer.new()
 	content = margin
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
-	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 4)
+	apply_safe()
 	world.add_child(margin)
 	var main := VBoxContainer.new()
 	main.add_theme_constant_override("separation", 4)
@@ -262,6 +265,21 @@ func _process(delta: float) -> void:
 		tip.global_position = Vector2(power_button.global_position.x + power_button.size.x - tip.size.x, power_button.global_position.y - tip.size.y - 6)
 
 
+## Marges du contenu : marges de base + zone sûre de l'appareil (encoche, barre de gestes). Le décor reste plein écran.
+func apply_safe() -> void:
+	var m: Dictionary = Platform.margins()
+	content.add_theme_constant_override("margin_left", int(SIDE_MARGIN + m.left))
+	content.add_theme_constant_override("margin_right", int(SIDE_MARGIN + m.right))
+	content.add_theme_constant_override("margin_top", int(EDGE_MARGIN + m.top))
+	content.add_theme_constant_override("margin_bottom", int(EDGE_MARGIN + m.bottom))
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_READY or what == NOTIFICATION_VISIBILITY_CHANGED or what == NOTIFICATION_RESIZED:
+		if content != null:
+			apply_safe()
+
+
 func _layout_table() -> void:
 	var r: Rect2 = table_zone.get_global_rect()
 	r.position -= world.global_position
@@ -358,7 +376,8 @@ func refresh() -> void:
 		my_hero.clicked.connect(session.click_hero)
 	my_name.text = "%s (vous) — %s" % [me.name, Peoples.IDENTITY[me.peopleId].name if me.get("peopleId") != null else ""]
 	my_deck.text = "Deck : %d" % me.deckSize
-	hand_box.add_theme_constant_override("separation", 4 if me.get("hand") == null or me.hand.size() <= 6 else -10)
+	var hand_size: int = 0 if me.get("hand") == null else me.hand.size()
+	hand_box.add_theme_constant_override("separation", 4 if hand_size <= 6 else (-10 if hand_size <= 8 else -22))
 	for ph in step_labels:
 		step_labels[ph].add_theme_color_override("font_color", Theme_.TEXT if view.phase == ph else Theme_.MUTED)
 	timer_label.visible = my_turn

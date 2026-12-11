@@ -28,6 +28,13 @@ func _state(n: int, scenario: String) -> Dictionary:
 
 func _init() -> void:
 	var out: String = OS.get_cmdline_user_args()[0] if OS.get_cmdline_user_args().size() > 0 else "/tmp"
+	# Taille de fenêtre optionnelle (formats d'écran) : HEXFIGHT_SHOT_SIZE=1600x720
+	var size_env: String = OS.get_environment("HEXFIGHT_SHOT_SIZE")
+	if size_env != "":
+		var wh: PackedStringArray = size_env.split("x")
+		root.size = Vector2i(int(wh[0]), int(wh[1]))
+		DisplayServer.window_set_size(root.size)
+		await process_frame
 	for spec in [[2, "play"], [3, "play"], [4, "play"], [4, "combat"], [3, "end"]]:
 		var st: Dictionary = _state(spec[0], spec[1])
 		var s := Session.new({}, Controller.new(st, "human"))

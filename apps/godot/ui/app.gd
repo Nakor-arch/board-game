@@ -5,6 +5,7 @@ const Theme_ = preload("res://ui/theme.gd")
 const Session = preload("res://game/session.gd")
 const SetupScreen = preload("res://ui/setup_screen.gd")
 const DraftScreen = preload("res://ui/draft_screen.gd")
+const Platform = preload("res://ui/platform.gd")
 
 var session: Session = null
 var screen: Control = null
@@ -21,8 +22,21 @@ func _init() -> void:
 
 
 func _ready() -> void:
+	_fit_window()
+	get_window().size_changed.connect(_fit_window)
 	if screen == null:
 		show_setup()
+
+
+## Mobile : fait tenir l'interface dans la zone sûre (encoche, barre de gestes) ; sans effet ailleurs.
+func _fit_window() -> void:
+	var size: Vector2i = Platform.update(Vector2(DisplayServer.window_get_size()))
+	if size == Vector2i.ZERO:
+		return
+	if get_window().content_scale_size != size:
+		get_window().content_scale_size = size
+	if screen != null and screen.has_method("apply_safe"):
+		screen.apply_safe()
 
 
 func _process(delta: float) -> void:
