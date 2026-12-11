@@ -5,6 +5,7 @@ import {
 } from '../packages/hexfight/src/index';
 import type { Action, GameState } from '../packages/hexfight/src/index';
 import { canonical, fnv1a, hashOf } from './canonical';
+import { analyzeCard, analyzeHeroPower, readyAttackers } from '../apps/web/src/games/hexfight/interaction';
 import { describeCard } from '../apps/web/src/games/hexfight/cardText';
 
 /** Parties de référence pour la parité du port GDScript (voir docs/superpowers/plans/2026-12-11-godot-moteur.md). */
@@ -116,8 +117,10 @@ function playGame(n: number, seed: number, draft: boolean, full: boolean, policy
     const me = view.players.find((p) => p.id === player)!;
     const targets: Record<string, unknown> = {};
     for (const m of me.board) targets[String(m.uid)] = attackTargets(view, m.uid);
+    // analyse d'interface pour le joueur courant (phases de jeu et de combat seulement : l'interface web ne l'utilise pas au draft)
+    const analysis = view.phase === 'draft' ? null : { cards: (me.hand ?? []).map((_, i) => analyzeCard(view, i)), power: analyzeHeroPower(view), ready: readyAttackers(view) };
     const action: Action = policy === 'passive' ? { type: 'nextStep', player } : aiAction;
-    const step: Step = { player, action, aiAction, hashBefore: hashOf(s), viewHash: hashOf(view), targets, checkError: checkAction(view, action) };
+    const step: Step = { player, action, aiAction, hashBefore: hashOf(s), viewHash: hashOf(view), analysisHash: hashOf(analysis), targets, checkError: checkAction(view, action) };
     if (steps.length % 7 === 0) step.refusals = refusalsAt(s, action, seed * 1000 + steps.length);
     const r = applyAction(s, action);
     if (!r.ok) throw new Error(`action refusée : ${r.error} (n=${n}, seed=${seed})`);
