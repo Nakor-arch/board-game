@@ -16,6 +16,7 @@ static func run(t) -> void:
 	_assist_pure(t)
 	await _assist_screen(t)
 	await _gestures(t)
+	await _lifecycle(t)
 
 
 static func _state(n: int) -> Dictionary:
@@ -230,4 +231,73 @@ static func _gestures(t) -> void:
 	Platform.forced_min_target = null
 	sess.dispose()
 	holder.queue_free()
+	await t.tree.process_frame
+
+
+static func _lifecycle(t) -> void:
+	var App = load("res://ui/app.gd")
+	var app = App.new()
+	var quits: Array = []
+	app.quit_func = func() -> void: quits.append(1)
+	t.tree.root.add_child(app)
+	await t.tree.process_frame
+	# Retour sur l'accueil : quitter
+	app.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	t.ok(quits.size() == 1, "Retour sur l'accueil : l'application se ferme")
+	app.start({"name": "Moi", "aiCount": 1, "seed": 7})
+	while app.session.locked:
+		app.session.pump(0.2)
+	await t.tree.process_frame
+	t.ok(app.screen_kind() == "draft", "partie lancée : draft")
+	# écran allumé pendant une partie
+	t.ok(app.keep_awake, "écran maintenu allumé en partie")
+	# Retour en partie : confirmation, pas de sortie
+	app.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	t.ok(app.confirm_open() and quits.size() == 1 and app.screen_kind() == "draft", "Retour en partie : confirmation, on ne quitte pas")
+	t.ok(app.session.paused, "la confirmation met la partie en pause")
+	# Non : reprise
+	app.confirm_no()
+	t.ok(not app.confirm_open() and not app.session.paused and app.screen_kind() == "draft", "Non : la partie reprend")
+	# Retour deux fois : la seconde ferme la confirmation
+	app.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	app.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	t.ok(not app.confirm_open() and quits.size() == 1, "Retour pendant la confirmation : elle se ferme")
+	# Oui : retour à l'accueil, session libérée
+	var old = app.session
+	app.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	app.confirm_yes()
+	await t.tree.process_frame
+	t.ok(app.screen_kind() == "setup" and app.session == null and old._disposed, "Oui : retour à l'accueil, session libérée")
+	t.ok(not app.keep_awake, "accueil : l'écran peut s'éteindre")
+	app.queue_free()
+	await t.tree.process_frame
+
+	# arrière-plan : le chrono ne bouge pas
+	var st: Dictionary = _state(2)
+	var sess := Session.new({}, Controller.new(st, "human"))
+	sess.pump(0.1)
+	var before: int = sess.seconds_left
+	sess.set_paused(true)
+	for _i in 600:
+		sess.pump(0.1)   # 60 s
+	t.ok(sess.seconds_left == before, "pause : le chrono n'avance pas (60 s d'absence)")
+	sess.set_paused(false)
+	sess.pump(1.0)
+	t.ok(sess.seconds_left == before - 1, "reprise : le chrono repart là où il s'était arrêté")
+	# application en arrière-plan : notifications
+	var app2 = App.new()
+	t.tree.root.add_child(app2)
+	await t.tree.process_frame
+	app2.start({"name": "Moi", "aiCount": 1, "seed": 7})
+	app2.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	t.ok(app2.session.paused, "application en arrière-plan : session en pause")
+	app2.notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+	t.ok(not app2.session.paused, "retour au premier plan : la partie reprend")
+	# un très long écart entre deux images ne fait pas expirer le chrono
+	app2.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	app2.notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+	app2._process(60.0)
+	t.ok(app2.session.seconds_left > 0 or app2.session.locked, "une image de 60 s est bornée (aucune expiration brutale)")
+	sess.dispose()
+	app2.queue_free()
 	await t.tree.process_frame

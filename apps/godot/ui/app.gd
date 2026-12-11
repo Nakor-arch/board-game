@@ -9,7 +9,14 @@ const Platform = preload("res://ui/platform.gd")
 
 var session: Session = null
 var screen: Control = null
+var keep_awake: bool = false         # écran maintenu allumé (en partie)
+var quit_func: Callable = Callable()  # surcharge des tests ; par défaut : quitter l'application
 var _kind: String = ""
+var _background: bool = false
+var _confirm: Control = null
+
+## Une image très longue (retour d'arrière-plan, gel) ne doit pas faire expirer le chrono d'un coup.
+const MAX_FRAME := 0.25
 
 
 func _init() -> void:
@@ -22,6 +29,7 @@ func _init() -> void:
 
 
 func _ready() -> void:
+	get_tree().quit_on_go_back = false   # le bouton Retour d'Android passe par `_notification`
 	_fit_window()
 	get_window().size_changed.connect(_fit_window)
 	if screen == null:
@@ -41,7 +49,98 @@ func _fit_window() -> void:
 
 func _process(delta: float) -> void:
 	if session != null:
-		session.pump(delta)
+		session.pump(minf(delta, MAX_FRAME))
+
+
+func _notification(what: int) -> void:
+	match what:
+		NOTIFICATION_APPLICATION_PAUSED:
+			_background = true
+			_refresh_pause()
+		NOTIFICATION_APPLICATION_RESUMED:
+			_background = false
+			_refresh_pause()
+		NOTIFICATION_WM_GO_BACK_REQUEST:
+			_on_back()
+		NOTIFICATION_PREDELETE, NOTIFICATION_EXIT_TREE:
+			if keep_awake:
+				_set_keep_awake(false)
+
+
+func _refresh_pause() -> void:
+	if session != null:
+		session.set_paused(_background or _confirm != null)
+
+
+func _set_keep_awake(on: bool) -> void:
+	keep_awake = on
+	if OS.has_feature("mobile"):
+		DisplayServer.screen_set_keep_on(on)
+
+
+## Bouton Retour : sur l'accueil on quitte ; en partie on demande confirmation (un second Retour la ferme).
+func _on_back() -> void:
+	if _confirm != null:
+		confirm_no()
+	elif _kind == "setup" or _kind == "":
+		if quit_func.is_valid():
+			quit_func.call()
+		else:
+			get_tree().quit()
+	else:
+		_open_confirm()
+
+
+func confirm_open() -> bool:
+	return _confirm != null
+
+
+func confirm_no() -> void:
+	if _confirm != null:
+		_confirm.queue_free()
+		_confirm = null
+	_refresh_pause()
+
+
+func confirm_yes() -> void:
+	confirm_no()
+	show_setup()
+
+
+func _button_height() -> float:
+	return maxf(56.0, Platform.min_target()) if Platform.is_touch() else 56.0
+
+
+func _open_confirm() -> void:
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.6)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var centre := CenterContainer.new()
+	centre.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.add_child(centre)
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", Theme_.box(Theme_.PANEL, Theme_.MUTED, 2, 10))
+	centre.add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 12)
+	panel.add_child(box)
+	box.add_child(Theme_.label("Quitter la partie ?", 22))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	box.add_child(row)
+	var no := Button.new()
+	no.text = "Reprendre"
+	no.custom_minimum_size = Vector2(160, _button_height())
+	no.pressed.connect(confirm_no)
+	row.add_child(no)
+	var yes := Button.new()
+	yes.text = "Quitter"
+	yes.custom_minimum_size = Vector2(160, _button_height())
+	yes.pressed.connect(confirm_yes)
+	row.add_child(yes)
+	_confirm = dim
+	add_child(dim)
+	_refresh_pause()
 
 
 func _set_screen(kind: String, node: Control) -> void:
@@ -51,9 +150,15 @@ func _set_screen(kind: String, node: Control) -> void:
 	screen = node
 	_kind = kind
 	add_child(node)
+	if _confirm != null:
+		move_child(_confirm, get_child_count() - 1)
+	_set_keep_awake(kind != "setup")
 
 
 func show_setup() -> void:
+	if _confirm != null:
+		_confirm.queue_free()
+		_confirm = null
 	if session != null:
 		session.dispose()
 		session = null

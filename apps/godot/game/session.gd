@@ -31,6 +31,8 @@ var _delay: float = 0.0
 var _step_key: String = ""
 var _timer: TurnTimer = null
 var _disposed: bool = false
+## En pause (application en arrière-plan, confirmation ouverte) : le temps n'avance plus (chrono, rejeu, message d'erreur).
+var paused: bool = false
 var _error_age: float = 0.0
 
 const ERROR_SECONDS := 3.0
@@ -67,8 +69,12 @@ func dispose() -> void:
 
 # --- temps -------------------------------------------------------------------
 
+func set_paused(p: bool) -> void:
+	paused = p
+
+
 func pump(delta: float) -> void:
-	if _disposed:
+	if _disposed or paused:
 		return
 	if locked:
 		_delay -= delta
