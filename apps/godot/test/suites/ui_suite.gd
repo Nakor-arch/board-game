@@ -26,6 +26,7 @@ static func run(t) -> void:
 	await _app_draft(t)
 	await _game(t)
 	await _interactions(t)
+	await _medallion(t)
 	await _table(t)
 	_tooltip(t)
 	await _end(t)
@@ -173,7 +174,7 @@ static func _game(t) -> void:
 	t.ok(bolt.name_label.text == "Éclair" and bolt.cost_label.text.contains("2") and bolt.text_label.text.contains("3 dégâts"), "carte : coût, nom, texte")
 	var sent = g2.my_board.get_child(1)
 	t.ok(sent.stats_label.text == "1/3" and sent.tag_label.text.contains("Prov."), "serviteur : stats et Provocation")
-	t.ok(g2.zones.top.seat.hero.stats_label.text.contains("PV 30"), "héros adverse : PV")
+	t.ok(g2.zones.top.seat.hero.medallion.hp_label.text == "30" and g2.zones.top.seat.hero.medallion.mana_label.text == "6/6", "médaillon adverse : vie et mana")
 	t.ok(g2.power_button.text == "Pousse (2)" or g2.power_button.text.ends_with("(2)"), "bouton de pouvoir : " + g2.power_button.text)
 	t.ok(g2.step_button.text == "Passer au combat" and not g2.step_button.disabled, "bouton d'étape")
 	# nœuds réutilisés d'un changement à l'autre
@@ -185,7 +186,7 @@ static func _game(t) -> void:
 	r2[1].controller.state.players[1].alive = false
 	r2[1].view = r2[1].controller.view()
 	r2[1].changed.emit()
-	t.ok(g2.zones.top.seat.hero.dead_label.visible, "héros éliminé marqué")
+	t.ok(g2.zones.top.seat.hero.medallion.dead_label.visible, "héros éliminé marqué")
 	r2[1].dispose()
 	g2.queue_free()
 	# je suis éliminé : bandeau, la partie continue
@@ -212,11 +213,11 @@ static func _interactions(t) -> void:
 	_click(g.hand_box.get_child(1))
 	t.ok(s.mode.kind == "cardTarget", "clic sur l'éclair : mode ciblage")
 	t.ok(g.cancel_button.visible, "bouton Annuler visible en ciblage")
-	t.ok(g.zones.top.seat.hero.get_theme_stylebox("panel").border_color == Color("#ef4444"), "héros cible en rouge")
+	t.ok(g.zones.top.seat.hero.medallion.ring_color == Color("#ef4444"), "héros cible en rouge")
 	g.cancel_button.pressed.emit()
 	t.ok(s.mode.kind == "idle" and not g.cancel_button.visible, "Annuler")
 	_click(g.hand_box.get_child(1))
-	_click(g.zones.top.seat.hero)
+	_click(g.zones.top.seat.hero.medallion)
 	t.ok(s.controller.state.players[1].hp == 27 and s.mode.kind == "idle", "éclair lancé sur le héros adverse")
 	t.ok(s.locked and g.modulate.r < 1.0 and g.step_button.disabled, "interface grisée pendant le rejeu")
 	_click(g.hand_box.get_child(0))
@@ -345,6 +346,45 @@ static func _end(t) -> void:
 	app.screen.replay_button.pressed.emit()
 	t.ok(app.screen_kind() == "setup" and app.session == null and old._disposed, "Rejouer : configuration, session libérée")
 	app.queue_free()
+	await t.tree.process_frame
+
+
+static func _medallion(t) -> void:
+	var Medallion = load("res://ui/medallion.gd")
+	var m = Medallion.new(100.0)
+	t.tree.root.add_child(m)
+	var got: Array = []
+	m.clicked.connect(func(id): got.append(id))
+	var p: Dictionary = {"id": "ai0", "name": "IA 1", "peopleId": "orques", "hp": 21, "armor": 3, "mana": 4, "maxMana": 6, "alive": true}
+	m.update(p, false, false)
+	t.ok(m.hp_label.text == "21" and m.armor_label.text == "3" and m.armor_label.visible and m.mana_label.text == "4/6", "médaillon : vie, armure, mana")
+	t.ok(m.ring_color == Color("#b91c1c"), "cadre à la couleur du peuple")
+	t.ok(m.initial_label.visible and m.initial_label.text == "O" and not m.portrait.visible, "sans portrait : initiale")
+	p.armor = 0
+	m.update(p, true, false)
+	t.ok(not m.armor_label.visible and m.ring_color == Color("#facc15"), "armure nulle masquée, tour en cours en doré")
+	m.update(p, true, true)
+	t.ok(m.ring_color == Color("#ef4444"), "cible en rouge")
+	p.alive = false
+	m.update(p, false, false)
+	t.ok(m.dead_label.visible and m.modulate.a < 1.0, "éliminé : grisé")
+	_click(m)
+	t.ok(got == ["ai0"], "clic émis")
+	m.queue_free()
+	# éventail adverse : un dos par carte en main
+	var SeatView = load("res://ui/seat_view.gd")
+	for vert in [false, true]:
+		var s = SeatView.new(vert)
+		t.tree.root.add_child(s)
+		p.alive = true
+		p["handSize"] = 4
+		p["deckSize"] = 12
+		s.update(p, false, false)
+		t.ok(s.fan.get_child_count() == 4, "éventail : 4 dos")
+		p["handSize"] = 2
+		s.update(p, false, false)
+		t.ok(s.fan.get_child_count() == 2, "éventail : 2 dos après avoir joué")
+		s.queue_free()
 	await t.tree.process_frame
 
 

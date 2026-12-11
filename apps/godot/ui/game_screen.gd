@@ -216,7 +216,7 @@ func _init() -> void:
 
 
 func _make_zone(pos: String) -> Dictionary:
-	var seat := SeatView.new()
+	var seat := SeatView.new(pos != "top")
 	seat.hero_clicked.connect(func(id: String) -> void: session.click_hero(id))
 	var board: Container = HFlowContainer.new() if pos != "top" else HBoxContainer.new()
 	board.add_theme_constant_override("separation", 4)
@@ -316,6 +316,7 @@ func refresh() -> void:
 		my_hero.clicked.connect(session.click_hero)
 	my_name.text = "%s (vous) — %s" % [me.name, Peoples.IDENTITY[me.peopleId].name if me.get("peopleId") != null else ""]
 	my_deck.text = "Deck : %d" % me.deckSize
+	hand_box.add_theme_constant_override("separation", 4 if me.get("hand") == null or me.hand.size() <= 6 else -10)
 	for ph in step_labels:
 		step_labels[ph].add_theme_color_override("font_color", Theme_.TEXT if view.phase == ph else Theme_.MUTED)
 	timer_label.visible = my_turn
