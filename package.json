@@ -13,7 +13,8 @@
     "art:check": "vite-node scripts/art-check.ts",
     "godot:import": "godot --headless --path apps/godot --import",
     "godot:test": "npm run godot:import && godot --headless --path apps/godot -s res://test/run.gd",
-    "godot:golden": "vite-node scripts/gen-golden.ts"
+    "godot:golden": "vite-node scripts/gen-golden.ts",
+    "godot:web": "bash scripts/godot-web.sh"
   },
   "devDependencies": {
     "jsdom": "^31.0.1",
