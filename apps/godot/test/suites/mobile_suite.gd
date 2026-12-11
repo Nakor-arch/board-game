@@ -5,6 +5,7 @@ const Session = preload("res://game/session.gd")
 const Controller = preload("res://game/controller.gd")
 const GameScreen = preload("res://ui/game_screen.gd")
 const Platform = preload("res://ui/platform.gd")
+const TouchAssist = preload("res://visual/touch_assist.gd")
 const H = preload("res://test/helpers.gd")
 
 
@@ -12,6 +13,9 @@ static func run(t) -> void:
 	await _formats(t)
 	await _safe_area(t)
 	_fit(t)
+	_assist_pure(t)
+	await _assist_screen(t)
+	await _gestures(t)
 
 
 static func _state(n: int) -> Dictionary:
@@ -116,3 +120,114 @@ static func _fit(t) -> void:
 	# tablette 4:3 : la largeur limite, pas la hauteur
 	var h: Dictionary = Platform.fit(Vector2(1600, 1200), {"left": 0.0, "top": 0.0, "right": 0.0, "bottom": 0.0})
 	t.ok(is_equal_approx(h.scale, 1.25) and h.size.y > 720.0, "fit : 4:3, la largeur limite l'échelle")
+
+
+static func _assist_pure(t) -> void:
+	var a := Rect2(0, 0, 60, 60)
+	var b := Rect2(70, 0, 60, 60)   # voisine à 10 unités
+	t.ok(TouchAssist.pick(Vector2(30, 30), [a, b], 80.0) == 0, "assist : un appui dans la cible vise la cible")
+	t.ok(TouchAssist.pick(Vector2(-8, 30), [a, b], 80.0) == 0, "assist : un appui juste à côté vise la cible (zone élargie)")
+	t.ok(TouchAssist.pick(Vector2(66, 30), [a, b], 80.0) == 1, "assist : entre deux cibles, la plus proche l'emporte")
+	t.ok(TouchAssist.pick(Vector2(64, 30), [a, b], 80.0) == 0, "assist : entre deux cibles, la plus proche l'emporte (autre côté)")
+	t.ok(TouchAssist.pick(Vector2(300, 300), [a, b], 80.0) == -1, "assist : un appui loin de tout ne vise rien")
+	t.ok(TouchAssist.pick(Vector2(-8, 30), [a, b], 60.0) == -1, "assist : sans élargissement, la zone reste celle du dessin")
+	# ex æquo : la plus petite cible
+	t.ok(TouchAssist.pick(Vector2(65, 30), [Rect2(0, 0, 60, 60), Rect2(70, 0, 20, 20)], 80.0) == 0, "assist : ex æquo sans plantage")
+
+
+static func _assist_screen(t) -> void:
+	Platform.forced_touch = true
+	Platform.forced_min_target = 82.0
+	var st: Dictionary = _state(2)
+	st.phase = "combat"
+	var holder := Control.new()
+	holder.size = Vector2(1280, 720)
+	t.tree.root.add_child(holder)
+	var sess := Session.new({}, Controller.new(st, "human"))
+	var g := GameScreen.new()
+	holder.add_child(g)
+	g.bind(sess)
+	for _i in 3:
+		await t.tree.process_frame
+	var m: Control = g.minion_node(101)
+	var left := Vector2(m.global_position.x - 7.0, m.global_position.y + m.size.y / 2.0)
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = true
+	e.position = left
+	g._gui_input(e)
+	t.ok(sess.mode.kind == "attack" and sess.mode.uid == 101, "appui à côté d'un serviteur prêt : il est sélectionné")
+	sess.cancel()
+	var far := Vector2(m.global_position.x - 7.0, m.global_position.y - 300.0)
+	e.position = far
+	g._gui_input(e)
+	t.ok(sess.mode.kind == "idle", "appui loin de tout : rien ne se passe")
+	Platform.forced_touch = false
+	e.position = left
+	g._gui_input(e)
+	t.ok(sess.mode.kind == "idle", "avec une souris : l'aide au toucher est inactive")
+	Platform.forced_touch = null
+	Platform.forced_min_target = null
+	sess.dispose()
+	holder.queue_free()
+	await t.tree.process_frame
+
+
+static func _ev(pos: Vector2, pressed: bool, touch: bool) -> InputEventMouseButton:
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = pressed
+	e.position = pos
+	if touch:
+		e.device = InputEvent.DEVICE_ID_EMULATION
+	return e
+
+
+static func _gestures(t) -> void:
+	Platform.forced_touch = true
+	Platform.forced_min_target = 82.0
+	var st: Dictionary = _state(2)
+	st.phase = "combat"
+	var holder := Control.new()
+	holder.size = Vector2(1280, 720)
+	t.tree.root.add_child(holder)
+	var sess := Session.new({}, Controller.new(st, "human"))
+	var g := GameScreen.new()
+	holder.add_child(g)
+	g.bind(sess)
+	for _i in 3:
+		await t.tree.process_frame
+	var m = g.minion_node(101)
+	var inside := Vector2(m.size.x / 2.0, m.size.y / 2.0)
+	# souris : le clic part à l'appui
+	m.gui_input.emit(_ev(inside, true, false))
+	t.ok(sess.mode.kind == "attack", "souris : clic à l'appui")
+	sess.cancel()
+	# tactile : rien à l'appui, le clic part au relâchement
+	m.gui_input.emit(_ev(inside, true, true))
+	t.ok(sess.mode.kind == "idle", "tactile : rien à l'appui")
+	m.gui_input.emit(_ev(inside, false, true))
+	t.ok(sess.mode.kind == "attack", "tactile : clic au relâchement")
+	sess.cancel()
+	# tactile : glisser (relâché loin) = rien
+	m.gui_input.emit(_ev(inside, true, true))
+	m.gui_input.emit(_ev(inside + Vector2(60, 0), false, true))
+	t.ok(sess.mode.kind == "idle", "tactile : un glissement ne déclenche rien")
+	# tactile : relâchement sans appui préalable (appui commencé ailleurs) = rien
+	m.gui_input.emit(_ev(inside, false, true))
+	t.ok(sess.mode.kind == "idle", "tactile : un relâchement sans appui sur ce contrôle ne déclenche rien")
+	# aide au toucher : près du serviteur, appui puis relâchement
+	var near: Vector2 = Vector2(m.global_position.x - 7.0, m.global_position.y + m.size.y / 2.0)
+	g._gui_input(_ev(near, true, true))
+	t.ok(sess.mode.kind == "idle", "aide au toucher : rien à l'appui")
+	g._gui_input(_ev(near, false, true))
+	t.ok(sess.mode.kind == "attack" and sess.mode.uid == 101, "aide au toucher : serviteur visé au relâchement")
+	sess.cancel()
+	g._gui_input(_ev(near, true, true))
+	g._gui_input(_ev(near + Vector2(80, 0), false, true))
+	t.ok(sess.mode.kind == "idle", "aide au toucher : un glissement ne déclenche rien")
+	Platform.forced_touch = null
+	Platform.forced_min_target = null
+	sess.dispose()
+	holder.queue_free()
+	await t.tree.process_frame

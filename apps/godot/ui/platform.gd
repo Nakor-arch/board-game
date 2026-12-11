@@ -10,6 +10,8 @@ const BASE := Vector2(1280, 720)
 ## Surcharges pour les tests (null = valeur réelle). `forced_safe` est en unités de la vue.
 static var forced_touch: Variant = null
 static var forced_safe: Variant = null
+static var forced_min_target: Variant = null
+static var _scale: float = 1.0
 static var _margins: Dictionary = {"left": 0.0, "top": 0.0, "right": 0.0, "bottom": 0.0}
 
 
@@ -17,6 +19,16 @@ static func is_touch() -> bool:
 	if forced_touch != null:
 		return forced_touch
 	return OS.has_feature("mobile") and DisplayServer.is_touchscreen_available()
+
+
+## Taille minimale d'une cible tactile, en unités de la vue : 7 mm à l'écran (70 unités si la densité est inconnue).
+static func min_target() -> float:
+	if forced_min_target != null:
+		return forced_min_target
+	var dpi: float = float(DisplayServer.screen_get_dpi())
+	if dpi <= 0.0 or _scale <= 0.0:
+		return 70.0
+	return clampf(7.0 / 25.4 * dpi / _scale, 40.0, 120.0)
 
 
 ## Marges de la zone sûre, en unités de la vue : {left, top, right, bottom}.
@@ -59,4 +71,5 @@ static func update(win_px: Vector2) -> Vector2i:
 		return Vector2i.ZERO
 	var f: Dictionary = fit(win_px, safe_px())
 	_margins = f.margins
+	_scale = f.scale
 	return Vector2i(roundi(f.size.x), roundi(f.size.y))

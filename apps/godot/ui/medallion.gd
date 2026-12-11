@@ -51,7 +51,7 @@ func _init(diameter: float = 84.0) -> void:
 	dead_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(dead_label)
 	gui_input.connect(func(e: InputEvent) -> void:
-		if Click.is_press(e):
+		if Click.tap(self, e):
 			clicked.emit(player_id))
 
 

@@ -17,6 +17,8 @@ const Click = preload("res://ui/click.gd")
 const TableView = preload("res://ui/table_view.gd")
 const FxLayer = preload("res://ui/fx_layer.gd")
 const Platform = preload("res://ui/platform.gd")
+const TouchAssist = preload("res://visual/touch_assist.gd")
+const Medallion = preload("res://ui/medallion.gd")
 
 const SIDE_MARGIN := 12.0   # les pastilles des médaillons latéraux dépassent un peu du bord
 const EDGE_MARGIN := 4.0
@@ -272,6 +274,40 @@ func apply_safe() -> void:
 	content.add_theme_constant_override("margin_right", int(SIDE_MARGIN + m.right))
 	content.add_theme_constant_override("margin_top", int(EDGE_MARGIN + m.top))
 	content.add_theme_constant_override("margin_bottom", int(EDGE_MARGIN + m.bottom))
+
+
+## Appui tactile qui ne tombe sur aucun contrôle : on vise le plus proche dans une zone de la taille d'un doigt.
+func _gui_input(e: InputEvent) -> void:
+	if session == null or not Platform.is_touch() or not Click.tap(self, e):
+		return
+	var targets: Array = _touch_targets()
+	var rects: Array = targets.map(func(t) -> Rect2: return t.rect)
+	var i: int = TouchAssist.pick(e.position, rects, Platform.min_target())
+	if i >= 0:
+		targets[i].act.call()
+		accept_event()
+
+
+## Éléments touchables visibles : {rect (repère de l'écran), act}.
+func _touch_targets() -> Array:
+	var out: Array = []
+	var stack: Array = [content]
+	while not stack.is_empty():
+		var c: Node = stack.pop_back()
+		for k in c.get_children():
+			stack.append(k)
+		if not (c is Control) or not c.is_visible_in_tree() or c.size.x <= 0.0:
+			continue
+		var r := Rect2(get_global_transform().affine_inverse() * c.global_position, c.size)
+		if c is MinionView:
+			out.append({"rect": r, "act": session.click_minion.bind(c.uid)})
+		elif c is CardView:
+			out.append({"rect": r, "act": session.click_hand.bind(c.index)})
+		elif c is Medallion:
+			out.append({"rect": r, "act": session.click_hero.bind(c.player_id)})
+		elif c is Button and not c.disabled:
+			out.append({"rect": r, "act": c.pressed.emit})
+	return out
 
 
 func _notification(what: int) -> void:

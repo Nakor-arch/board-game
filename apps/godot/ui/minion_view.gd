@@ -70,7 +70,7 @@ func _init() -> void:
 	creature_glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	creature.add_child(creature_glyph)
 	gui_input.connect(func(e: InputEvent) -> void:
-		if Click.is_press(e):
+		if Click.tap(self, e):
 			clicked.emit(uid))
 
 

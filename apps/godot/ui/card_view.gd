@@ -38,7 +38,7 @@ func _init() -> void:
 	text_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(text_label)
 	gui_input.connect(func(e: InputEvent) -> void:
-		if Click.is_press(e):
+		if Click.tap(self, e):
 			clicked.emit(index))
 
 
