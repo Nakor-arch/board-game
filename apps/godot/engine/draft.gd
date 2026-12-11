@@ -3,6 +3,7 @@ extends RefCounted
 
 const DraftOffers = preload("res://engine/draft_offers.gd")
 const Game = preload("res://engine/game.gd")
+const Util = preload("res://engine/util.gd")
 
 
 static func choose_people(state: Dictionary, a: Dictionary) -> Dictionary:
@@ -10,7 +11,7 @@ static func choose_people(state: Dictionary, a: Dictionary) -> Dictionary:
 	if state.phase != "draft" or d == null:
 		return {"ok": false, "error": "Le choix des peuples est terminé."}
 	var chooser: Dictionary = state.players[state.current]
-	if chooser.id != a.get("player"):
+	if not Util.same(chooser.id, a.get("player")):
 		return {"ok": false, "error": "Ce n’est pas à vous de choisir."}
 	var people: Variant = a.get("peopleId")
 	if d.taken.has(people):

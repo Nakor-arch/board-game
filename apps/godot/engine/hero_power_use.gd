@@ -4,6 +4,7 @@ extends RefCounted
 const Config = preload("res://engine/config.gd")
 const HeroPowers = preload("res://engine/hero_powers.gd")
 const Effects = preload("res://engine/effects.gd")
+const Util = preload("res://engine/util.gd")
 
 
 ## Résout le pouvoir de héros. Renvoie une erreur ou null. N'appelle pas remove_dead.
@@ -15,9 +16,9 @@ static func use_hero_power(state: Dictionary, p: Dictionary, a: Dictionary) -> V
 	var needs: String = HeroPowers.HERO_POWERS[p.peopleId].needs
 	var t: Variant = a.get("target")
 	var minion: Variant = null
-	if t != null and t.kind == "minion":
+	if Util.same(Util.field(t, "kind"), "minion"):
 		for m in p.board:
-			if m.uid == t.get("uid"):
+			if Util.same(m.uid, Util.field(t, "uid")):
 				minion = m
 				break
 	if needs == "friendlyMinion" and minion == null:

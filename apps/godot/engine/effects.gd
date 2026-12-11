@@ -5,11 +5,12 @@ extends RefCounted
 
 const Config = preload("res://engine/config.gd")
 const Cards = preload("res://engine/cards.gd")
+const Util = preload("res://engine/util.gd")
 
 
 static func find_player(state: Dictionary, id: Variant) -> Variant:
 	for p in state.players:
-		if p.id == id:
+		if Util.same(p.id, id):
 			return p
 	return null
 
@@ -18,7 +19,7 @@ static func find_player(state: Dictionary, id: Variant) -> Variant:
 static func find_minion(state: Dictionary, uid: Variant) -> Variant:
 	for owner in state.players:
 		for m in owner.board:
-			if m.uid == uid:
+			if Util.same(m.uid, uid):
 				return {"owner": owner, "minion": m}
 	return null
 
@@ -108,28 +109,29 @@ static func has_valid_target(state: Dictionary, owner: Dictionary, effect: Dicti
 
 static func _owns_minion(owner: Dictionary, uid: Variant) -> bool:
 	for m in owner.board:
-		if m.uid == uid:
+		if Util.same(m.uid, uid):
 			return true
 	return false
 
 
 static func _validate_target(state: Dictionary, owner: Dictionary, effect: Dictionary, target: Variant) -> Variant:
-	if target == null:
+	if not Util.truthy(target):
 		return "Cette carte demande une cible."
+	var kind: Variant = Util.field(target, "kind")
 	if effect.kind == "buff":
-		if target.kind != "minion" or not _owns_minion(owner, target.get("uid")):
+		if not Util.same(kind, "minion") or not _owns_minion(owner, Util.field(target, "uid")):
 			return "La cible doit être un de vos serviteurs."
 	elif effect.kind == "heal":
-		var bad: bool = (target.get("player") != owner.id) if target.kind == "hero" else (not _owns_minion(owner, target.get("uid")))
+		var bad: bool = (not Util.same(Util.field(target, "player"), owner.id)) if Util.same(kind, "hero") else (not _owns_minion(owner, Util.field(target, "uid")))
 		if bad:
 			return "La cible doit être votre héros ou un de vos serviteurs."
 	elif effect.kind == "damage":
-		if target.kind == "hero":
-			var p: Variant = find_player(state, target.get("player"))
+		if Util.same(kind, "hero"):
+			var p: Variant = find_player(state, Util.field(target, "player"))
 			if p == null or not p.alive or p.id == owner.id:
 				return "La cible doit être un adversaire encore en jeu."
 		else:
-			var f: Variant = find_minion(state, target.get("uid"))
+			var f: Variant = find_minion(state, Util.field(target, "uid"))
 			if f == null or f.owner.id == owner.id or not f.owner.alive:
 				return "La cible doit être un serviteur adverse."
 	return null
@@ -148,12 +150,12 @@ static func apply_effect(state: Dictionary, owner: Dictionary, effect: Dictionar
 					if p.id != owner.id and p.alive:
 						for m in p.board:
 							m.health -= effect.amount
-			elif target.kind == "hero":
+			elif Util.same(Util.field(target, "kind"), "hero"):
 				damage_hero(find_player(state, target.player), effect.amount)
 			else:
 				find_minion(state, target.uid).minion.health -= effect.amount
 		"heal":
-			if target.kind == "hero":
+			if Util.same(Util.field(target, "kind"), "hero"):
 				owner.hp = mini(Config.HERO_HP, owner.hp + effect.amount)
 			else:
 				var m: Dictionary = find_minion(state, target.uid).minion

@@ -7,6 +7,7 @@ const Effects = preload("res://engine/effects.gd")
 const HeroPowerUse = preload("res://engine/hero_power_use.gd")
 const Turn = preload("res://engine/turn.gd")
 const Draft = preload("res://engine/draft.gd")
+const Util = preload("res://engine/util.gd")
 
 
 static func _fail(error: String) -> Dictionary:
@@ -44,7 +45,7 @@ static func _play_card(state: Dictionary, p: Dictionary, a: Dictionary) -> Varia
 static func _attack(state: Dictionary, p: Dictionary, a: Dictionary) -> Variant:
 	var m: Variant = null
 	for x in p.board:
-		if x.uid == a.get("attacker"):
+		if Util.same(x.uid, a.get("attacker")):
 			m = x
 			break
 	if m == null:
@@ -56,10 +57,13 @@ static func _attack(state: Dictionary, p: Dictionary, a: Dictionary) -> Variant:
 	var power: int = m.attack + m.bonusAttack
 	if power <= 0:
 		return "Ce serviteur n’a aucune attaque."
-	var target: Dictionary = a.target
+	var target: Variant = a.get("target")
+	if typeof(target) != TYPE_DICTIONARY:
+		# le TS lève une exception ici ; le port refuse proprement (comportement non défini côté TS)
+		return "Cible introuvable."
 	var defender_owner: Variant = null
 	var defender_minion: Variant = null
-	if target.kind == "hero":
+	if Util.same(target.get("kind"), "hero"):
 		defender_owner = Effects.find_player(state, target.get("player"))
 	else:
 		var f: Variant = Effects.find_minion(state, target.get("uid"))
@@ -100,9 +104,10 @@ static func _attack(state: Dictionary, p: Dictionary, a: Dictionary) -> Variant:
 static func apply_action(state: Dictionary, action: Dictionary) -> Dictionary:
 	if state.finished:
 		return _fail("La partie est terminée.")
+	action = Util.normalize(action)  # le JSON de Godot lit tous les nombres en flottants : 1.0 vaut l'entier 1
 	var s: Dictionary = state.duplicate(true)
 	var p: Dictionary = s.players[s.current]
-	if p.id != action.get("player"):
+	if not Util.same(p.id, action.get("player")):
 		return _fail("Ce n’est pas votre tour.")
 	var res: Dictionary
 	match action.get("type"):

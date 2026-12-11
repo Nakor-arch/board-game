@@ -54,6 +54,12 @@ describe('parties de référence', () => {
     for (const key of ['fatigue', 'handFull', 'boardFull', 'roundLimit']) expect(covered(key), key).toBe(true);
     expect(covered('eliminated', (k) => k.includes('/4p-')), 'éliminations à 4 joueurs').toBe(true);
   });
+  it('actions mal formées : cas fabriqués, dont des refus et des acceptations', () => {
+    const m = JSON.parse(files['malformed.json']) as Array<{ ok: boolean; error?: string }>;
+    expect(m.length).toBeGreaterThan(15);
+    expect(m.some((x) => x.ok)).toBe(true);
+    expect(m.some((x) => !x.ok && x.error === 'La cible doit être un serviteur adverse.')).toBe(true);
+  });
   it('taille totale sous 8 Mo', () => {
     const total = Object.values(files).reduce((a, c) => a + c.length, 0);
     expect(total).toBeLessThan(8_000_000);

@@ -20,9 +20,14 @@ Projet Godot 4.7.2 de HexFight. **Étape 1 terminée : le moteur de règles et l
 À partir de 50 parties de référence (2, 3 et 4 joueurs, 8 graines, avec et sans draft, plus 2 parties où tout le monde passe jusqu'à la limite de manches), le moteur GDScript doit donner **exactement** :
 
 - les mêmes états à chaque pas (empreinte FNV-1a de l'encodage canonique, états complets comparés sur 3 parties) ;
-- la même vue pour chaque joueur, les mêmes cibles d'attaque, le même verdict de `check_action` ;
+- la même vue **du joueur courant** à chaque pas, les mêmes cibles d'attaque, le même verdict de `check_action` sur l'action jouée ;
 - la même décision de l'IA à chaque pas ;
-- les mêmes refus d'actions illégales (message à l'octet près) et les mêmes états pour les mutations acceptées.
+- les mêmes refus d'actions illégales (message à l'octet près) et les mêmes états pour les mutations acceptées ;
+- le même traitement des actions **mal formées** (champ manquant, type inattendu, nombres flottants du JSON) : cas fabriqués dans `malformed.json`. Quand le TS lève une exception (par exemple une attaque sans cible), le port refuse proprement avec « Cible introuvable. » ; ces cas ne sont pas comparés.
+
+## Fiabilité des tests
+
+Le lanceur capte les erreurs d'exécution GDScript (`Logger`) : une erreur dans le moteur, qui interrompt la fonction et renvoie `null`, est comptée comme un **échec** de la suite. Toute donnée venue du dehors (action, JSON) se lit avec `Util.field` / `Util.same` (jamais d'accès direct `a.cle` ni de `==` entre types inconnus), et `apply_action` convertit d'abord les flottants entiers en entiers.
 
 ## Règles à respecter
 

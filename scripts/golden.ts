@@ -129,6 +129,56 @@ function playGame(n: number, seed: number, draft: boolean, full: boolean, policy
   return { options, full, ...(full ? { initialState } : {}), initialHash: hashOf(initialState), steps, final: { winner: s.winner, round: s.round, finished: s.finished }, coverage: coverageOf(s, boardFull) };
 }
 
+/** Actions mal formées (types inattendus, champs manquants) sur des états fabriqués : le port doit les traiter comme le TS. */
+function malformedCases(): unknown[] {
+  const base = (people: 'sylvains' | 'nains' | 'orques', phase: 'play' | 'combat'): GameState => {
+    const s = newGame({ seed: 5, players: [{ id: 'p0', name: 'P0', isAI: false }, { id: 'p1', name: 'P1', isAI: false }] });
+    const me = s.players[0], foe = s.players[1];
+    me.peopleId = people; me.hand = ['eclair', 'bandage', 'soldat', 'renfort']; me.mana = 8; me.maxMana = 8;
+    me.board = [{ uid: 90, cardId: 'soldat', attack: 3, health: 3, maxHealth: 3, keywords: [], exhausted: false, attacked: false, bonusAttack: 0 }];
+    foe.board = [{ uid: 91, cardId: 'recrue', attack: 1, health: 2, maxHealth: 2, keywords: [], exhausted: false, attacked: false, bonusAttack: 0 }];
+    s.phase = phase;
+    return s;
+  };
+  const play = base('sylvains', 'play'), power = base('nains', 'play'), fight = base('orques', 'combat');
+  const draft = newGame({ seed: 5, draft: true, players: [{ id: 'p0', name: 'P0', isAI: false }, { id: 'p1', name: 'P1', isAI: false }] });
+  const cases: Array<[GameState, unknown]> = [
+    [play, { type: 'playCard', player: 'p0', handIndex: 0, target: { player: 'p1' } }],
+    [play, { type: 'playCard', player: 'p0', handIndex: 0, target: { kind: 'minion' } }],
+    [play, { type: 'playCard', player: 'p0', handIndex: 0, target: { kind: 'hero' } }],
+    [play, { type: 'playCard', player: 'p0', handIndex: 0, target: 'x' }],
+    [play, { type: 'playCard', player: 'p0', handIndex: 0, target: { kind: 'minion', uid: 'x' } }],
+    [play, { type: 'playCard', player: 'p0', handIndex: 1, target: { kind: 'hero', player: 5 } }],
+    [play, { type: 'playCard', player: 'p0', handIndex: 3, target: { player: 'p0' } }],
+    [play, { type: 'playCard', player: 'p0', handIndex: '0' }],
+    [play, { type: 'playCard', player: 'p0', handIndex: null }],
+    [play, { type: 'playCard', player: 5, handIndex: 0 }],
+    [play, { type: 7, player: 'p0' }],
+    [play, { player: 'p0' }],
+    [power, { type: 'heroPower', player: 'p0', target: { player: 'p1' } }],
+    [power, { type: 'heroPower', player: 'p0', target: 'x' }],
+    [power, { type: 'heroPower', player: 'p0' }],
+    [fight, { type: 'heroPower', player: 'p0', target: { kind: 'minion', uid: 'x' } }],
+    [fight, { type: 'attack', player: 'p0', attacker: 'a', target: { kind: 'hero', player: 'p1' } }],
+    [fight, { type: 'attack', player: 'p0', attacker: 90, target: { kind: 'minion', uid: 'z' } }],
+    [fight, { type: 'attack', player: 'p0', attacker: 90, target: { kind: 'hero', player: 7 } }],
+    [fight, { type: 'attack', player: 'p0', attacker: 90, target: { player: 'p1' } }],
+    [fight, { type: 'attack', player: 'p0', attacker: 90, target: 'x' }],
+    [fight, { type: 'attack', player: 'p0', attacker: 90 }],
+    [draft, { type: 'choosePeople', player: 'p0', peopleId: 5 }],
+    [draft, { type: 'choosePeople', player: 'p0' }],
+    [draft, { type: 'choosePeople', player: 7, peopleId: 'orques' }],
+  ];
+  const out: unknown[] = [];
+  for (const [state, action] of cases) {
+    try {
+      const r = applyAction(state, action as Action);
+      out.push({ state, action, ...(r.ok ? { ok: true, hashAfter: hashOf(r.state) } : { ok: false, error: r.error }) });
+    } catch { /* le TS lève : comportement non défini, non comparé (voir apps/godot/README.md) */ }
+  }
+  return out;
+}
+
 export const GAME_COUNTS = [2, 3, 4];
 export const GAME_SEEDS = [1, 2, 3, 4, 5, 6, 7, 8];
 
@@ -137,6 +187,7 @@ export function generate(): Record<string, string> {
   const files: Record<string, string> = {
     'static.json': JSON.stringify(staticData()),
     'canonical-vectors.json': JSON.stringify(canonicalVectors()),
+    'malformed.json': JSON.stringify(malformedCases()),
   };
   for (const n of GAME_COUNTS) for (const seed of GAME_SEEDS) for (const draft of [false, true]) {
     const full = seed === 2 && draft;

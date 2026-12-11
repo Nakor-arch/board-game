@@ -123,3 +123,32 @@ static func load_json(path: String) -> Variant:
 		push_error("fichier introuvable : " + path)
 		return null
 	return normalize(JSON.parse_string(f.get_as_text()))
+
+
+## Valeur d'un champ d'un dictionnaire, ou null si `obj` n'est pas un dictionnaire ou si la clé est absente
+## (une action venue du réseau ou du JSON peut avoir n'importe quelle forme : jamais d'accès direct).
+static func field(obj: Variant, key: String) -> Variant:
+	if typeof(obj) == TYPE_DICTIONARY:
+		return obj.get(key)
+	return null
+
+
+## Égalité stricte comme `===` du TS : même type et même valeur (jamais d'erreur sur des types différents).
+static func same(a: Variant, b: Variant) -> bool:
+	return typeof(a) == typeof(b) and a == b
+
+
+## Équivalent de la « véracité » JavaScript pour les valeurs que peut contenir une action JSON.
+static func truthy(v: Variant) -> bool:
+	match typeof(v):
+		TYPE_NIL:
+			return false
+		TYPE_BOOL:
+			return v
+		TYPE_INT:
+			return v != 0
+		TYPE_FLOAT:
+			return v != 0.0
+		TYPE_STRING:
+			return v != ""
+	return true
