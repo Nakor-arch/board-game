@@ -1,0 +1,145 @@
+## Application d'une action (port de packages/hexfight/src/actions.ts).
+extends RefCounted
+
+const Config = preload("res://engine/config.gd")
+const Cards = preload("res://engine/cards.gd")
+const Effects = preload("res://engine/effects.gd")
+const HeroPowerUse = preload("res://engine/hero_power_use.gd")
+const Turn = preload("res://engine/turn.gd")
+const Draft = preload("res://engine/draft.gd")
+
+
+static func _fail(error: String) -> Dictionary:
+	return {"ok": false, "error": error}
+
+
+static func _play_card(state: Dictionary, p: Dictionary, a: Dictionary) -> Variant:
+	var hi: Variant = a.get("handIndex")
+	if typeof(hi) != TYPE_INT or hi < 0 or hi >= p.hand.size():
+		return "Carte introuvable dans votre main."
+	var card: Variant = Cards.CARDS.get(p.hand[hi])
+	if card == null:
+		return "Carte inconnue."
+	if p.mana < card.cost:
+		return "Pas assez de mana."
+	if card.type == "minion" and p.board.size() >= Config.MAX_BOARD:
+		return "Votre plateau est plein."
+	var effect: Variant = card.effect if card.type == "spell" else card.get("battlecry")
+	if card.type == "spell" and Effects.needs_target(effect) and not Effects.has_valid_target(state, p, effect):
+		return "Aucune cible valide pour ce sort."
+	p.mana -= card.cost
+	p.hand.remove_at(hi)
+	if card.type == "minion":
+		Effects.summon_minion(state, p, card.id)
+	if effect != null:
+		var skip: bool = card.type == "minion" and Effects.needs_target(effect) and not Effects.has_valid_target(state, p, effect)
+		if not skip:
+			var err: Variant = Effects.apply_effect(state, p, effect, a.get("target"))
+			if err != null:
+				return err
+	state.log.append("%s joue %s." % [p.name, card.name])
+	return null
+
+
+static func _attack(state: Dictionary, p: Dictionary, a: Dictionary) -> Variant:
+	var m: Variant = null
+	for x in p.board:
+		if x.uid == a.get("attacker"):
+			m = x
+			break
+	if m == null:
+		return "Serviteur introuvable."
+	if m.exhausted:
+		return "Ce serviteur vient d’arriver et ne peut pas encore attaquer."
+	if m.attacked:
+		return "Ce serviteur a déjà attaqué ce tour."
+	var power: int = m.attack + m.bonusAttack
+	if power <= 0:
+		return "Ce serviteur n’a aucune attaque."
+	var target: Dictionary = a.target
+	var defender_owner: Variant = null
+	var defender_minion: Variant = null
+	if target.kind == "hero":
+		defender_owner = Effects.find_player(state, target.get("player"))
+	else:
+		var f: Variant = Effects.find_minion(state, target.get("uid"))
+		if f != null:
+			defender_owner = f.owner
+			defender_minion = f.minion
+	if defender_owner == null or not defender_owner.alive:
+		return "Cible introuvable."
+	if defender_owner.id == p.id:
+		return "Vous ne pouvez pas attaquer vos propres unités."
+	var taunts: Array = []
+	for x in defender_owner.board:
+		if x.keywords.has("taunt"):
+			taunts.append(x)
+	if taunts.size() > 0:
+		var protected_target := false
+		if defender_minion != null:
+			for tt in taunts:
+				if tt.uid == defender_minion.uid:
+					protected_target = true
+		if not protected_target:
+			return "Une Provocation protège cet adversaire."
+	if defender_minion != null:
+		defender_minion.health -= power
+		m.health -= defender_minion.attack + defender_minion.bonusAttack
+	else:
+		var left: int = power
+		var absorbed: int = mini(defender_owner.armor, left)
+		defender_owner.armor -= absorbed
+		left -= absorbed
+		defender_owner.hp -= left
+	m.attacked = true
+	state.log.append("%s attaque %s." % [p.name, defender_owner.name])
+	return null
+
+
+## Applique une action sur une copie de l'état. Renvoie {ok: true, state} ou {ok: false, error}.
+static func apply_action(state: Dictionary, action: Dictionary) -> Dictionary:
+	if state.finished:
+		return _fail("La partie est terminée.")
+	var s: Dictionary = state.duplicate(true)
+	var p: Dictionary = s.players[s.current]
+	if p.id != action.get("player"):
+		return _fail("Ce n’est pas votre tour.")
+	var res: Dictionary
+	match action.get("type"):
+		"choosePeople":
+			return Draft.choose_people(s, action)
+		"timeout":
+			res = Turn.timeout(s, action)
+		"nextStep":
+			if s.phase == "draft":
+				return _fail("Choisissez d’abord votre peuple.")
+			res = Turn.next_step(s, action)
+		"playCard":
+			if s.phase != "play":
+				return _fail("Les cartes se jouent pendant l’étape de jeu.")
+			var err: Variant = _play_card(s, p, action)
+			if err != null:
+				return _fail(err)
+			Effects.remove_dead(s)
+			res = {"ok": true, "state": s}
+		"heroPower":
+			if s.phase != "play":
+				return _fail("Le pouvoir de héros s’utilise pendant l’étape de jeu.")
+			var err2: Variant = HeroPowerUse.use_hero_power(s, p, action)
+			if err2 != null:
+				return _fail(err2)
+			Effects.remove_dead(s)
+			res = {"ok": true, "state": s}
+		"attack":
+			if s.phase != "combat":
+				return _fail("On attaque pendant l’étape de combat.")
+			var err3: Variant = _attack(s, p, action)
+			if err3 != null:
+				return _fail(err3)
+			Effects.remove_dead(s)
+			res = {"ok": true, "state": s}
+		_:
+			return _fail("Action inconnue.")
+	if res.ok:
+		Turn.settle(res.state)
+	return res
