@@ -1,0 +1,212 @@
+## Animations de la lecture : élan et retour à l'attaque, secousse, nombres flottants, matérialisation, sort lancé.
+## Pilotée par les signaux de la session ; ne change jamais un délai (tout tient dans la durée de la frame).
+## `speed` accélère toutes les animations (1 = rythme normal) : les tests l'augmentent pour ne pas attendre.
+extends Control
+
+const Theme_ = preload("res://ui/theme.gd")
+const Pace = preload("res://game/pace.gd")
+const Diff = preload("res://visual/diff.gd")
+const Settings = preload("res://visual/settings.gd")
+const CardView = preload("res://ui/card_view.gd")
+
+var screen
+var session
+var speed: float = 1.0
+var temps: Array = []            # nœuds temporaires (flottants, carte lancée)
+var _tweens: Array = []
+var _lunge: Dictionary = {}      # uid -> {node, origin}
+var _materialize: Array = []
+var _shake_tween: Tween = null
+
+
+func _init() -> void:
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	z_index = 50
+
+
+func bind(game_screen, s) -> void:
+	screen = game_screen
+	session = s
+	s.frame_started.connect(_on_started)
+	s.frame_shown.connect(_on_shown)
+	s.changed.connect(_on_changed)
+
+
+func _tween() -> Tween:
+	var tw: Tween = create_tween()
+	tw.set_speed_scale(speed)
+	_tweens = _tweens.filter(func(x): return x.is_valid())
+	_tweens.append(tw)
+	return tw
+
+
+func busy() -> bool:
+	return not temps.is_empty() or not _lunge.is_empty() or _shake_tween != null and _shake_tween.is_valid()
+
+
+func _target_node(t: Dictionary) -> Control:
+	return screen.hero_node(t.player) if t.kind == "hero" else screen.minion_node(t.uid)
+
+
+func _center(n: Control) -> Vector2:
+	return n.global_position + n.size * n.scale / 2.0
+
+
+# --- élan et retour ------------------------------------------------------------
+
+func _on_started(frame: Dictionary, _view: Dictionary) -> void:
+	if Settings.reduced_motion() or frame.action.type != "attack":
+		return
+	var att: Control = screen.minion_node(frame.action.attacker)
+	var tgt: Control = _target_node(frame.action.target)
+	if att == null or tgt == null:
+		return
+	var origin: Vector2 = att.global_position
+	var delta: Vector2 = _center(tgt) - _center(att)
+	att.pivot_offset = att.size / 2.0
+	att.z_index = 10
+	var tw: Tween = _tween().set_parallel(true)
+	_lunge[frame.action.attacker] = {"node": att, "origin": origin, "tween": tw}
+	tw.tween_property(att, "global_position", origin + delta, Pace.LUNGE).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tw.tween_property(att, "scale", Vector2(1.25, 1.25), Pace.LUNGE).set_ease(Tween.EASE_IN)
+
+
+func _settle(uid: int) -> void:
+	var info: Dictionary = _lunge.get(uid, {})
+	_lunge.erase(uid)
+	if info.is_empty() or not is_instance_valid(info.node):
+		return
+	var n: Control = info.node
+	if info.tween.is_valid():
+		info.tween.kill()  # l'élan en cours ne doit pas concurrencer le retour
+	var tw: Tween = _tween().set_parallel(true)
+	tw.tween_property(n, "global_position", info.origin, Pace.BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(n, "scale", Vector2.ONE, Pace.BACK).set_ease(Tween.EASE_OUT)
+	tw.chain().tween_callback(_restore.bind(n))
+
+
+func _restore(n) -> void:
+	if not is_instance_valid(n):
+		return
+	n.scale = Vector2.ONE
+	n.z_index = 0
+	n.self_modulate.a = 1.0
+	var parent: Node = n.get_parent()
+	if parent is Container:
+		parent.queue_sort()
+
+
+# --- frame affichée -------------------------------------------------------------
+
+func _on_shown(frame: Dictionary, previous: Dictionary, view: Dictionary) -> void:
+	if frame.action.type == "attack":
+		_settle(frame.action.attacker)
+	var d: Dictionary = Diff.diff_views(previous, view)
+	_shake(Diff.shake_intensity(d.changes))
+	for c in d.changes:
+		var n: Control = _target_node(c.target)
+		if n == null:
+			continue
+		if c.dead:
+			_float(_center(n), "✖", Color("#fb923c"))
+		else:
+			_float(_center(n), ("+%d" if c.delta > 0 else "%d") % c.delta, Theme_.GOOD if c.delta > 0 else Theme_.TARGET)
+	_materialize = d.newMinions
+	if frame.action.type == "playCard" and d.newMinions.is_empty() and frame.has("cardId"):
+		_cast(frame.cardId)
+
+
+func _on_changed() -> void:
+	if _materialize.is_empty():
+		return
+	for uid in _materialize:
+		var n: Control = screen.minion_node(uid)
+		if n == null or Settings.reduced_motion():
+			continue
+		n.pivot_offset = n.size / 2.0
+		n.self_modulate.a = 0.0
+		n.scale = Vector2(0.6, 0.6)
+		var tw: Tween = _tween().set_parallel(true)
+		tw.tween_property(n, "self_modulate:a", 1.0, 0.5)
+		tw.tween_property(n, "scale", Vector2.ONE, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.chain().tween_callback(_restore.bind(n))
+	_materialize = []
+
+
+# --- secousse ---------------------------------------------------------------------
+
+func _shake(intensity: float) -> void:
+	if intensity <= 0.0 or Settings.reduced_motion():
+		return
+	if _shake_tween != null and _shake_tween.is_valid():
+		_shake_tween.kill()
+	screen.world.position = Vector2.ZERO
+	var offsets: Array = Diff.shake_offsets(intensity)
+	_shake_tween = _tween()
+	_shake_tween.tween_method(func(t: float) -> void:
+		var f: float = t * (offsets.size() - 1)
+		var i: int = mini(int(f), offsets.size() - 2)
+		screen.world.position = offsets[i].lerp(offsets[i + 1], f - i), 0.0, 1.0, Pace.SHAKE)
+	_shake_tween.tween_callback(func() -> void: screen.world.position = Vector2.ZERO)
+
+
+# --- flottants et sort lancé ------------------------------------------------------
+
+func _float(at: Vector2, text: String, color: Color) -> void:
+	var l := Theme_.label(text, 24, color)
+	l.add_theme_color_override("font_outline_color", Color.BLACK)
+	l.add_theme_constant_override("outline_size", 5)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(l)
+	l.position = at - global_position - Vector2(12, 14)
+	temps.append(l)
+	var tw: Tween = _tween().set_parallel(true)
+	if not Settings.reduced_motion():
+		tw.tween_property(l, "position:y", l.position.y - 44.0, 0.9)
+	tw.tween_property(l, "modulate:a", 0.0, 0.9).set_delay(0.3)
+	tw.chain().tween_callback(_drop.bind(l))
+
+
+func _cast(card_id: String) -> void:
+	var c := CardView.new()
+	c.update(card_id, 0, true, null, false)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(c)
+	c.pivot_offset = c.custom_minimum_size / 2.0
+	c.size = c.custom_minimum_size
+	c.position = size / 2.0 - c.size / 2.0 - Vector2(0, 40)
+	c.modulate.a = 0.0
+	c.scale = Vector2(0.7, 0.7)
+	temps.append(c)
+	var tw: Tween = _tween()
+	tw.tween_property(c, "modulate:a", 1.0, 0.2)
+	tw.parallel().tween_property(c, "scale", Vector2(1.3, 1.3), 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(c, "modulate:a", 0.0, 0.3).set_delay(0.3)
+	tw.tween_callback(_drop.bind(c))
+
+
+func _drop(n: Node) -> void:
+	temps.erase(n)
+	if is_instance_valid(n):
+		n.queue_free()
+
+
+## Arrête tout : plus aucun Tween, nœud temporaire ni décalage (« Rejouer », fin d'écran).
+func clear() -> void:
+	for tw in _tweens:
+		if tw.is_valid():
+			tw.kill()
+	_tweens = []
+	for n in temps:
+		if is_instance_valid(n):
+			n.queue_free()
+	temps = []
+	for uid in _lunge.keys():
+		if is_instance_valid(_lunge[uid].node):
+			_restore(_lunge[uid].node)
+	_lunge = {}
+	_materialize = []
+	_shake_tween = null
+	if screen != null and is_instance_valid(screen.world):
+		screen.world.position = Vector2.ZERO

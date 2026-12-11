@@ -13,6 +13,8 @@ const Config = preload("res://engine/config.gd")
 signal changed
 ## Une action vient d'être affichée : pour les animations (étape 3).
 signal frame_shown(frame: Dictionary, previous_view: Dictionary, view: Dictionary)
+## Une attaque commence : sa créature prend son élan (l'état n'est montré qu'après l'élan).
+signal frame_started(frame: Dictionary, view: Dictionary)
 
 const HUMAN := "human"
 
@@ -124,6 +126,7 @@ func _advance() -> void:
 	if pre > 0.0:
 		_pending = frame
 		_delay = pre
+		frame_started.emit(frame, view)
 		return
 	_show(frame)
 

@@ -163,7 +163,7 @@ static func _game(t) -> void:
 		r[1].view = r[1].controller.view()
 		r[1].changed.emit()
 		await t.tree.process_frame
-		var need: float = g.get_child(0).get_combined_minimum_size().y
+		var need: float = g.content.get_combined_minimum_size().y
 		t.ok(need <= 720.0, "%d joueurs : hauteur minimale %d ≤ 720" % [n, int(need)])
 		r[1].dispose()
 		g.queue_free()

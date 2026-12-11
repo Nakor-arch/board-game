@@ -15,6 +15,7 @@ const Config = preload("res://engine/config.gd")
 const Tooltip = preload("res://ui/tooltip.gd")
 const Click = preload("res://ui/click.gd")
 const TableView = preload("res://ui/table_view.gd")
+const FxLayer = preload("res://ui/fx_layer.gd")
 
 signal replay_requested
 
@@ -44,18 +45,27 @@ var replay_button: Button
 var dead_banner: Label
 var tip: Tooltip
 var table_view: TableView
+var world: Control
+var content: MarginContainer
+var fx
 var table_zone: Control
 
 
 func _init() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
+	# `world` regroupe tout ce qui tremble à l'impact (table, sièges, plateaux, main) ; les surcouches restent fixes.
+	world = Control.new()
+	world.set_anchors_preset(Control.PRESET_FULL_RECT)
+	world.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(world)
 	table_view = TableView.new()
-	add_child(table_view)
+	world.add_child(table_view)
 	var margin := MarginContainer.new()
+	content = margin
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
 	for side in ["left", "right", "top", "bottom"]:
 		margin.add_theme_constant_override("margin_" + side, 4)
-	add_child(margin)
+	world.add_child(margin)
 	var main := VBoxContainer.new()
 	main.add_theme_constant_override("separation", 4)
 	margin.add_child(main)
@@ -239,6 +249,8 @@ func _make_zone(pos: String) -> Dictionary:
 			root.add_child(board)
 			root.add_child(seat)
 	root.add_theme_constant_override("separation", 6)
+	if pos != "top":
+		root.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	root.visible = false
 	return {"root": root, "seat": seat, "board": board}
 
@@ -252,7 +264,7 @@ func _process(delta: float) -> void:
 
 func _layout_table() -> void:
 	var r: Rect2 = table_zone.get_global_rect()
-	r.position -= global_position
+	r.position -= world.global_position
 	r.size.y = size.y - r.position.y  # comme sur le web, la zone de table englobe le bas d'écran
 	table_view.set_layout(r)
 
@@ -260,7 +272,37 @@ func _layout_table() -> void:
 func bind(s) -> void:
 	session = s
 	s.changed.connect(refresh)
+	fx = FxLayer.new()
+	add_child(fx)
+	fx.bind(self, s)
 	refresh()
+
+
+func _exit_tree() -> void:
+	if fx != null:
+		fx.clear()
+
+
+## Nœud d'un serviteur (par uid), ou null.
+func minion_node(uid: int) -> Control:
+	var boards: Array = [my_board]
+	for z in zones.values():
+		boards.append(z.board)
+	for b in boards:
+		for n in b.get_children():
+			if n.has_meta("sync_key") and n.uid == uid:
+				return n
+	return null
+
+
+## Médaillon d'un joueur (par id), ou null.
+func hero_node(player_id: String) -> Control:
+	if my_hero.player_id == player_id:
+		return my_hero.medallion
+	for z in zones.values():
+		if z.seat.hero.player_id == player_id:
+			return z.seat.hero.medallion
+	return null
 
 
 static func positions_for(opponents: int) -> Array:
