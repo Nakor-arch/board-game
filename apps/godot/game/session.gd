@@ -5,6 +5,7 @@ extends RefCounted
 
 const Controller = preload("res://game/controller.gd")
 const Interaction = preload("res://game/interaction.gd")
+const Territory = preload("res://visual/territory.gd")
 const Pace = preload("res://game/pace.gd")
 const TurnTimer = preload("res://game/turn_timer.gd")
 const View = preload("res://engine/view.gd")
@@ -39,9 +40,14 @@ const ERROR_SECONDS := 3.0
 
 
 ## `ctrl` : contrôleur fabriqué (tests) ; sinon une partie est créée depuis `cfg` ({name, aiCount, seed}).
+## Qui tient le secteur de chaque joueur (joueur -> propriétaire, "" = vacant) : change à chaque élimination.
+var sector_owner: Dictionary = {}
+
+
 func _init(cfg: Dictionary, ctrl: Controller = null) -> void:
 	controller = ctrl if ctrl != null else Controller.new(Controller.create_game(cfg), HUMAN)
 	view = controller.view()
+	sector_owner = Territory.initial(view.players)
 	controller.changed.connect(_on_controller_changed)
 	controller.start()
 
@@ -140,6 +146,7 @@ func _advance() -> void:
 func _show(frame: Dictionary) -> void:
 	var prev: Dictionary = view
 	view = View.view_for(frame.state, HUMAN)
+	sector_owner = Territory.after_action(sector_owner, prev.players, view.players, frame.get("player"))
 	var is_minion: bool = false
 	if frame.action.type == "playCard":
 		is_minion = _new_uids(prev, view) > 0

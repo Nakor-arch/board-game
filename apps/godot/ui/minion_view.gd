@@ -39,6 +39,7 @@ func _init() -> void:
 	stats_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(stats_label)
 	tag_label = Theme_.label("", 10, Theme_.MUTED)
+	tag_label.clip_text = true   # la carte garde sa largeur : l'étiquette ne l'élargit pas
 	tag_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tag_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(tag_label)
@@ -84,11 +85,11 @@ func update(m: Dictionary, ready: bool, selected: bool, target: bool) -> void:
 	var tags: PackedStringArray = []
 	if taunt:
 		tags.append("Prov.")
-	if m.exhausted:
+	elif m.exhausted:
 		tags.append("épuisé")
 	elif ready:
 		tags.append("prêt")
-	tag_label.text = " ".join(tags)
+	tag_label.text = " ".join(tags)   # une seule étiquette courte : la carte est étroite (la bordure verte dit déjà « prêt »)
 	var border: Color = Theme_.SELECT if selected else (Theme_.TARGET if target else (Theme_.GOOD if ready else Color("#6b5d45")))
 	var s: StyleBoxFlat = Theme_.box(Color("#3b4a5c") if taunt else Theme_.PANEL_LIGHT, border, 4 if (selected or target or ready) else 2, 6)
 	s.content_margin_top = 0

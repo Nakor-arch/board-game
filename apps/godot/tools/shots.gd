@@ -21,6 +21,10 @@ func _state(n: int, scenario: String) -> Dictionary:
 	s.players[0].hand = ["soldat", "eclair", "renfort", "sentinelle", "cavalier", "floraison", "recrue"]
 	if scenario == "combat":
 		s.phase = "combat"
+	if scenario == "conquest":   # IA 2 va être éliminée par moi : son secteur passe à ma couleur
+		s.phase = "combat"
+		s.players[1].hp = 1
+		s.players[1].board = []
 	if scenario == "end":
 		s.finished = true
 		s.winner = "human"
@@ -40,7 +44,7 @@ func _init() -> void:
 	root.add_child(baker)
 	baker.bake(Baker.all_minions())
 	await baker.finished
-	for spec in [[2, "play"], [3, "play"], [4, "play"], [4, "combat"], [3, "end"]]:
+	for spec in [[2, "play"], [3, "play"], [4, "play"], [4, "combat"], [3, "end"], [4, "conquest"]]:
 		var st: Dictionary = _state(spec[0], spec[1])
 		var s := Session.new({}, Controller.new(st, "human"))
 		var g := GameScreen.new()
@@ -50,6 +54,12 @@ func _init() -> void:
 			s.click_hand(1)  # mode ciblage visible
 		elif spec[1] == "combat":
 			s.click_minion(101)
+		elif spec[1] == "conquest":
+			s.click_minion(101)
+			s.click_hero("ai0")
+			while s.locked:
+				s.pump(0.2)
+			await create_timer(0.5).timeout   # l'éclat de changement de couleur est à mi-parcours
 		await process_frame
 		await process_frame
 		await process_frame

@@ -18,7 +18,7 @@ static func run(t) -> void:
 	for n in ["2", "3", "4"]:
 		t.eq(Sectors.for_players(int(n)), v.sectors[n], "secteurs à %s joueurs" % n)
 	t.eq(Sectors.for_players(1).size(), 2, "1 joueur : comme 2")
-	t.ok(_near(Sectors.disc_diameter(Vector2(1280, 560)), minf(1264.0, 1.12 * 560.0) * 1.0469), "diamètre du disque")
+	t.ok(_near(Sectors.disc_diameter(Vector2(1280, 560)), 560.0 * 1.0469), "diamètre du disque : la table entière tient dans la zone")
 
 	var count: int = 0
 	for key in v.particles:

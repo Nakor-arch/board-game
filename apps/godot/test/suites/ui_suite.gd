@@ -405,8 +405,8 @@ static func _table(t) -> void:
 			var m: ShaderMaterial = tv.sector_nodes[sec.pos].material
 			t.ok(m.get_shader_parameter("angle_start") == float(sec.start) and m.get_shader_parameter("angle_width") == float(sec.width), "%d joueurs : angles du secteur %s" % [n, sec.pos])
 		var zone: Rect2 = tv.area
-		t.ok(zone.size.y > g.table_zone.size.y and absf(zone.end.y - g.size.y) < 1.0, "la zone de la table englobe le bas d'écran")
-		var expect: float = minf(zone.size.x - 16.0, 1.12 * zone.size.y) * 1.0469
+		t.ok(absf(zone.size.y - g.table_zone.size.y) < 1.0, "la zone de la table est la zone entre l'en-tête et la main")
+		var expect: float = Sectors.disc_diameter(Vector2(zone.size.x, zone.size.y - Sectors.TOP_STRIP))
 		t.ok(absf(tv.diameter - expect) < 0.5, "%d joueurs : diamètre %.1f ≈ %.1f" % [n, tv.diameter, expect])
 		t.ok(tv.mouse_filter == Control.MOUSE_FILTER_IGNORE and tv.disc.mouse_filter == Control.MOUSE_FILTER_IGNORE, "la table ne reçoit aucun clic")
 		r[1].dispose()

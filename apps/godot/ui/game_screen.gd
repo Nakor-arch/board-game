@@ -19,6 +19,7 @@ const FxLayer = preload("res://ui/fx_layer.gd")
 const Platform = preload("res://ui/platform.gd")
 const TouchAssist = preload("res://visual/touch_assist.gd")
 const Medallion = preload("res://ui/medallion.gd")
+const Sectors = preload("res://visual/sectors.gd")
 
 const SIDE_MARGIN := 12.0   # les pastilles des médaillons latéraux dépassent un peu du bord
 const EDGE_MARGIN := 4.0
@@ -33,7 +34,7 @@ var log_button: Button
 var log_panel: PanelContainer
 var log_label: Label
 var zones: Dictionary = {}      # position -> {root, seat, board}
-var my_board: HBoxContainer
+var my_board: Container
 var my_hero: HeroView
 var my_name: Label
 var my_deck: Label
@@ -75,8 +76,10 @@ func _init() -> void:
 	main.add_theme_constant_override("separation", 4)
 	margin.add_child(main)
 
-	var head := HBoxContainer.new()
-	main.add_child(head)
+	var head := HBoxContainer.new()   # en-tête : par-dessus la zone de la table (il n'y prend pas de place)
+	head.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margin.add_child(head)
 	head_label = Theme_.label("", 15)
 	head.add_child(head_label)
 	var sp := Control.new()
@@ -91,46 +94,18 @@ func _init() -> void:
 	log_button.toggled.connect(func(on: bool) -> void: log_panel.visible = on)
 	head.add_child(log_button)
 
-	# table : place du haut, rangée du milieu (gauche | centre | droite), mon plateau
-	var table := VBoxContainer.new()
-	table.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	table.add_theme_constant_override("separation", 4)
-	main.add_child(table)
-	table_zone = table
-	table.resized.connect(_layout_table)
-	var top_row := HBoxContainer.new()
-	top_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	table.add_child(top_row)
-	var mid_row := HBoxContainer.new()
-	mid_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	table.add_child(mid_row)
-	var left_slot := Control.new()
-	var center := Control.new()
-	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var right_slot := Control.new()
-	for filler in [left_slot, center, right_slot]:
-		filler.mouse_filter = Control.MOUSE_FILTER_IGNORE   # zones vides : les appuis doivent atteindre l'aide au toucher
-	mid_row.add_child(left_slot)
-	mid_row.add_child(center)
-	mid_row.add_child(right_slot)
-	zones["top"] = _make_zone("top")
-	top_row.add_child(zones.top.root)
-	zones["left"] = _make_zone("left")
-	mid_row.remove_child(left_slot)
-	mid_row.add_child(zones.left.root)
-	mid_row.move_child(zones.left.root, 0)
-	zones["right"] = _make_zone("right")
-	mid_row.remove_child(right_slot)
-	mid_row.add_child(zones.right.root)
-	left_slot.free()
-	right_slot.free()
-	var mine_row := HBoxContainer.new()
-	mine_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	mine_row.custom_minimum_size = Vector2(0, 70)
-	table.add_child(mine_row)
-	my_board = HBoxContainer.new()
-	my_board.add_theme_constant_override("separation", 6)
-	mine_row.add_child(my_board)
+	# zone de la table : la table ronde, entière, et sur elle les plateaux ; avatars autour (placés par `_layout_table`)
+	table_zone = Control.new()
+	table_zone.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	table_zone.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	main.add_child(table_zone)
+	table_zone.resized.connect(_layout_table)
+	for pos in ["top", "left", "right"]:
+		zones[pos] = _make_zone(pos)
+		table_zone.add_child(zones[pos].board)
+		table_zone.add_child(zones[pos].seat)
+	my_board = _make_board()
+	table_zone.add_child(my_board)
 
 	# ma zone : trois colonnes
 	var dock := HBoxContainer.new()
@@ -235,34 +210,22 @@ func _init() -> void:
 	add_child(tip)
 
 
+func _make_board() -> Container:
+	var board := HFlowContainer.new()
+	board.alignment = FlowContainer.ALIGNMENT_CENTER
+	board.add_theme_constant_override("h_separation", int(Sectors.MINION_GAP))
+	board.add_theme_constant_override("v_separation", int(Sectors.ROW_GAP))
+	board.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return board
+
+
 func _make_zone(pos: String) -> Dictionary:
-	var seat := SeatView.new(pos != "top")
+	var seat := SeatView.new(pos != "top", pos == "top")
 	seat.hero_clicked.connect(func(id: String) -> void: session.click_hero(id))
-	var board: Container = HFlowContainer.new() if pos != "top" else HBoxContainer.new()
-	board.add_theme_constant_override("separation", 4)
-	if pos != "top":
-		board.custom_minimum_size = Vector2(140, 0)
-		board.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	var root: Container
-	match pos:
-		"top":
-			root = VBoxContainer.new()
-			root.add_child(seat)
-			root.add_child(board)
-		"left":
-			root = HBoxContainer.new()
-			root.add_child(seat)
-			root.add_child(board)
-		_:
-			root = HBoxContainer.new()
-			root.size_flags_horizontal = Control.SIZE_SHRINK_END
-			root.add_child(board)
-			root.add_child(seat)
-	root.add_theme_constant_override("separation", 6)
-	if pos != "top":
-		root.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	root.visible = false
-	return {"root": root, "seat": seat, "board": board}
+	seat.visible = false
+	var board: Container = _make_board()
+	board.visible = false
+	return {"root": seat, "seat": seat, "board": board}
 
 
 func _process(delta: float) -> void:
@@ -328,11 +291,42 @@ func _notification(what: int) -> void:
 			apply_safe()
 
 
+## Place la table dans sa zone, puis les plateaux sur la table (un secteur par joueur) et les avatars autour.
 func _layout_table() -> void:
 	var r: Rect2 = table_zone.get_global_rect()
 	r.position -= world.global_position
-	r.size.y = size.y - r.position.y  # comme sur le web, la zone de table englobe le bas d'écran
 	table_view.set_layout(r)
+	if session == null:
+		return
+	var n: int = session.view.players.size()
+	var c: Vector2 = table_view.disc_center
+	var d: float = table_view.diameter
+	var visible_r: float = d / 1.0469 / 2.0
+	var me: Dictionary = _me(session.view)
+	var opp: Array = positions_for(n - 1)
+	var boards: Dictionary = {"mine": [my_board, me]}
+	var my_index: int = session.view.players.find(me)
+	for i in opp.size():
+		boards[opp[i]] = [zones[opp[i]].board, session.view.players[(my_index + 1 + i) % n]]
+	for pos in boards:
+		var board: Container = boards[pos][0]
+		var count: int = boards[pos][1].get("board", []).size()
+		var rect: Rect2 = Sectors.board_rect(pos, n, c, d, count)
+		board.position = rect.position + Vector2(0, Sectors.OVERHANG)
+		board.size = rect.size - Vector2(0, Sectors.OVERHANG) if count > 0 else Vector2.ZERO
+		if pos == "mine":
+			continue
+		var seat: Control = zones[pos].seat
+		var full: Rect2 = Sectors.board_rect(pos, n, c, d, 1)
+		var sz: Vector2 = seat.get_combined_minimum_size()
+		seat.size = sz
+		match pos:
+			"top":
+				seat.position = Vector2(c.x - sz.x / 2.0, 0.0)
+			"left":
+				seat.position = Vector2(c.x - visible_r - sz.x - 10.0, clampf(full.get_center().y - sz.y / 2.0, 0.0, maxf(0.0, table_zone.size.y - sz.y)))
+			_:
+				seat.position = Vector2(c.x + visible_r + 10.0, clampf(full.get_center().y - sz.y / 2.0, 0.0, maxf(0.0, table_zone.size.y - sz.y)))
 
 
 func bind(s) -> void:
@@ -380,6 +374,15 @@ static func positions_for(opponents: int) -> Array:
 	return ["top", "left", "right"]
 
 
+## Peuple de celui qui tient le secteur du joueur `player_id` (null : secteur vacant).
+func _holder_people(view: Dictionary, player_id: String) -> Variant:
+	var holder: String = session.sector_owner.get(player_id, player_id)
+	for p in view.players:
+		if p.id == holder:
+			return p.get("peopleId")
+	return null
+
+
 func _me(view: Dictionary) -> Dictionary:
 	for p in view.players:
 		if p.id == view.me:
@@ -403,14 +406,16 @@ func refresh() -> void:
 	for k in range(1, view.players.size()):
 		opponents.append(view.players[(my_index + k) % view.players.size()])
 	var ready: Array = Interaction.ready_attackers(view)
-	var assignments: Array = [{"pos": "mine", "people": me.get("peopleId")}]
+	# chaque secteur prend la couleur du peuple de celui qui le tient (celui qui a éliminé son joueur, le cas échéant)
+	var assignments: Array = [{"pos": "mine", "people": _holder_people(view, me.id)}]
 	for i in opponents.size():
-		assignments.append({"pos": positions_for(opponents.size())[i], "people": opponents[i].get("peopleId")})
+		assignments.append({"pos": positions_for(opponents.size())[i], "people": _holder_people(view, opponents[i].id)})
 	table_view.update(assignments, view.players.size())
 	_layout_table.call_deferred()
 	var pos_list: Array = positions_for(opponents.size())
 	for pos in zones:
 		zones[pos].root.visible = pos_list.has(pos)
+		zones[pos].board.visible = pos_list.has(pos)
 	for i in opponents.size():
 		var p: Dictionary = opponents[i]
 		var z: Dictionary = zones[pos_list[i]]
@@ -471,6 +476,7 @@ func _sync_board(box: Container, p: Dictionary, ready: Array, mode: Dictionary) 
 			n.clicked.connect(func(uid: int) -> void: session.click_minion(uid))
 			return n,
 		func(n, m):
+			n.custom_minimum_size = Sectors.minion_size(session.view.players.size())
 			var is_mine: bool = p.id == session.view.me
 			n.update(m, is_mine and ready.has(m.uid), mode.kind == "attack" and mode.uid == m.uid, session.is_target({"kind": "minion", "uid": m.uid})))
 

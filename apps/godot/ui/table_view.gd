@@ -21,6 +21,7 @@ var diameter: float = 0.0
 var density: float = Settings.AMBIENT_DENSITY
 var ambient_nodes: Dictionary = {}   # position -> Ambient (créé une fois par peuple de secteur : la phase reste continue)
 var area: Rect2 = Rect2()
+var disc_center: Vector2 = Vector2.ZERO   # centre de la table, repère de la zone
 
 
 func _init() -> void:
@@ -75,17 +76,26 @@ func _tex(id: String) -> TextureRect:
 	return t
 
 
-## `zone` : zone (coordonnées de cet écran) dans laquelle le disque est centré.
+## `zone` : zone (coordonnées de cet écran) dont la table occupe le bas, entière ; le haut (TOP_STRIP) est laissé à l'avatar d'en face.
 func set_layout(zone: Rect2) -> void:
 	area = zone
-	diameter = Sectors.disc_diameter(zone.size)
+	diameter = Sectors.disc_diameter(Vector2(zone.size.x, zone.size.y - Sectors.TOP_STRIP))
 	clip.position = zone.position
 	clip.size = zone.size
 	disc.size = Vector2(diameter, diameter)
-	disc.position = zone.size / 2.0 - disc.size / 2.0
+	var visible_d: float = diameter / 1.0469
+	disc_center = Vector2(zone.size.x / 2.0, zone.size.y - visible_d / 2.0)   # dans le repère de la zone
+	disc.position = disc_center - disc.size / 2.0
 	shadow.size = disc.size * 1.45
 	shadow.position = (disc.size - shadow.size) / 2.0
 	room.queue_redraw()
+
+
+## Un secteur change de main : éclat qui retombe sur la nouvelle couleur.
+func _flash(n: Control) -> void:
+	n.modulate = Color(2.6, 2.6, 2.6)
+	var tw: Tween = n.create_tween()
+	tw.tween_property(n, "modulate", Color.WHITE, 1.1).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
 
 
 ## assignments : [{pos, people}] — le secteur de chaque joueur (moi : pos "mine").
@@ -95,7 +105,7 @@ func update(assignments: Array, player_count: int) -> void:
 	for a in assignments:
 		wanted[a.pos] = a.people
 	for k in sector_nodes.keys():
-		if not wanted.has(k):
+		if not wanted.has(k) or wanted[k] == null:   # joueur absent ou secteur vacant : plus de couleur
 			sector_nodes[k].free()
 			sector_nodes.erase(k)
 			if ambient_nodes.has(k):
@@ -115,6 +125,7 @@ func update(assignments: Array, player_count: int) -> void:
 			disc.add_child(n)
 			disc.move_child(n, disc.get_child_count() - 2)  # sous le bord
 			sector_nodes[sec.pos] = n
+		var changed: bool = n.has_meta("people") and n.get_meta("people") != people
 		n.set_meta("people", people)
 		var m: ShaderMaterial = n.material
 		m.set_shader_parameter("angle_start", float(sec.start))
@@ -125,6 +136,8 @@ func update(assignments: Array, player_count: int) -> void:
 		if tex != null:
 			m.set_shader_parameter("zone_tex", tex)
 		m.set_shader_parameter("tint", Theme_.people_color(people))
+		if changed:
+			_flash(n)
 		var amb: Control = ambient_nodes.get(sec.pos)
 		if amb != null and (amb.people != people or amb.sector != sec):
 			amb.free()

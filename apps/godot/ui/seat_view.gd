@@ -14,20 +14,35 @@ var side_fan: bool = false
 
 
 ## vertical : éventail en colonne (sièges de gauche et de droite).
-func _init(vertical_fan: bool = false) -> void:
+## `compact` : héros à gauche, éventail et taille du deck à droite (joueur d'en face : peu de hauteur).
+func _init(vertical_fan: bool = false, compact: bool = false) -> void:
 	side_fan = vertical_fan
 	add_theme_constant_override("separation", 1)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hero = HeroView.new()
 	hero.clicked.connect(func(id: String) -> void: hero_clicked.emit(id))
-	add_child(hero)
 	fan = VBoxContainer.new() if side_fan else HBoxContainer.new()
 	fan.alignment = BoxContainer.ALIGNMENT_CENTER
 	fan.add_theme_constant_override("separation", -8 if side_fan else -9)
 	fan.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	add_child(fan)
 	info = Theme_.label("", 11, Theme_.MUTED)
 	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	add_child(info)
+	if compact:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(row)
+		row.add_child(hero)
+		var side := VBoxContainer.new()
+		side.alignment = BoxContainer.ALIGNMENT_CENTER
+		side.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(side)
+		side.add_child(fan)
+		side.add_child(info)
+	else:
+		add_child(hero)
+		add_child(fan)
+		add_child(info)
 
 
 func update(p: Dictionary, is_current: bool, is_target: bool) -> void:
