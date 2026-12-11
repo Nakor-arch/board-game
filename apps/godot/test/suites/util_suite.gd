@@ -26,3 +26,11 @@ static func run(t) -> void:
 	t.ok(Util.normalize(3.0) == 3 and typeof(Util.normalize(3.0)) == TYPE_INT, "normalize 3.0 -> 3")
 	t.ok(typeof(Util.normalize(3.5)) == TYPE_FLOAT, "normalize garde 3.5")
 	t.eq(Util.normalize({"a": [1.0, 2.5]}), {"a": [1, 2.5]}, "normalize récursif")
+
+	# Vecteurs partagés avec le TypeScript (scripts/canonical.ts) : même encodage, même empreinte
+	var vectors: Array = Util.load_json("res://test/golden/canonical-vectors.json")
+	t.ok(vectors.size() > 15, "vecteurs canoniques chargés")
+	for i in vectors.size():
+		var vec: Dictionary = vectors[i]
+		t.eq(Util.canonical(vec.value), vec.canonical, "canonical vecteur %d" % i)
+		t.eq(Util.fnv1a(vec.canonical), vec.fnv, "fnv vecteur %d" % i)

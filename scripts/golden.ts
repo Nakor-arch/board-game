@@ -1,0 +1,137 @@
+import { PEOPLE_IDENTITY, PEOPLE_IDS, drawOffers, nextRandom } from '../packages/shared/src/index';
+import {
+  CARDS, DECK_SIZE, FATIGUE_DAMAGE, HERO_HP, HERO_POWERS, HERO_POWER_COST, MAX_BOARD, MAX_HAND, MAX_MANA, MAX_ROUNDS, PEOPLE_DECKS, START_HAND, STEP_SECONDS,
+  applyAction, attackTargets, checkAction, chooseAction, newGame, viewFor,
+} from '../packages/hexfight/src/index';
+import type { Action, GameState } from '../packages/hexfight/src/index';
+import { canonical, fnv1a, hashOf } from './canonical';
+
+/** Parties de référence pour la parité du port GDScript (voir docs/superpowers/plans/2026-12-11-godot-moteur.md). */
+
+const U32 = 4294967296;
+
+function staticData(): unknown {
+  const seeds = [0, 1, 2, 3, 42, 1234567, 2147483647, 2147483648, 4294967295, 3735928559];
+  const rng = seeds.map((seed) => {
+    const steps: Array<{ u32: number; next: number }> = [];
+    let s = seed;
+    for (let i = 0; i < 10; i++) { const [v, next] = nextRandom(s); steps.push({ u32: Math.round(v * U32), next }); s = next; }
+    return { seed, steps };
+  });
+  const takens: string[][] = [[], ['orques'], ['orques', 'nains'], ['orques', 'nains', 'sylvains'], ['orques', 'nains', 'sylvains', 'fermiers'], [...PEOPLE_IDS.slice(0, 5)]];
+  const offers = [];
+  for (const r of [1, 7, 99, 2147483647, 4294967295]) for (const taken of takens) {
+    const o = drawOffers(r, taken as never);
+    offers.push({ rng: r, taken, offers: o.offers, rngOut: o.rng });
+  }
+  return {
+    config: { HERO_HP, MAX_MANA, START_HAND, MAX_HAND, MAX_BOARD, DECK_SIZE, MAX_ROUNDS, HERO_POWER_COST, FATIGUE_DAMAGE, STEP_SECONDS },
+    peoples: { ids: PEOPLE_IDS, identity: PEOPLE_IDENTITY },
+    cards: Object.values(CARDS), decks: PEOPLE_DECKS, heroPowers: HERO_POWERS, rng, offers,
+  };
+}
+
+function canonicalVectors(): unknown {
+  const values: unknown[] = [
+    null, true, false, 0, 1, -7, 0.5, 123456789, 4294967295, '', 'abc', 'a"b\\c', 'ligne\nsuivante\ttab', '\u0001\u001f', 'L’apostrophe typographique', 'éàü ☠ 🪙',
+    [], {}, [1, 'x', null, [2, [3]]], { b: 1, a: [2, 'x'] }, { z: {}, a: {}, é: 1, B: 2, '10': 3, '9': 4 }, { cle: 'valeur', n: { y: 2, x: 1 } },
+    { target: { kind: 'hero', player: 'p1' }, type: 'playCard', player: 'p0', handIndex: 2 },
+  ];
+  return values.map((v) => ({ value: v, canonical: canonical(v), fnv: fnv1a(canonical(v)) }));
+}
+
+const FIXED_ACTIONS = (s: GameState): Action[] => {
+  const cur = s.players[s.current], other = s.players.find((p) => p.id !== cur.id)!;
+  const mine = cur.board[0];
+  return [
+    { type: 'playCard', player: cur.id, handIndex: 99 },
+    { type: 'playCard', player: cur.id, handIndex: -1 },
+    { type: 'playCard', player: cur.id, handIndex: 0.5 },
+    { type: 'playCard', player: other.id, handIndex: 0 },
+    { type: 'playCard', player: 'inconnu', handIndex: 0 },
+    { type: 'attack', player: cur.id, attacker: 99999, target: { kind: 'hero', player: other.id } },
+    { type: 'attack', player: cur.id, attacker: mine ? mine.uid : 1, target: { kind: 'minion', uid: 99999 } },
+    { type: 'attack', player: cur.id, attacker: mine ? mine.uid : 1, target: { kind: 'hero', player: cur.id } },
+    { type: 'heroPower', player: cur.id, target: { kind: 'minion', uid: 99999 } },
+    { type: 'heroPower', player: other.id },
+    { type: 'nextStep', player: other.id },
+    { type: 'timeout', player: other.id },
+    { type: 'choosePeople', player: cur.id, peopleId: 'orques' },
+  ];
+};
+
+const TYPES = ['playCard', 'heroPower', 'attack', 'nextStep', 'timeout', 'choosePeople'] as const;
+
+function mutations(s: GameState, a: Action, seed: number): Action[] {
+  const out: Action[] = [];
+  let r = seed;
+  const rnd = (n: number): number => { const [v, next] = nextRandom(r); r = next; return Math.floor(v * n); };
+  for (let i = 0; i < 4; i++) {
+    const m: Record<string, unknown> = { ...a };
+    switch (rnd(6)) {
+      case 0: m.handIndex = rnd(9) - 1; break;
+      case 1: m.player = s.players[rnd(s.players.length)].id; break;
+      case 2: m.attacker = rnd(6); if (!('type' in m) || m.type !== 'attack') m.type = 'attack'; m.target = m.target ?? { kind: 'minion', uid: rnd(8) }; break;
+      case 3: m.type = TYPES[rnd(TYPES.length)]; break;
+      case 4: delete m.target; break;
+      default: m.target = rnd(2) ? { kind: 'minion', uid: rnd(12) } : { kind: 'hero', player: s.players[rnd(s.players.length)].id }; break;
+    }
+    out.push(m as Action);
+  }
+  return out;
+}
+
+type Step = Record<string, unknown>;
+
+function refusalsAt(s: GameState, action: Action, seed: number): unknown[] {
+  const out: unknown[] = [];
+  for (const a of [...FIXED_ACTIONS(s), ...mutations(s, action, seed)]) {
+    try {
+      const r = applyAction(s, a);
+      out.push(r.ok ? { action: a, ok: true, hashAfter: hashOf(r.state) } : { action: a, ok: false, error: r.error });
+    } catch { /* action mal formée : le moteur lève une exception, non comparée */ }
+  }
+  return out;
+}
+
+function playGame(n: number, seed: number, draft: boolean, full: boolean): unknown {
+  const options = { seed, draft, players: Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `P${i}`, isAI: true })) };
+  let s = newGame(options);
+  const initialState = structuredClone(s);
+  const steps: Step[] = [];
+  let guard = 0;
+  while (!s.finished) {
+    if (++guard > 20000) throw new Error(`partie sans fin (n=${n}, seed=${seed})`);
+    const player = s.players[s.current].id;
+    const view = viewFor(s, player);
+    const aiAction = chooseAction(view);
+    const me = view.players.find((p) => p.id === player)!;
+    const targets: Record<string, unknown> = {};
+    for (const m of me.board) targets[String(m.uid)] = attackTargets(view, m.uid);
+    const step: Step = { player, action: aiAction, aiAction, hashBefore: hashOf(s), viewHash: hashOf(view), targets, checkError: checkAction(view, aiAction) };
+    if (steps.length % 7 === 0) step.refusals = refusalsAt(s, aiAction, seed * 1000 + steps.length);
+    const r = applyAction(s, aiAction);
+    if (!r.ok) throw new Error(`action refusée : ${r.error} (n=${n}, seed=${seed})`);
+    s = r.state;
+    step.hashAfter = hashOf(s);
+    if (full) step.stateAfter = structuredClone(s);
+    steps.push(step);
+  }
+  return { options, full, ...(full ? { initialState } : {}), initialHash: hashOf(initialState), steps, final: { winner: s.winner, round: s.round, finished: s.finished } };
+}
+
+export const GAME_COUNTS = [2, 3, 4];
+export const GAME_SEEDS = [1, 2, 3, 4, 5, 6, 7, 8];
+
+/** Tous les fichiers de référence (chemin relatif à apps/godot/test/golden → contenu). Pur et déterministe. */
+export function generate(): Record<string, string> {
+  const files: Record<string, string> = {
+    'static.json': JSON.stringify(staticData()),
+    'canonical-vectors.json': JSON.stringify(canonicalVectors()),
+  };
+  for (const n of GAME_COUNTS) for (const seed of GAME_SEEDS) for (const draft of [false, true]) {
+    const full = seed === 2 && draft;
+    files[`games/${n}p-${seed}-${draft ? 'draft' : 'nodraft'}.json`] = JSON.stringify(playGame(n, seed, draft, full));
+  }
+  return files;
+}
