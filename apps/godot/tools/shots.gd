@@ -6,6 +6,7 @@ const H = preload("res://test/helpers.gd")
 const Session = preload("res://game/session.gd")
 const Controller = preload("res://game/controller.gd")
 const GameScreen = preload("res://ui/game_screen.gd")
+const Baker = preload("res://visual/figure_baker.gd")
 
 
 func _state(n: int, scenario: String) -> Dictionary:
@@ -35,6 +36,10 @@ func _init() -> void:
 		root.size = Vector2i(int(wh[0]), int(wh[1]))
 		DisplayServer.window_set_size(root.size)
 		await process_frame
+	var baker := Baker.new()   # personnages 3D des serviteurs (comme au démarrage de l'application)
+	root.add_child(baker)
+	baker.bake(Baker.all_minions())
+	await baker.finished
 	for spec in [[2, "play"], [3, "play"], [4, "play"], [4, "combat"], [3, "end"]]:
 		var st: Dictionary = _state(spec[0], spec[1])
 		var s := Session.new({}, Controller.new(st, "human"))

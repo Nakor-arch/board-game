@@ -14,7 +14,7 @@ var tag_label: Label
 var creature: Panel          # disque de la créature, posé sur le haut de la carte (se matérialise à l'invocation)
 var creature_art: TextureRect
 var creature_glyph: Label
-const DISC := 26.0
+const DISC := 32.0
 const Art = preload("res://ui/art.gd")
 const CIRCLE = preload("res://ui/circle_mask.gdshader")
 
@@ -27,7 +27,7 @@ func _init() -> void:
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(v)
 	var spacer := Control.new()   # laisse la place au disque de la créature
-	spacer.custom_minimum_size = Vector2(0, 12)
+	spacer.custom_minimum_size = Vector2(0, 16)
 	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(spacer)
 	name_label = Theme_.label("", 10)
@@ -51,8 +51,8 @@ func _init() -> void:
 	creature.anchor_right = 0.5
 	creature.offset_left = -DISC / 2.0
 	creature.offset_right = DISC / 2.0
-	creature.offset_top = -10.0
-	creature.offset_bottom = DISC - 10.0
+	creature.offset_top = -14.0
+	creature.offset_bottom = DISC - 14.0
 	creature.pivot_offset = Vector2(DISC / 2.0, DISC / 2.0)
 	overlay.add_child(creature)
 	creature_art = TextureRect.new()
