@@ -80,6 +80,7 @@ func _init() -> void:
 	head_label = Theme_.label("", 15)
 	head.add_child(head_label)
 	var sp := Control.new()
+	sp.mouse_filter = Control.MOUSE_FILTER_IGNORE   # sinon il avale les appuis que l'aide au toucher doit recevoir
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(sp)
 	error_label = Theme_.label("", 14, Theme_.ERROR)
@@ -107,6 +108,8 @@ func _init() -> void:
 	var center := Control.new()
 	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var right_slot := Control.new()
+	for filler in [left_slot, center, right_slot]:
+		filler.mouse_filter = Control.MOUSE_FILTER_IGNORE   # zones vides : les appuis doivent atteindre l'aide au toucher
 	mid_row.add_child(left_slot)
 	mid_row.add_child(center)
 	mid_row.add_child(right_slot)
@@ -196,6 +199,7 @@ func _init() -> void:
 
 	# surcouches : journal, fin de partie, élimination
 	log_panel = PanelContainer.new()
+	log_panel.mouse_filter = Control.MOUSE_FILTER_STOP   # un panneau ouvert couvre ce qu'il y a dessous, aussi pour l'aide au toucher
 	log_panel.visible = false
 	log_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	log_panel.position = Vector2(900, 36)
@@ -213,6 +217,7 @@ func _init() -> void:
 	cc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(cc)
 	end_panel = PanelContainer.new()
+	end_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	end_panel.add_theme_stylebox_override("panel", Theme_.box(Theme_.PANEL, Theme_.SELECT, 4, 12))
 	var ev := VBoxContainer.new()
 	ev.add_theme_constant_override("separation", 12)
@@ -298,7 +303,7 @@ func _touch_targets() -> Array:
 			stack.append(k)
 		if not (c is Control) or not c.is_visible_in_tree() or c.size.x <= 0.0:
 			continue
-		var r := Rect2(get_global_transform().affine_inverse() * c.global_position, c.size)
+		var r: Rect2 = get_global_transform().affine_inverse() * c.get_global_rect()   # tient compte de l'échelle (élan, matérialisation)
 		if c is MinionView:
 			out.append({"rect": r, "act": session.click_minion.bind(c.uid)})
 		elif c is CardView:
@@ -306,8 +311,15 @@ func _touch_targets() -> Array:
 		elif c is Medallion:
 			out.append({"rect": r, "act": session.click_hero.bind(c.player_id)})
 		elif c is Button and not c.disabled:
-			out.append({"rect": r, "act": c.pressed.emit})
+			out.append({"rect": r, "act": _press_button.bind(c)})
 	return out
+
+
+static func _press_button(b: Button) -> void:
+	if b.toggle_mode:
+		b.button_pressed = not b.button_pressed   # émet `toggled`
+	else:
+		b.pressed.emit()
 
 
 func _notification(what: int) -> void:

@@ -2,6 +2,7 @@
 extends CenterContainer
 
 const Theme_ = preload("res://ui/theme.gd")
+const Platform = preload("res://ui/platform.gd")
 
 signal started(cfg: Dictionary)
 
@@ -12,6 +13,7 @@ var start_button: Button
 
 func _init() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
+	apply_safe()
 	var box := VBoxContainer.new()
 	box.custom_minimum_size = Vector2(420, 0)
 	box.add_theme_constant_override("separation", 12)
@@ -47,3 +49,12 @@ func submit() -> void:
 		"aiCount": ai_option.get_selected_id(),
 		"seed": randi() % 2147483648,
 	})
+
+
+## Marges de zone sûre (encoche, barre de gestes) : le contenu centré reste dans la zone sûre, le fond reste plein écran.
+func apply_safe() -> void:
+	var m: Dictionary = Platform.margins()
+	offset_left = m.left
+	offset_top = m.top
+	offset_right = -m.right
+	offset_bottom = -m.bottom

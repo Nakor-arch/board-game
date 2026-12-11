@@ -2,6 +2,7 @@
 extends CenterContainer
 
 const Theme_ = preload("res://ui/theme.gd")
+const Platform = preload("res://ui/platform.gd")
 const Peoples = preload("res://engine/peoples.gd")
 const HeroPowers = preload("res://engine/hero_powers.gd")
 const Decks = preload("res://engine/decks.gd")
@@ -17,6 +18,7 @@ var _taken: Label
 
 func _init() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
+	apply_safe()
 	_box = VBoxContainer.new()
 	_box.add_theme_constant_override("separation", 14)
 	add_child(_box)
@@ -71,3 +73,12 @@ func _choice(id: String) -> Button:
 	b.add_theme_stylebox_override("hover", Theme_.box(Theme_.PANEL_LIGHT, Theme_.people_color(id), 4))
 	b.pressed.connect(func(): session.choose_people(id))
 	return b
+
+
+## Marges de zone sûre (encoche, barre de gestes) : le contenu centré reste dans la zone sûre, le fond reste plein écran.
+func apply_safe() -> void:
+	var m: Dictionary = Platform.margins()
+	offset_left = m.left
+	offset_top = m.top
+	offset_right = -m.right
+	offset_bottom = -m.bottom

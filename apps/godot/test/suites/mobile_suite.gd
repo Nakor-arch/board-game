@@ -17,6 +17,8 @@ static func run(t) -> void:
 	await _assist_screen(t)
 	await _gestures(t)
 	await _lifecycle(t)
+	await _routing(t)
+	await _safe_screens(t)
 
 
 static func _state(n: int) -> Dictionary:
@@ -133,7 +135,8 @@ static func _assist_pure(t) -> void:
 	t.ok(TouchAssist.pick(Vector2(300, 300), [a, b], 80.0) == -1, "assist : un appui loin de tout ne vise rien")
 	t.ok(TouchAssist.pick(Vector2(-8, 30), [a, b], 60.0) == -1, "assist : sans élargissement, la zone reste celle du dessin")
 	# ex æquo : la plus petite cible
-	t.ok(TouchAssist.pick(Vector2(65, 30), [Rect2(0, 0, 60, 60), Rect2(70, 0, 20, 20)], 80.0) == 0, "assist : ex æquo sans plantage")
+	# ex æquo exact (distance 5 des deux côtés) : la plus petite cible l'emporte
+	t.ok(TouchAssist.pick(Vector2(65, 10), [Rect2(0, 0, 60, 60), Rect2(70, 0, 20, 20)], 80.0) == 1, "assist : ex æquo, la plus petite cible l'emporte")
 
 
 static func _assist_screen(t) -> void:
@@ -296,8 +299,82 @@ static func _lifecycle(t) -> void:
 	# un très long écart entre deux images ne fait pas expirer le chrono
 	app2.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
 	app2.notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+	app2.session.dispose()
+	app2.session = sess   # partie au chrono actif (mon tour, étape de jeu)
+	var before_view: String = sess.view.phase
 	app2._process(60.0)
-	t.ok(app2.session.seconds_left > 0 or app2.session.locked, "une image de 60 s est bornée (aucune expiration brutale)")
+	t.ok(sess.seconds_left >= before - 1 and sess.view.phase == before_view, "une image de 60 s est bornée : le chrono ne bouge presque pas et l'étape ne change pas")
 	sess.dispose()
 	app2.queue_free()
+	await t.tree.process_frame
+
+
+## Appui puis relâchement tactiles (émulés en souris) acheminés par le vrai routage de l'interface.
+static func _tap_via_gui(sv: SubViewport, pos: Vector2) -> void:
+	for pressed in [true, false]:
+		sv.push_input(_ev(pos, pressed, true), true)
+
+
+static func _routing(t) -> void:
+	Platform.forced_touch = true
+	Platform.forced_min_target = 82.0
+	var st: Dictionary = _state(2)
+	st.phase = "combat"
+	var sv := SubViewport.new()
+	sv.size = Vector2i(1280, 720)
+	sv.gui_disable_input = false
+	t.tree.root.add_child(sv)
+	var sess := Session.new({}, Controller.new(st, "human"))
+	var g := GameScreen.new()
+	sv.add_child(g)
+	g.bind(sess)
+	for _i in 4:
+		await t.tree.process_frame
+	var m = g.minion_node(101)
+	var top: Vector2 = Vector2(m.global_position.x + m.size.x / 2.0, m.global_position.y)
+	# juste au-dessus du serviteur (zone centrale de la table), dans la zone élargie à 82
+	_tap_via_gui(sv, top + Vector2(0, -6))
+	t.ok(sess.mode.kind == "attack" and sess.mode.uid == 101, "routage réel : appui à 6 unités au-dessus d'un serviteur (zone centrale) le vise")
+	sess.cancel()
+	# à côté d'une cible, dans le haut de l'écran : le bouton « Journal » doit s'ouvrir par l'aide (bascule)
+	var jb: Button = g.log_button
+	var below: Vector2 = Vector2(jb.global_position.x + jb.size.x / 2.0, jb.global_position.y + jb.size.y + 6.0)
+	_tap_via_gui(sv, below)
+	t.ok(g.log_panel.visible, "routage réel : l'aide ouvre le journal (bouton à bascule)")
+	# journal ouvert : un appui sur le journal ne déclenche pas le serviteur caché dessous
+	var lp: Control = g.log_panel
+	var inside_log: Vector2 = lp.global_position + lp.size / 2.0
+	var mode_before: String = sess.mode.kind
+	_tap_via_gui(sv, inside_log)
+	t.ok(sess.mode.kind == mode_before, "routage réel : un appui sur le journal ne touche rien dessous")
+	Platform.forced_touch = null
+	Platform.forced_min_target = null
+	sess.dispose()
+	sv.queue_free()
+	await t.tree.process_frame
+
+
+static func _safe_screens(t) -> void:
+	var SetupScreen = load("res://ui/setup_screen.gd")
+	var DraftScreen = load("res://ui/draft_screen.gd")
+	var safe := {"left": 120.0, "top": 10.0, "right": 40.0, "bottom": 20.0}
+	Platform.forced_safe = safe
+	var holder := Control.new()
+	holder.size = Vector2(1600, 750)
+	t.tree.root.add_child(holder)
+	var su = SetupScreen.new()
+	holder.add_child(su)
+	su.apply_safe()
+	await t.tree.process_frame
+	t.ok(su.position.x == safe.left and su.size.x == 1600.0 - safe.left - safe.right and su.position.y == safe.top, "accueil : contenu dans la zone sûre")
+	var sess := Session.new({"name": "Moi", "aiCount": 1, "seed": 7})
+	var dr = DraftScreen.new()
+	holder.add_child(dr)
+	dr.bind(sess)
+	dr.apply_safe()
+	await t.tree.process_frame
+	t.ok(dr.position.x == safe.left and dr.size.x == 1600.0 - safe.left - safe.right, "draft : contenu dans la zone sûre")
+	Platform.forced_safe = null
+	sess.dispose()
+	holder.queue_free()
 	await t.tree.process_frame
