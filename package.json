@@ -14,7 +14,9 @@
     "godot:import": "godot --headless --path apps/godot --import",
     "godot:test": "npm run godot:import && godot --headless --path apps/godot -s res://test/run.gd",
     "godot:golden": "vite-node scripts/gen-golden.ts",
-    "godot:web": "bash scripts/godot-web.sh"
+    "godot:web": "bash scripts/godot-web.sh",
+    "godot:android": "bash scripts/godot-android.sh",
+    "godot:android:run": "bash scripts/godot-android.sh run"
   },
   "devDependencies": {
     "jsdom": "^31.0.1",

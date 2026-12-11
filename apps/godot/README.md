@@ -15,6 +15,7 @@ Projet Godot 4.7.2 de HexFight. **Étape 1 : le moteur de règles et l'IA**, por
 | `godot --path apps/godot` | Lance le jeu dans une fenêtre (1280 × 720, paysage) |
 | `godot --path apps/godot -s res://tools/shots.gd -- /dossier` | Captures d'écran de l'écran de partie (2, 3, 4 joueurs, ciblage, fin), draft et configuration |
 | `npm run godot:web` | Exporte le jeu pour le web dans `apps/web/public/hexfight/` (ignoré par git) : wasm ≈ 38 Mo (gzip ≈ 9,7 Mo), pck ≈ 8 Mo ; le site le sert sur `#/hexfight` |
+| `npm run godot:android` / `godot:android:run` | Exporte l'APK de debug (`apps/godot/build/hexfight-debug.apk`, ≈ 35 Mo, arm64, rendu Compatibilité) ; avec `run`, l'installe et le lance sur l'appareil ou l'émulateur connecté. `scripts/android-env.sh` vérifie le SDK/JDK et règle l'éditeur Godot (sauvegarde `editor_settings-4.7.tres.avant-hexfight`) ; les licences Android restent à accepter par l'utilisateur (`sdkmanager --licenses`) |
 | `npm run godot:import` | Importe les images (nécessaire avant les tests ; lancé par `godot:test`) |
 | `godot --path apps/godot -s res://tools/anim_shots.gd -- /dossier` | Séquence de captures pendant une attaque |
 | `npm run godot:test` | Lance toutes les suites de parité dans Godot (environ 45 s) |
