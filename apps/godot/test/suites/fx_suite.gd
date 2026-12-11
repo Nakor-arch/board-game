@@ -89,12 +89,17 @@ static func _attack(t) -> void:
 	r = await _screen(t, st)
 	g = r[0]
 	s = r[1]
+	var origin_of_70: Vector2 = g.minion_node(70).global_position
 	s.click_minion(70)
 	s.click_minion(72)
 	s.pump(0.4)
 	var lab: Array = g.fx.temps.filter(func(l): return l.text == "-3" or l.text == "−3")
 	t.ok(lab.size() >= 1, "dégâts : -3 flottant (%s)" % str(g.fx.temps.map(func(l): return l.text)))
 	t.ok(lab[0].get_theme_color("font_color") == Color("#ef4444"), "dégâts en rouge")
+	# le nombre de l'attaquant part de son emplacement d'origine, pas de la cible où il est posé
+	var home_pos: Vector2 = origin_of_70 + Vector2(32, 35)
+	var near: Array = g.fx.temps.filter(func(l): return (l.global_position + Vector2(12, 14)).distance_to(home_pos) < 6.0)
+	t.ok(near.size() >= 1, "nombre de l'attaquant à son emplacement d'origine")
 	await _adv(t, g.fx, 3.0)
 	var back: Control = g.minion_node(70)
 	t.ok(back.scale == Vector2.ONE and back.z_index == 0, "attaquant revenu à l'échelle normale %s %d" % [str(back.scale), back.z_index])
@@ -156,6 +161,7 @@ static func _cards(t) -> void:
 	s.click_hand(1)
 	var m: Control = g.minion_node(g.session.view.players[0].board[-1].uid)
 	t.ok(m != null and m.scale.x < 1.0 and m.self_modulate.a < 1.0, "serviteur nouveau : petit et transparent au départ")
+	t.ok(m.get_child(0).modulate.a < 1.0, "le contenu du serviteur (nom, stats) apparaît aussi en fondu")
 	await _adv(t, g.fx, 0.25)
 	t.ok(m.scale.x > 0.6 and m.self_modulate.a > 0.0, "matérialisation en cours")
 	await _adv(t, g.fx, 1.0)

@@ -43,8 +43,8 @@ func _init(diameter: float = 84.0) -> void:
 	initial_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(initial_label)
 	hp_label = _badge(Color("#b91c1c"), Vector2(0.0, 1.0))
-	armor_label = _badge(Color("#64748b"), Vector2(1.0, 1.0))
-	mana_label = _badge(Color("#1d4ed8"), Vector2(1.0, 0.0))
+	armor_label = _badge(Color("#64748b"), Vector2(1.0, 0.0))
+	mana_label = _badge(Color("#1d4ed8"), Vector2(1.0, 1.0))
 	dead_label = Theme_.label("éliminé", 11, Theme_.ERROR)
 	dead_label.set_anchors_preset(Control.PRESET_CENTER)
 	dead_label.position = Vector2(diameter / 2.0 - 22.0, diameter / 2.0 - 8.0)

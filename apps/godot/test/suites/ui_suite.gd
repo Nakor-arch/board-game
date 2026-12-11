@@ -360,6 +360,7 @@ static func _medallion(t) -> void:
 	m.clicked.connect(func(id): got.append(id))
 	var p: Dictionary = {"id": "ai0", "name": "IA 1", "peopleId": "orques", "hp": 21, "armor": 3, "mana": 4, "maxMana": 6, "alive": true}
 	m.update(p, false, false)
+	t.ok(m.armor_label.anchor_top == 0.0 and m.mana_label.anchor_top == 1.0 and m.hp_label.anchor_left == 0.0, "pastilles : armure en haut à droite, mana en bas à droite, vie en bas à gauche")
 	t.ok(m.hp_label.text == "21" and m.armor_label.text == "3" and m.armor_label.visible and m.mana_label.text == "4/6", "médaillon : vie, armure, mana")
 	t.ok(m.ring_color == Color("#b91c1c"), "cadre à la couleur du peuple")
 	t.ok(m.initial_label.visible and m.initial_label.text == "O" and not m.portrait.visible, "sans portrait : initiale")
@@ -413,6 +414,8 @@ static func _table(t) -> void:
 	# peuple de chaque secteur : mes couleurs ; sans texture de peuple, teinte
 	var r2: Array = await _screen(t, _fab(2))
 	var m2: ShaderMaterial = r2[0].table_view.sector_nodes["mine"].material
+	t.ok(r2[0].table_view.shadow.size.x > r2[0].table_view.disc.size.x * 1.4 and r2[0].table_view.shadow.modulate.a < 0.9, "ombre : 1,45 × le disque, opacité 0,85")
+	t.ok(r2[0].table_view.clip.clip_contents and r2[0].table_view.clip.size == r2[0].table_view.area.size, "table coupée à sa zone")
 	t.ok(not m2.get_shader_parameter("use_tex") and m2.get_shader_parameter("tint") == Color("#15803d"), "sans texture : teinte du peuple")
 	t.ok(r2[0].table_view.sector_nodes["top"].get_meta("people") == "orques", "secteur du haut = peuple adverse")
 	t.ok(Art.texture("table", "surface") != null and Art.texture("table", "rim") != null and Art.texture("table", "shadow") != null and Art.texture("table", "room") != null, "images de la table importées")

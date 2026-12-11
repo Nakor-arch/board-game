@@ -92,6 +92,8 @@ func _restore(n) -> void:
 	n.scale = Vector2.ONE
 	n.z_index = 0
 	n.self_modulate.a = 1.0
+	if n.get_child_count() > 0 and n.get_child(0) is CanvasItem:
+		n.get_child(0).modulate.a = 1.0
 	var parent: Node = n.get_parent()
 	if parent is Container:
 		parent.queue_sort()
@@ -100,7 +102,12 @@ func _restore(n) -> void:
 # --- frame affichée -------------------------------------------------------------
 
 func _on_shown(frame: Dictionary, previous: Dictionary, view: Dictionary) -> void:
+	# L'attaquant est encore posé sur sa cible : ses nombres flottants partent de son emplacement d'origine (comme le web).
+	var home: Dictionary = {}
 	if frame.action.type == "attack":
+		var info: Dictionary = _lunge.get(frame.action.attacker, {})
+		if not info.is_empty() and is_instance_valid(info.node):
+			home[frame.action.attacker] = info.origin + info.node.size / 2.0
 		_settle(frame.action.attacker)
 	var d: Dictionary = Diff.diff_views(previous, view)
 	_shake(Diff.shake_intensity(d.changes))
@@ -108,10 +115,13 @@ func _on_shown(frame: Dictionary, previous: Dictionary, view: Dictionary) -> voi
 		var n: Control = _target_node(c.target)
 		if n == null:
 			continue
+		var at: Vector2 = _center(n)
+		if c.target.kind == "minion" and home.has(c.target.uid):
+			at = home[c.target.uid]
 		if c.dead:
-			_float(_center(n), "✖", Color("#fb923c"))
+			_float(at, "✖", Color("#fb923c"))
 		else:
-			_float(_center(n), ("+%d" if c.delta > 0 else "%d") % c.delta, Theme_.GOOD if c.delta > 0 else Theme_.TARGET)
+			_float(at, ("+%d" if c.delta > 0 else "%d") % c.delta, Theme_.GOOD if c.delta > 0 else Theme_.TARGET)
 	_materialize = d.newMinions
 	if frame.action.type == "playCard" and d.newMinions.is_empty() and frame.has("cardId"):
 		_cast(frame.cardId)
@@ -125,10 +135,16 @@ func _on_changed() -> void:
 		if n == null or Settings.reduced_motion():
 			continue
 		n.pivot_offset = n.size / 2.0
+		# le fond (self_modulate) et le contenu (premier enfant) apparaissent ensemble ; `modulate` reste à la vue (épuisé)
 		n.self_modulate.a = 0.0
+		var body: CanvasItem = n.get_child(0) if n.get_child_count() > 0 else null
+		if body != null:
+			body.modulate.a = 0.0
 		n.scale = Vector2(0.6, 0.6)
 		var tw: Tween = _tween().set_parallel(true)
 		tw.tween_property(n, "self_modulate:a", 1.0, 0.5)
+		if body != null:
+			tw.tween_property(body, "modulate:a", 1.0, 0.5)
 		tw.tween_property(n, "scale", Vector2.ONE, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		tw.chain().tween_callback(_restore.bind(n))
 	_materialize = []

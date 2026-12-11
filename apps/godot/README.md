@@ -46,7 +46,7 @@ Le lanceur capte les erreurs d'exécution GDScript (`Logger`) : une erreur dans 
 | Élément | Web | Godot |
 |---|---|---|
 | Table ronde (salle, ombre, dessus, bord) | `.hf-disc`, images `table/*.webp` | identique : mêmes images, même formule de diamètre (`Sectors.disc_diameter`) |
-| Secteurs de peuple | CSS conique, multiplication, opacité 0,62 | shader `sector_shader.gdshader`, multiplication, opacité 0,5 (teinte plate tant que `tables/<peuple>.webp` n'existe pas) |
+| Secteurs de peuple | CSS conique, multiplication, opacité 0,62 | shader `sector_shader.gdshader` : bords adoucis sur 8°, centre effacé, multiplication, opacité 0,5 au lieu de 0,62 (teinte plate tant que `tables/<peuple>.webp` n'existe pas) |
 | Médaillon du héros | portrait + pastilles | `Medallion` : disque (portrait ou initiale), pastilles vie / armure / mana, cadre d'état ; écart : initiale tant qu'il n'y a pas de portrait |
 | Bas d'écran en trois colonnes | `.hf-dock` | identique (médaillon + nom + deck / phases + chrono + main / pouvoir + étape) |
 | Éventail de cartes adverses | dos pivotés | dos en ligne (haut) ou en colonne (côtés) ; écart : pas de rotation |
@@ -54,8 +54,8 @@ Le lanceur capte les erreurs d'exécution GDScript (`Logger`) : une erreur dans 
 | Élan et retour à l'attaque | `lunge` / `settleBack` | `FxLayer` (mêmes durées, échelle ×1,25) |
 | Secousse de l'écran | `shake` | `FxLayer`, mêmes décalages (`shake_offsets` comparés au TS) |
 | Nombres flottants | `floatAt` | `FxLayer` ; écart : « ✖ » à la place de l'émoji d'explosion |
-| Matérialisation / sort lancé | `castEl`, apparition CSS | `FxLayer` (fondu + échelle ; carte affichée au centre pour un sort) |
-| Ambiances par peuple | particules CSS | `Ambient` (dessin en code) ; positions et mouvements identiques (comparés au TS) |
+| Matérialisation / sort lancé | `castEl`, apparition CSS (cartes jouées) | `FxLayer` (fondu + échelle ; carte affichée au centre pour un sort) ; écart : tout serviteur nouveau apparaît ainsi, même invoqué par un pouvoir |
+| Ambiances par peuple | particules CSS, masquées au secteur | `Ambient` (dessin en code) ; positions de départ identiques (comparées au TS) ; écarts : pas de découpe au secteur (quelques particules dérivent hors du dessus), opacité en sinus |
 | Mouvement réduit | `prefers-reduced-motion` | `Settings.reduced_motion()` (variable `HEXFIGHT_REDUCED_MOTION=1`) |
 | Journal, infobulle, chrono | oui | oui (étape 2) |
 

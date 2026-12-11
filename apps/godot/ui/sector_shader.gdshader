@@ -15,7 +15,11 @@ void fragment() {
 	vec2 p = UV - vec2(0.5);
 	float a = degrees(atan(p.x, -p.y));
 	a = mod(a + 360.0, 360.0);
-	float inside = step(mod(a - angle_start + 360.0, 360.0), angle_width) * step(length(p), radius);
+	// bords adoucis sur 8° et centre effacé (de 8 % à 34 % du rayon), comme le masque du web
+	float t = mod(a - angle_start + 360.0, 360.0);
+	float edge = step(t, angle_width) * smoothstep(0.0, 8.0, t) * (1.0 - smoothstep(angle_width - 8.0, angle_width, t));
+	float centre = smoothstep(0.08, 0.34, length(p) / 0.5);
+	float inside = edge * centre * step(length(p), radius);
 	vec3 col = use_tex ? texture(zone_tex, UV).rgb : tint.rgb;
 	vec3 mixed = mix(vec3(1.0), col, strength * inside);
 	COLOR = vec4(mixed, 1.0);

@@ -9,7 +9,9 @@ const Ambient = preload("res://ui/ambient.gd")
 const Settings = preload("res://visual/settings.gd")
 const SECTOR_SHADER = preload("res://ui/sector_shader.gdshader")
 
-var room: TextureRect
+var room: Control
+var clip: Control
+var room_texture: Texture2D = Art.texture("table", "room")
 var disc: Control
 var shadow: TextureRect
 var surface: TextureRect
@@ -29,21 +31,39 @@ func _init() -> void:
 	base.set_anchors_preset(Control.PRESET_FULL_RECT)
 	base.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(base)
-	room = _tex("room")
-	room.stretch_mode = TextureRect.STRETCH_TILE
+	room = Control.new()   # parquet : la texture est répétée tous les 1024 px (comme le web)
 	room.set_anchors_preset(Control.PRESET_FULL_RECT)
+	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	room.draw.connect(_draw_room)
 	add_child(room)
+	clip = Control.new()   # la table est coupée à sa zone (le web : overflow hidden)
+	clip.clip_contents = true
+	clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(clip)
 	disc = Control.new()
 	disc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(disc)
+	clip.add_child(disc)
 	shadow = _tex("shadow")
 	surface = _tex("surface")
 	rim = _tex("rim")
-	for t in [shadow, surface]:
-		t.set_anchors_preset(Control.PRESET_FULL_RECT)
-		disc.add_child(t)
+	disc.add_child(shadow)   # l'ombre déborde du disque : 1,45 × son diamètre, opacité 0,85
+	shadow.modulate.a = 0.85
+	surface.set_anchors_preset(Control.PRESET_FULL_RECT)
+	disc.add_child(surface)
 	rim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	disc.add_child(rim)
+
+
+func _draw_room() -> void:
+	if room_texture == null:
+		return
+	var x: float = 0.0
+	while x < room.size.x:
+		var y: float = 0.0
+		while y < room.size.y:
+			room.draw_texture_rect(room_texture, Rect2(x, y, 1024.0, 1024.0), false)
+			y += 1024.0
+		x += 1024.0
 
 
 func _tex(id: String) -> TextureRect:
@@ -59,8 +79,13 @@ func _tex(id: String) -> TextureRect:
 func set_layout(zone: Rect2) -> void:
 	area = zone
 	diameter = Sectors.disc_diameter(zone.size)
+	clip.position = zone.position
+	clip.size = zone.size
 	disc.size = Vector2(diameter, diameter)
-	disc.position = zone.get_center() - disc.size / 2.0
+	disc.position = zone.size / 2.0 - disc.size / 2.0
+	shadow.size = disc.size * 1.45
+	shadow.position = (disc.size - shadow.size) / 2.0
+	room.queue_redraw()
 
 
 ## assignments : [{pos, people}] — le secteur de chaque joueur (moi : pos "mine").
