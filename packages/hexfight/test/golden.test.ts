@@ -60,6 +60,18 @@ describe('parties de référence', () => {
     expect(m.some((x) => x.ok)).toBe(true);
     expect(m.some((x) => !x.ok && x.error === 'La cible doit être un serviteur adverse.')).toBe(true);
   });
+  it('calculs visuels : secteurs, particules, secousses et différences de vues', () => {
+    const v = JSON.parse(files['visual.json']) as { sectors: Record<string, unknown[]>; particles: Record<string, unknown[]>; shakes: unknown[]; intensities: Array<{ value: number }> };
+    expect(Object.keys(v.sectors)).toEqual(['2', '3', '4']);
+    expect(Object.keys(v.particles)).toHaveLength((2 + 3 + 4) * 6);
+    expect(v.particles['4:orques:top']).toHaveLength(12);
+    expect(v.intensities[0].value).toBe(0);
+    expect(Math.max(...v.intensities.map((i) => i.value))).toBeLessThanOrEqual(16);
+    const steps = ['2p', '3p', '4p'].flatMap((k) => (JSON.parse(files[`games/${k}-2-draft.json`]) as { steps: Array<{ diff: { changes: Array<{ dead: boolean; delta: number }> } }> }).steps);
+    expect(steps.every((s) => s.diff !== undefined)).toBe(true);
+    expect(steps.some((s) => s.diff.changes.some((c) => c.dead))).toBe(true);
+    expect(steps.some((s) => s.diff.changes.some((c) => c.delta > 0))).toBe(true);
+  });
   it('taille totale sous 8 Mo', () => {
     const total = Object.values(files).reduce((a, c) => a + c.length, 0);
     expect(total).toBeLessThan(8_000_000);

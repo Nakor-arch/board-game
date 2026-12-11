@@ -1,0 +1,63 @@
+## Calculs visuels purs : mêmes résultats que le TS (secteurs, particules, secousse, différences de vues).
+extends RefCounted
+
+const Util = preload("res://engine/util.gd")
+const Sectors = preload("res://visual/sectors.gd")
+const Particles = preload("res://visual/particles.gd")
+const Diff = preload("res://visual/diff.gd")
+const View = preload("res://engine/view.gd")
+const Peoples = preload("res://engine/peoples.gd")
+
+
+static func _near(a: float, b: float) -> bool:
+	return absf(a - b) < 1e-9
+
+
+static func run(t) -> void:
+	var v: Dictionary = Util.load_json("res://test/golden/visual.json")
+	for n in ["2", "3", "4"]:
+		t.eq(Sectors.for_players(int(n)), v.sectors[n], "secteurs à %s joueurs" % n)
+	t.eq(Sectors.for_players(1).size(), 2, "1 joueur : comme 2")
+	t.ok(_near(Sectors.disc_diameter(Vector2(1280, 560)), minf(1264.0, 1.12 * 560.0) * 1.0469), "diamètre du disque")
+
+	var count: int = 0
+	for key in v.particles:
+		var parts: PackedStringArray = key.split(":")
+		var sec: Dictionary = {}
+		for s in Sectors.for_players(int(parts[0])):
+			if s.pos == parts[2]:
+				sec = s
+		var got: Array = Particles.for_sector(parts[1], sec, 1.0)
+		var want: Array = v.particles[key]
+		t.ok(got.size() == want.size(), "particules %s : nombre %d / %d" % [key, got.size(), want.size()])
+		for i in mini(got.size(), want.size()):
+			var ok: bool = _near(got[i].left, want[i].left) and _near(got[i].top, want[i].top)
+			for k in ["size", "dx", "dy", "rot", "durMs", "offsetMs"]:
+				ok = ok and int(got[i][k]) == int(want[i][k])
+			t.ok(ok, "particule %s #%d : %s ≠ %s" % [key, i, str(got[i]), str(want[i])])
+			count += 1
+	print("  particules comparées : ", count)
+	t.ok(Particles.for_sector("nains", {"pos": "top", "start": 270, "width": 180}, 0.0).is_empty(), "densité 0 : aucune particule")
+	t.ok(Particles.for_sector("nains", {"pos": "top", "start": 270, "width": 180}, 0.5).size() == 12, "densité 0,5")
+
+	for s in v.shakes:
+		var got: Array = Diff.shake_offsets(float(s.intensity))
+		t.ok(got.size() == s.offsets.size(), "secousse %s : nombre d'images" % str(s.intensity))
+		for i in mini(got.size(), s.offsets.size()):
+			t.ok(absf(got[i].x - s.offsets[i].x) < 1e-4 and absf(got[i].y - s.offsets[i].y) < 1e-4, "secousse %s image %d" % [str(s.intensity), i])
+		t.ok(got[0] == Vector2.ZERO and got[got.size() - 1] == Vector2.ZERO, "la secousse part et revient à zéro")
+	for it in v.intensities:
+		t.ok(_near(Diff.shake_intensity(it.changes), float(it.value)), "intensité %s" % str(it.value))
+
+	var diffs: int = 0
+	for f in ["2p-2-draft", "3p-2-draft", "4p-2-draft"]:
+		var g: Dictionary = Util.load_json("res://test/golden/games/%s.json" % f)
+		var before: Dictionary = g.initialState
+		for i in g.steps.size():
+			var step: Dictionary = g.steps[i]
+			var d: Dictionary = Diff.diff_views(View.view_for(before, "p0"), View.view_for(step.stateAfter, "p0"))
+			t.eq(d, step.diff, "%s pas %d : différences de vues" % [f, i])
+			t.ok(_near(Diff.shake_intensity(d.changes), float(step.shake)), "%s pas %d : intensité de secousse" % [f, i])
+			before = step.stateAfter
+			diffs += 1
+	print("  différences comparées : ", diffs)

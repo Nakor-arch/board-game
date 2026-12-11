@@ -6,6 +6,9 @@ import {
 import type { Action, GameState } from '../packages/hexfight/src/index';
 import { canonical, fnv1a, hashOf } from './canonical';
 import { analyzeCard, analyzeHeroPower, readyAttackers } from '../apps/web/src/games/hexfight/interaction';
+import { diffViews, shakeIntensity, shakeOffsets } from '../apps/web/src/games/hexfight/anim';
+import { particlesFor } from '../apps/web/src/games/hexfight/ambient';
+import { sectorsFor } from '../apps/web/src/games/hexfight/tableLayout';
 import { describeCard } from '../apps/web/src/games/hexfight/cardText';
 
 /** Parties de référence pour la parité du port GDScript (voir docs/superpowers/plans/2026-12-11-godot-moteur.md). */
@@ -122,12 +125,18 @@ function playGame(n: number, seed: number, draft: boolean, full: boolean, policy
     const action: Action = policy === 'passive' ? { type: 'nextStep', player } : aiAction;
     const step: Step = { player, action, aiAction, hashBefore: hashOf(s), viewHash: hashOf(view), analysisHash: hashOf(analysis), targets, checkError: checkAction(view, action) };
     if (steps.length % 7 === 0) step.refusals = refusalsAt(s, action, seed * 1000 + steps.length);
+    const before = s;
     const r = applyAction(s, action);
     if (!r.ok) throw new Error(`action refusée : ${r.error} (n=${n}, seed=${seed})`);
     s = r.state;
     if (s.players.some((p) => p.board.length >= MAX_BOARD)) boardFull = true;
     step.hashAfter = hashOf(s);
-    if (full) step.stateAfter = structuredClone(s);
+    if (full) {
+      step.stateAfter = structuredClone(s);
+      const d = diffViews(viewFor(before, 'p0'), viewFor(s, 'p0'));
+      step.diff = d;
+      step.shake = shakeIntensity(d.changes);
+    }
     steps.push(step);
   }
   return { options, full, ...(full ? { initialState } : {}), initialHash: hashOf(initialState), steps, final: { winner: s.winner, round: s.round, finished: s.finished }, coverage: coverageOf(s, boardFull) };
@@ -183,6 +192,26 @@ function malformedCases(): unknown[] {
   return out;
 }
 
+/** Calculs visuels purs : secteurs de la table, particules d'ambiance, forme de la secousse. */
+function visualData(): unknown {
+  const sectors: Record<string, unknown> = {};
+  const particles: Record<string, unknown> = {};
+  for (const n of [2, 3, 4]) {
+    const secs = sectorsFor(n);
+    sectors[String(n)] = secs;
+    for (const sec of secs) for (const people of PEOPLE_IDS) particles[`${n}:${people}:${sec.pos}`] = particlesFor(people, sec, 1);
+  }
+  const shakes = [0, 1, 3, 8, 16].map((i) => ({ intensity: i, offsets: shakeOffsets(i) }));
+  const intensities = [
+    { changes: [], value: 0 },
+    ...[[-1, false, 'minion'], [-5, false, 'hero'], [-2, true, 'minion'], [3, false, 'hero'], [-9, true, 'hero']].map(([delta, dead, kind]) => {
+      const changes = [{ target: kind === 'hero' ? { kind: 'hero', player: 'p0' } : { kind: 'minion', uid: 1 }, delta, dead }];
+      return { changes, value: shakeIntensity(changes as never) };
+    }),
+  ];
+  return { sectors, particles, shakes, intensities };
+}
+
 export const GAME_COUNTS = [2, 3, 4];
 export const GAME_SEEDS = [1, 2, 3, 4, 5, 6, 7, 8];
 
@@ -192,6 +221,7 @@ export function generate(): Record<string, string> {
     'static.json': JSON.stringify(staticData()),
     'canonical-vectors.json': JSON.stringify(canonicalVectors()),
     'malformed.json': JSON.stringify(malformedCases()),
+    'visual.json': JSON.stringify(visualData()),
   };
   for (const n of GAME_COUNTS) for (const seed of GAME_SEEDS) for (const draft of [false, true]) {
     const full = seed === 2 && draft;

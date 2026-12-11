@@ -89,16 +89,21 @@ export function shakeIntensity(changes: Change[]): number {
   return Math.min(16, 4 + dmg * 1.4 + (hurt.some((c) => c.dead) ? 3 : 0) + (heroHit ? 2 : 0));
 }
 
-/** Images clés d'une secousse : va-et-vient décroissant, part et revient à zéro. */
-export function shakeFrames(intensity: number, steps = 9): Keyframe[] {
-  const f: Keyframe[] = [{ transform: 'translate(0,0)' }];
+/** Décalages (px) d'une secousse : va-et-vient décroissant, part et revient à zéro. */
+export function shakeOffsets(intensity: number, steps = 9): Array<{ x: number; y: number }> {
+  const f = [{ x: 0, y: 0 }];
   for (let i = 1; i <= steps; i++) {
     const k = 1 - i / (steps + 1);
     const sx = i % 2 ? 1 : -1, sy = i % 3 === 0 ? -1 : 1;
-    f.push({ transform: `translate(${(sx * intensity * k).toFixed(1)}px,${(sy * intensity * 0.6 * k * (i % 2 ? -1 : 1)).toFixed(1)}px)` });
+    f.push({ x: sx * intensity * k, y: sy * intensity * 0.6 * k * (i % 2 ? -1 : 1) });
   }
-  f.push({ transform: 'translate(0,0)' });
+  f.push({ x: 0, y: 0 });
   return f;
+}
+
+/** Images clés d'une secousse (voir shakeOffsets). */
+export function shakeFrames(intensity: number, steps = 9): Keyframe[] {
+  return shakeOffsets(intensity, steps).map((o, i, a) => (i === 0 || i === a.length - 1 ? { transform: 'translate(0,0)' } : { transform: `translate(${o.x.toFixed(1)}px,${o.y.toFixed(1)}px)` }));
 }
 
 /** Fait trembler l'élément (sans effet si le mouvement est réduit ou si l'animation n'est pas disponible). */
