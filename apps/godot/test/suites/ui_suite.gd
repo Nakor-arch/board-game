@@ -133,21 +133,33 @@ static func _screen(t, st: Dictionary) -> Array:
 
 static func _game(t) -> void:
 	# sièges : 2, 3 et 4 joueurs
-	var expect: Dictionary = {2: ["top"], 3: ["left", "right"], 4: ["left", "top", "right"]}
+	var expect: Dictionary = {2: ["top"], 3: ["left", "right"], 4: ["top", "left", "right"]}
 	for n in [2, 3, 4]:
 		var r: Array = await _screen(t, _fab(n))
 		var g = r[0]
 		var visible_pos: Array = []
-		for pos in ["left", "top", "right"]:
+		for pos in ["top", "left", "right"]:
 			if g.zones[pos].root.visible:
 				visible_pos.append(pos)
-		t.eq(visible_pos, expect[n], "%d joueurs : sièges visibles" % n)
+		var want: Array = expect[n].duplicate()
+		want.sort()
+		visible_pos.sort()
+		t.eq(visible_pos, want, "%d joueurs : sièges visibles" % n)
 		for i in expect[n].size():
 			t.ok(g.zones[expect[n][i]].seat.hero.player_id == "ai%d" % i, "%d joueurs : %s = ai%d" % [n, expect[n][i], i])
 			t.ok(g.zones[expect[n][i]].board.get_child_count() == 2, "%d joueurs : plateau adverse" % n)
 		t.ok(g.my_board.get_child_count() == 2, "mon plateau")
 		t.ok(g.hand_box.get_child_count() == 7, "7 cartes en main")
 		t.ok(g.timer_label.visible and g.timer_label.text == "15 s", "chrono affiché à mon tour")
+		var longest: Array = ["seigneur-orque", "eboulement", "colporteur", "floraison", "cavalier", "renfort", "sentinelle"]
+		r[1].controller.state.players[0].hand = longest
+		for p in r[1].controller.state.players:
+			p.board = [H.mk(200 + p.hand.size() * 0 + r[1].controller.state.players.find(p) * 10 + 1, "soldat"), H.mk(200 + r[1].controller.state.players.find(p) * 10 + 2, "soldat"), H.mk(200 + r[1].controller.state.players.find(p) * 10 + 3, "soldat"), H.mk(200 + r[1].controller.state.players.find(p) * 10 + 4, "soldat"), H.mk(200 + r[1].controller.state.players.find(p) * 10 + 5, "soldat")]
+		r[1].view = r[1].controller.view()
+		r[1].changed.emit()
+		await t.tree.process_frame
+		var need: float = g.get_child(0).get_combined_minimum_size().y
+		t.ok(need <= 720.0, "%d joueurs : hauteur minimale %d ≤ 720" % [n, int(need)])
 		r[1].dispose()
 		g.queue_free()
 	# contenu d'une carte, d'un serviteur, d'un héros
@@ -280,7 +292,11 @@ static func _tooltip(t) -> void:
 	t.ok(tip.shown, "le survol continue : elle peut revenir")
 	tip.hover_exit()
 	# appui long (tactile)
-	tip.press_begin()
+	tip.press_begin(false)
+	tip.tick(5.0)
+	t.ok(not tip.shown and not tip.consume_long_press(), "clic souris long : pas d'infobulle, clic non avalé")
+	tip.press_end()
+	tip.press_begin(true)
 	tip.tick(0.3)
 	t.ok(not tip.shown, "appui court : rien")
 	tip.tick(0.3)
@@ -288,6 +304,12 @@ static func _tooltip(t) -> void:
 	tip.press_end()
 	t.ok(not tip.shown and tip.consume_long_press() and not tip.consume_long_press(), "appui long : relâchement masque, un seul clic ignoré")
 	tip.free()
+	# la session est libérée après dispose (pas de cycle chrono ↔ session)
+	var sess := Session.new({}, Controller.new(_fab(2), "human"))
+	var ref: WeakRef = weakref(sess)
+	sess.dispose()
+	sess = null
+	t.ok(ref.get_ref() == null, "session libérée après dispose")
 
 
 static func _end(t) -> void:

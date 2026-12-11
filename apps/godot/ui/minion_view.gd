@@ -14,7 +14,7 @@ var tag_label: Label
 
 
 func _init() -> void:
-	custom_minimum_size = Vector2(64, 78)
+	custom_minimum_size = Vector2(64, 70)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 0)
@@ -24,7 +24,7 @@ func _init() -> void:
 	name_label.clip_text = true
 	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(name_label)
-	stats_label = Theme_.label("", 20)
+	stats_label = Theme_.label("", 18)
 	stats_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stats_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(stats_label)

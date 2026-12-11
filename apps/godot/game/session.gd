@@ -58,6 +58,7 @@ func dispose() -> void:
 	locked = false
 	if _timer != null:
 		_timer.stop()
+		_timer = null  # la lambda de `ticked` référence la session : sans cela, cycle et fuite
 	if controller.changed.is_connected(_on_controller_changed):
 		controller.changed.disconnect(_on_controller_changed)
 
@@ -132,16 +133,22 @@ func _show(frame: Dictionary) -> void:
 	view = View.view_for(frame.state, HUMAN)
 	var is_minion: bool = false
 	if frame.action.type == "playCard":
-		is_minion = _board_size(view) > _board_size(prev)
+		is_minion = _new_uids(prev, view) > 0
 	_delay = Pace.delay_for(frame, HUMAN, is_minion)
 	frame_shown.emit(frame, prev, view)
 	changed.emit()
 
 
-static func _board_size(v: Dictionary) -> int:
+static func _new_uids(before: Dictionary, after: Dictionary) -> int:
+	var known: Dictionary = {}
+	for p in before.players:
+		for m in p.board:
+			known[m.uid] = true
 	var n: int = 0
-	for p in v.players:
-		n += p.board.size()
+	for p in after.players:
+		for m in p.board:
+			if not known.has(m.uid):
+				n += 1
 	return n
 
 

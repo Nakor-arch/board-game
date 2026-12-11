@@ -22,6 +22,7 @@ func _init() -> void:
 	name_edit.name = "NameEdit"
 	name_edit.text = "Joueur"
 	name_edit.max_length = 20
+	name_edit.text_submitted.connect(func(_t: String) -> void: submit())
 	box.add_child(name_edit)
 	box.add_child(Theme_.label("Nombre d'IA adverses", 16))
 	ai_option = OptionButton.new()

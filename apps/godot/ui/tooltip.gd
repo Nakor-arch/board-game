@@ -57,10 +57,13 @@ func hover_exit() -> void:
 	hide_now()
 
 
-func press_begin() -> void:
+## `touch` : appui tactile (émulé en clic par Godot) ; seul un appui tactile devient un appui long.
+func press_begin(touch: bool = true) -> void:
+	_long_press_used = false
+	if not touch:
+		return
 	_pressing = true
 	_t = 0.0
-	_long_press_used = false
 
 
 func press_end() -> void:

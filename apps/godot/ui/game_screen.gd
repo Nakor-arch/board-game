@@ -49,7 +49,7 @@ func _init() -> void:
 	var margin := MarginContainer.new()
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
 	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 8)
+		margin.add_theme_constant_override("margin_" + side, 4)
 	add_child(margin)
 	var main := VBoxContainer.new()
 	main.add_theme_constant_override("separation", 4)
@@ -101,7 +101,7 @@ func _init() -> void:
 	right_slot.free()
 	var mine_row := HBoxContainer.new()
 	mine_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	mine_row.custom_minimum_size = Vector2(0, 82)
+	mine_row.custom_minimum_size = Vector2(0, 70)
 	table.add_child(mine_row)
 	my_board = HBoxContainer.new()
 	my_board.add_theme_constant_override("separation", 6)
@@ -155,7 +155,7 @@ func _init() -> void:
 	power_button.gui_input.connect(func(e: InputEvent) -> void:
 		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
 			if e.pressed:
-				tip.press_begin()
+				tip.press_begin(e.device == InputEvent.DEVICE_ID_EMULATION)
 			else:
 				tip.press_end())
 	right.add_child(power_button)
@@ -255,7 +255,7 @@ static func positions_for(opponents: int) -> Array:
 			return ["top"]
 		2:
 			return ["left", "right"]
-	return ["left", "top", "right"]
+	return ["top", "left", "right"]
 
 
 func _me(view: Dictionary) -> Dictionary:

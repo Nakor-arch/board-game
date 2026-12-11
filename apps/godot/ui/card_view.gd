@@ -17,7 +17,7 @@ var text_label: Label
 
 
 func _init() -> void:
-	custom_minimum_size = Vector2(104, 134)
+	custom_minimum_size = Vector2(104, 112)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 2)
@@ -33,7 +33,7 @@ func _init() -> void:
 	type_label = Theme_.label("", 12, Theme_.MUTED)
 	type_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(type_label)
-	text_label = Theme_.label("", 11)
+	text_label = Theme_.label("", 10)
 	text_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(text_label)

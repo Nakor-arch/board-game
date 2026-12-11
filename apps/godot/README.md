@@ -43,6 +43,7 @@ Le lanceur capte les erreurs d'exécution GDScript (`Logger`) : une erreur dans 
 
 - `game/` — **logique sans nœuds**, testable en ligne de commande : `controller.gd` (état, IA, frames), `interaction.gd` (ce que chaque carte/pouvoir/serviteur permet), `card_text.gd`, `pace.gd` (rythme du rejeu), `turn_timer.gd`, `session.gd` (tout l'état d'interface : mode de ciblage, verrouillage pendant le rejeu, erreur, chrono). Le temps n'avance que par `session.pump(delta)`.
 - `ui/` — nœuds construits **en code** : `app.gd` (enchaîne configuration → draft → partie), `setup_screen.gd`, `draft_screen.gd`, `game_screen.gd` et ses vues (`hero_view`, `minion_view`, `card_view`, `seat_view`, `tooltip`). Ils n'ont aucune logique de jeu : ils affichent la session et lui transmettent les clics. `sync.gd` met les nœuds à jour par clé (les animations de l'étape 3 s'y accrochent).
+- Écarts assumés avec le web : le chrono est suspendu pendant le rejeu de mes propres actions (le web le laisse courir et peut perdre une expiration) ; les messages d'erreur s'effacent après 3 s ; l'appui long de l'infobulle ne concerne que le tactile.
 - Les illustrations se chargent par `ui/art.gd` depuis `res://assets/art/<genre>/<id>.webp` ; sans fichier, un substitut est affiché.
 - Comportement de référence : l'interface web (`apps/web/src/games/hexfight`). L'analyse des interactions est comparée au TypeScript sur les 50 parties (`analysisHash`), les textes de cartes aussi (`cardTexts`).
 
