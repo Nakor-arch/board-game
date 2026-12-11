@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { CARDS } from '@boardgame/hexfight';
-import { describeCard, describeEffect } from '../../src/games/hexfight/cardText';
+import { CARDS } from '../src/index';
+import { describeCard, describeEffect } from '../src/presentation/cardText';
 
 describe('cardText', () => {
   it('chaque carte a un texte sans undefined ni NaN', () => {

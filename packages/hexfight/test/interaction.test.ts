@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { analyzeCard, analyzeHeroPower, attackOptions, isMyTurn, readyAttackers } from '../../src/games/hexfight/interaction';
-import { mk, mkState, v } from './helpers';
+import { analyzeCard, analyzeHeroPower, attackOptions, isMyTurn, readyAttackers } from '../src/presentation/interaction';
+import { mk, mkState, v } from './presentationHelpers';
 
 describe('interaction', () => {
   it('carte sans cible : direct', () => {

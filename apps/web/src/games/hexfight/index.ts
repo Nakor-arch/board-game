@@ -5,7 +5,7 @@ import { HexFightController, createGame } from './controller';
 import type { SetupConfig } from './controller';
 import { renderGame } from './hud';
 import type { Mode, UI } from './hud';
-import { isMyTurn } from './interaction';
+import { isMyTurn } from '@boardgame/hexfight';
 import { Playback } from './playback';
 import type { FX } from './playback';
 import { showSetup } from './setup';

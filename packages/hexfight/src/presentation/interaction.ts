@@ -1,5 +1,5 @@
-import { CARDS, HERO_POWERS, attackTargets, checkAction } from '@boardgame/hexfight';
-import type { GameView, Target } from '@boardgame/hexfight';
+import { CARDS, HERO_POWERS, attackTargets, checkAction } from '../index';
+import type { GameView, Target } from '../index';
 
 export type Analysis =
   | { kind: 'direct' }

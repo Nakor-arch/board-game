@@ -3,7 +3,7 @@ import type { CardDef, Minion } from '@boardgame/hexfight';
 import { PEOPLE_IDENTITY } from '@boardgame/shared';
 import { h } from '../../dom';
 import { CARD_BACK_URL, artEl, cardArtUrl, creatureArtUrl } from './art';
-import { describeCard } from './cardText';
+import { describeCard } from '@boardgame/hexfight';
 
 const NEUTRAL = '#64748b';
 export const cardColor = (c: CardDef | undefined): string => (c?.peopleId ? PEOPLE_IDENTITY[c.peopleId].color : NEUTRAL);

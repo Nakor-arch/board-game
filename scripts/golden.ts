@@ -1,15 +1,10 @@
 import { PEOPLE_IDENTITY, PEOPLE_IDS, drawOffers, nextRandom } from '../packages/shared/src/index';
 import {
   CARDS, DECK_SIZE, FATIGUE_DAMAGE, HERO_HP, HERO_POWERS, HERO_POWER_COST, MAX_BOARD, MAX_HAND, MAX_MANA, MAX_ROUNDS, PEOPLE_DECKS, START_HAND, STEP_SECONDS,
-  applyAction, attackTargets, checkAction, chooseAction, newGame, viewFor,
+  analyzeCard, analyzeHeroPower, applyAction, attackTargets, checkAction, chooseAction, describeCard, diffViews, newGame, particlesFor, readyAttackers, sectorsFor, shakeIntensity, shakeOffsets, viewFor,
 } from '../packages/hexfight/src/index';
 import type { Action, GameState } from '../packages/hexfight/src/index';
 import { canonical, fnv1a, hashOf } from './canonical';
-import { analyzeCard, analyzeHeroPower, readyAttackers } from '../apps/web/src/games/hexfight/interaction';
-import { diffViews, shakeIntensity, shakeOffsets } from '../apps/web/src/games/hexfight/anim';
-import { particlesFor } from '../apps/web/src/games/hexfight/ambient';
-import { sectorsFor } from '../apps/web/src/games/hexfight/tableLayout';
-import { describeCard } from '../apps/web/src/games/hexfight/cardText';
 
 /** Parties de référence pour la parité du port GDScript (voir docs/superpowers/plans/2026-12-11-godot-moteur.md). */
 

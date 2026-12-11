@@ -3,7 +3,7 @@ import type { Action, GameView, PlayerView, Target } from '@boardgame/hexfight';
 import { PEOPLE_IDENTITY } from '@boardgame/shared';
 import type { PeopleId } from '@boardgame/shared';
 import { h } from '../../dom';
-import { analyzeCard, analyzeHeroPower, attackOptions, isMyTurn, readyAttackers } from './interaction';
+import { analyzeCard, analyzeHeroPower, attackOptions, isMyTurn, readyAttackers } from '@boardgame/hexfight';
 import { artEl, peopleArtUrl, PEOPLE_GLYPH } from './art';
 import type { FX } from './playback';
 import { sectorsFor } from './tableLayout';

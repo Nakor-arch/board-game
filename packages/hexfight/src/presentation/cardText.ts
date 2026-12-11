@@ -1,5 +1,5 @@
-import { CARDS } from '@boardgame/hexfight';
-import type { CardDef, Effect } from '@boardgame/hexfight';
+import { CARDS } from '../index';
+import type { CardDef, Effect } from '../index';
 
 export function describeEffect(e: Effect): string {
   switch (e.kind) {
