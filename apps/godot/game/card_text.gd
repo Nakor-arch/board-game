@@ -1,4 +1,4 @@
-## Texte des cartes (port de apps/web/src/games/hexfight/cardText.ts).
+## Texte des cartes (port de packages/hexfight/src/presentation/cardText.ts).
 extends RefCounted
 
 const Cards = preload("res://engine/cards.gd")

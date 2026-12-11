@@ -5,13 +5,15 @@ export function hexfightUrl(base: string): string {
   return `${base.endsWith('/') ? base : base + '/'}hexfight/index.html`;
 }
 
-/** Vrai si l'export est servi. Le serveur de dev peut répondre 200 avec index.html pour une page inconnue : on contrôle aussi le type. */
+/**
+ * Vrai si l'export est servi. Le serveur de dev répond 200 avec la page du site pour une adresse inconnue (repli SPA) :
+ * on lit donc la page et on cherche la configuration que Godot y écrit.
+ */
 export async function probeExport(url: string, fetchFn: typeof fetch = fetch): Promise<boolean> {
   try {
-    const r = await fetchFn(url, { method: 'HEAD' });
+    const r = await fetchFn(url);
     if (!r.ok) return false;
-    const type = r.headers?.get?.('content-type') ?? 'text/html';
-    return type.includes('html');
+    return (await r.text()).includes('GODOT_CONFIG');
   } catch {
     return false;
   }

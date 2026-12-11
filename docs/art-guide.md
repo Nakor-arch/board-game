@@ -1,6 +1,6 @@
 # Guide des illustrations HexFight
 
-Les images vont dans `apps/web/public/art/` (servies telles quelles). Sans image, le jeu affiche un substitut (dégradé à la couleur du peuple et symbole) : on peut donc ajouter les illustrations une par une.
+Les images vont dans `apps/godot/assets/art/` (importées par Godot ; relancer `npm run godot:web` pour l'export web). Sans image, le jeu affiche un substitut (dégradé à la couleur du peuple et symbole) : on peut donc ajouter les illustrations une par une.
 
 | Quoi | Fichier | Taille conseillée |
 |---|---|---|
@@ -23,4 +23,4 @@ Les images vont dans `apps/web/public/art/` (servies telles quelles). Sans image
 
 ## Godot
 
-L'interface Godot charge les illustrations depuis `apps/godot/assets/art/<genre>/<id>.webp` (même nommage que ci-dessus). Les quatre images de la table y sont déjà copiées (`apps/godot/assets/art/table/`) ; les autres images de `apps/web/public/art/` y seront déplacées à l'étape 4, quand l'interface web de HexFight sera retirée.
+L'interface Godot charge les illustrations depuis `apps/godot/assets/art/<genre>/<id>.webp` (même nommage que ci-dessus). Les quatre images de la table y sont déjà.

@@ -1,4 +1,4 @@
-## Rythme du rejeu des actions (secondes). Mêmes valeurs que PACE de apps/web/src/games/hexfight/anim.ts.
+## Rythme du rejeu des actions (secondes). Mêmes valeurs que l'ancien PACE web (historique git).
 extends RefCounted
 
 const LUNGE := 0.38        # la créature file vers sa cible : l'état n'est montré qu'après

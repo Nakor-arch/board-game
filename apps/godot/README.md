@@ -42,7 +42,9 @@ Le lanceur capte les erreurs d'exécution GDScript (`Logger`) : une erreur dans 
 - Pas de `class_name` : chaque module est chargé par `preload("res://engine/xxx.gd")` (fonctions `static`). `turn.gd` charge `draft.gd` à l'exécution pour éviter un cycle de `preload`.
 - Les scripts de `engine/` n'utilisent aucun nœud ni scène : ils servent aussi à un futur serveur.
 
-## Parité visuelle avec l'interface web (étape 3)
+## Parité visuelle avec l'ancienne interface web (étape 3)
+
+L'interface web d'origine a été supprimée à l'étape 4 ; ce tableau garde la trace de ce qui a été repris et des écarts (le code d'origine est dans l'historique git, avant le commit « Suppression de l'ancienne interface web de HexFight »).
 
 | Élément | Web | Godot |
 |---|---|---|
@@ -69,7 +71,7 @@ Les calculs purs (secteurs, particules, différences de vues, secousse) sont com
 - `ui/` — nœuds construits **en code** : `table_view.gd` (table ronde), `medallion.gd`, `fx_layer.gd` (animations), `ambient.gd` (particules), `app.gd` (enchaîne configuration → draft → partie), `setup_screen.gd`, `draft_screen.gd`, `game_screen.gd` et ses vues (`hero_view`, `minion_view`, `card_view`, `seat_view`, `tooltip`). Ils n'ont aucune logique de jeu : ils affichent la session et lui transmettent les clics. `sync.gd` met les nœuds à jour par clé (les animations de l'étape 3 s'y accrochent).
 - Écarts assumés avec le web : le chrono est suspendu pendant le rejeu de mes propres actions (le web le laisse courir et peut perdre une expiration) ; les messages d'erreur s'effacent après 3 s ; l'appui long de l'infobulle ne concerne que le tactile.
 - Les illustrations se chargent par `ui/art.gd` depuis `res://assets/art/<genre>/<id>.webp` ; sans fichier, un substitut est affiché.
-- Comportement de référence : l'interface web (`apps/web/src/games/hexfight`). L'analyse des interactions est comparée au TypeScript sur les 50 parties (`analysisHash`), les textes de cartes aussi (`cardTexts`).
+- Comportement de référence : l'ancienne interface web (historique git) pour l'interface, `packages/hexfight` pour les règles et les calculs de présentation (`packages/hexfight/src/presentation/`). L'analyse des interactions est comparée au TypeScript sur les 50 parties (`analysisHash`), les textes de cartes aussi (`cardTexts`).
 
 ## Structure
 

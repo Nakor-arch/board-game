@@ -3,7 +3,8 @@ import { MISSING_MESSAGE, hexfightUrl, mountEmbed, probeExport } from '../../src
 import { GAMES } from '../../src/games/registry';
 import { startRouter } from '../../src/router';
 
-const ok = (type = 'text/html') => vi.fn(async () => new Response(null, { status: 200, headers: { 'content-type': type } })) as unknown as typeof fetch;
+const GODOT_PAGE = '<html><script>const GODOT_CONFIG = {};</script></html>';
+const ok = (type = 'text/html', body = GODOT_PAGE) => vi.fn(async () => new Response(body, { status: 200, headers: { 'content-type': type } })) as unknown as typeof fetch;
 const notFound = vi.fn(async () => new Response(null, { status: 404 })) as unknown as typeof fetch;
 const broken = vi.fn(async () => { throw new Error('réseau'); }) as unknown as typeof fetch;
 const settle = () => new Promise((r) => setTimeout(r, 0));
@@ -14,9 +15,10 @@ describe('HexFight : export Web de Godot', () => {
     expect(hexfightUrl('/jeux/')).toBe('/jeux/hexfight/index.html');
     expect(hexfightUrl('/jeux')).toBe('/jeux/hexfight/index.html');
   });
-  it('sonde : 200 en HTML seulement', async () => {
+  it('sonde : seule la page de l\'export est acceptée', async () => {
     expect(await probeExport('/x', ok())).toBe(true);
-    expect(await probeExport('/x', ok('application/javascript'))).toBe(false);
+    // repli SPA du serveur de dev : 200 en HTML, mais c'est la page du site, pas l'export
+    expect(await probeExport('/x', ok('text/html', '<html><div id="app"></div></html>'))).toBe(false);
     expect(await probeExport('/x', notFound)).toBe(false);
     expect(await probeExport('/x', broken)).toBe(false);
   });

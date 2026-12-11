@@ -29,8 +29,12 @@ Le serveur et les salles en ligne (lien d'invitation) viennent dans un second pl
 
 ## Illustrations de HexFight
 
-Les images (cartes, portraits de peuples, dos de carte) se déposent dans `apps/web/public/art/` ; sans image, un substitut est affiché. Une carte posée reste sur la table, grisée, et la créature (`creatures/<id>.webp`) se matérialise dessus. Voir `docs/art-guide.md` (tailles, noms) et lancer `npm run art:check` pour lister les illustrations manquantes.
+Les images (cartes, portraits de peuples, dos de carte) se déposent dans `apps/godot/assets/art/` (puis `npm run godot:web` pour l'export web) ; sans image, un substitut est affiché. Une carte posée reste sur la table, grisée, et la créature (`creatures/<id>.webp`) se matérialise dessus. Voir `docs/art-guide.md` (tailles, noms) et lancer `npm run art:check` pour lister les illustrations manquantes.
 
-## HexFight sous Godot (en cours)
+## HexFight sous Godot
 
-HexFight passe sous Godot (style plus poussé, application mobile). Le moteur de règles et l'IA sont déjà portés en GDScript avec une preuve de parité contre le moteur TypeScript : voir `apps/godot/README.md`. Une interface Godot jouable existe (`godot --path apps/godot`), avec la table ronde, les animations et les ambiances. L'interface web actuelle reste en ligne jusqu'à l'intégration web de la version Godot (étape 4).
+HexFight tourne sous Godot (table ronde, animations, ambiances ; application mobile à venir). Le moteur de règles et l'IA sont portés en GDScript avec une preuve de parité contre le moteur TypeScript (`packages/hexfight`, qui reste la référence de test) : voir `apps/godot/README.md`.
+
+- **Jouer dans Godot :** `godot --path apps/godot`.
+- **Jouer sur le site :** `npm run godot:web` (export Web dans `apps/web/public/hexfight/`, ignoré par git) puis `npm run dev` et `#/hexfight`. Sans export, la page l'indique. Le jeu est servi dans une iframe ; `npm run build` copie l'export dans `dist/`.
+- L'ancienne interface web de HexFight a été supprimée (étape 4).

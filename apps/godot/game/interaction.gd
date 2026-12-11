@@ -1,4 +1,4 @@
-## Analyse des interactions possibles pour le joueur de la vue (port de apps/web/src/games/hexfight/interaction.ts).
+## Analyse des interactions possibles pour le joueur de la vue (port de packages/hexfight/src/presentation/interaction.ts).
 ## Résultat : {kind: "direct"} | {kind: "target", targets} | {kind: "discard", indexes} | {kind: "blocked", reason}
 extends RefCounted
 

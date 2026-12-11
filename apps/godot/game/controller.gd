@@ -1,4 +1,4 @@
-## Contrôleur d'une partie (port de apps/web/src/games/hexfight/controller.ts) : état, IA, enregistrement des actions.
+## Contrôleur d'une partie (port de l'ancien contrôleur web, historique git) : état, IA, enregistrement des actions.
 ## Une « frame » est une action appliquée et l'état juste après : l'interface les rejoue une par une.
 extends RefCounted
 
