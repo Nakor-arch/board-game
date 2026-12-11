@@ -36,7 +36,7 @@ Choix du propriétaire : **A**, HexFight seulement, remplacement complet de l'in
 
 ## Décisions
 
-1. **Emplacement** : projet Godot dans `apps/godot/` (moteur dans `apps/godot/engine/`, scènes et scripts d'interface dans `apps/godot/ui/`, illustrations dans `apps/godot/assets/art/`). Les images de `apps/web/public/art/` y sont déplacées au moment du remplacement.
+1. **Emplacement** : projet Godot dans `apps/godot/` (moteur dans `apps/godot/engine/`, scènes et scripts d'interface dans `apps/godot/ui/`, illustrations dans `apps/godot/assets/art/`). Les images de `apps/web/public/art/` y ont été déplacées au moment du remplacement.
 2. **Données** : l'état de jeu est fait de `Dictionary` et `Array` JSON-compatibles (comme en TS), pas de classes. Cela rend la comparaison avec le moteur TS triviale et prépare la sérialisation réseau.
 3. **Aléa** : mulberry32 recopié à l'identique (mêmes graines, mêmes tirages). Les entiers GDScript font 64 bits : tous les calculs 32 bits sont masqués (`& 0xFFFFFFFF`) ; `Math.imul` est calculé par moitiés de 16 bits, pour ne jamais déborder d'un entier signé 64 bits.
 4. **Structure du moteur** : un fichier GDScript par module TS (`cards`, `decks`, `effects`, `game`, `turn`, `actions`, `options`, `view`, `draft`, `hero_powers`, `hero_power_use`, `ai`, `config`) plus `rng` et `peoples` de `packages/shared`. Mêmes noms de fonctions en `snake_case`.

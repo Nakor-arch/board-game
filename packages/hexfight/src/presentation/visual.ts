@@ -19,7 +19,7 @@ export function sectorsFor(players: number): Sector[] {
   ];
 }
 
-/** Dimensions de la table (voir public/art/table/) : toile 2048 px, bord extérieur r=978, dessus r=900. */
+/** Dimensions de la table (voir apps/godot/assets/art/table/) : toile 2048 px, bord extérieur r=978, dessus r=900. */
 export const TABLE_ART = { canvas: 2048, rimOuter: 978, surface: 900 } as const;
 
 export type Change = { target: Target; delta: number; dead: boolean };
@@ -74,7 +74,7 @@ export const AMBIENT_DENSITY = 1;
 const BASE_COUNT = 16;
 
 type Motion = { size: [number, number]; dx: [number, number]; dy: [number, number]; rot: [number, number]; dur: [number, number] };
-/** Mouvement des particules par peuple (px ; durées en secondes). La forme est dans le CSS (`.hf-p` par `data-people`). */
+/** Mouvement des particules par peuple (px ; durées en secondes). La forme est dessinée par apps/godot/ui/ambient.gd. */
 export const AMBIENT: Record<PeopleId, Motion> = {
   sylvains: { size: [10, 16], dx: [-45, 45], dy: [50, 95], rot: [-220, 220], dur: [9, 14] },     // feuilles qui tombent
   fermiers: { size: [4, 7], dx: [30, 70], dy: [-50, -20], rot: [0, 0], dur: [8, 12] },           // grains portés par le vent

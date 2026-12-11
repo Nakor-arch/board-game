@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { MISSING_MESSAGE, hexfightUrl, mountEmbed, probeExport } from '../../src/games/hexfight/embed';
 import { GAMES } from '../../src/games/registry';
 import { startRouter } from '../../src/router';
@@ -67,6 +67,7 @@ describe('HexFight : export Web de Godot', () => {
 
 describe('routeur avec HexFight', () => {
   beforeEach(() => { location.hash = ''; vi.stubGlobal('fetch', ok()); });
+  afterEach(() => vi.unstubAllGlobals());
   const go = (hash: string) => { location.hash = hash; window.dispatchEvent(new Event('hashchange')); };
 
   it('aller, revenir à l\'accueil, y retourner, passer à SmallCatan : jamais plus d\'une iframe', async () => {
