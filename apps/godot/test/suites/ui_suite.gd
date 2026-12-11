@@ -6,8 +6,11 @@ const SetupScreen = preload("res://ui/setup_screen.gd")
 const DraftScreen = preload("res://ui/draft_screen.gd")
 const App = preload("res://ui/app.gd")
 const Session = preload("res://game/session.gd")
+const Sectors = preload("res://visual/sectors.gd")
 const Controller = preload("res://game/controller.gd")
 const GameScreen = preload("res://ui/game_screen.gd")
+const TableView = preload("res://ui/table_view.gd")
+const Art = preload("res://ui/art.gd")
 const Tooltip = preload("res://ui/tooltip.gd")
 const H = preload("res://test/helpers.gd")
 
@@ -23,6 +26,7 @@ static func run(t) -> void:
 	await _app_draft(t)
 	await _game(t)
 	await _interactions(t)
+	await _table(t)
 	_tooltip(t)
 	await _end(t)
 
@@ -341,4 +345,35 @@ static func _end(t) -> void:
 	app.screen.replay_button.pressed.emit()
 	t.ok(app.screen_kind() == "setup" and app.session == null and old._disposed, "Rejouer : configuration, session libérée")
 	app.queue_free()
+	await t.tree.process_frame
+
+
+static func _table(t) -> void:
+	for n in [2, 3, 4]:
+		var r: Array = await _screen(t, _fab(n))
+		var g = r[0]
+		await t.tree.process_frame
+		var tv = g.table_view
+		t.ok(tv.sector_nodes.size() == n, "%d joueurs : %d secteurs" % [n, tv.sector_nodes.size()])
+		t.ok(tv.sector_nodes.has("mine"), "mon secteur présent")
+		var want: Array = Sectors.for_players(n)
+		for sec in want:
+			var m: ShaderMaterial = tv.sector_nodes[sec.pos].material
+			t.ok(m.get_shader_parameter("angle_start") == float(sec.start) and m.get_shader_parameter("angle_width") == float(sec.width), "%d joueurs : angles du secteur %s" % [n, sec.pos])
+		var zone: Rect2 = tv.area
+		t.ok(zone.size.y > g.table_zone.size.y and absf(zone.end.y - g.size.y) < 1.0, "la zone de la table englobe le bas d'écran")
+		var expect: float = minf(zone.size.x - 16.0, 1.12 * zone.size.y) * 1.0469
+		t.ok(absf(tv.diameter - expect) < 0.5, "%d joueurs : diamètre %.1f ≈ %.1f" % [n, tv.diameter, expect])
+		t.ok(tv.mouse_filter == Control.MOUSE_FILTER_IGNORE and tv.disc.mouse_filter == Control.MOUSE_FILTER_IGNORE, "la table ne reçoit aucun clic")
+		r[1].dispose()
+		g.queue_free()
+	# peuple de chaque secteur : mes couleurs ; sans texture de peuple, teinte
+	var r2: Array = await _screen(t, _fab(2))
+	var m2: ShaderMaterial = r2[0].table_view.sector_nodes["mine"].material
+	t.ok(not m2.get_shader_parameter("use_tex") and m2.get_shader_parameter("tint") == Color("#15803d"), "sans texture : teinte du peuple")
+	t.ok(r2[0].table_view.sector_nodes["top"].get_meta("people") == "orques", "secteur du haut = peuple adverse")
+	t.ok(Art.texture("table", "surface") != null and Art.texture("table", "rim") != null and Art.texture("table", "shadow") != null and Art.texture("table", "room") != null, "images de la table importées")
+	t.ok(Art.texture("tables", "orques") == null, "pas de texture de peuple : substitut")
+	r2[1].dispose()
+	r2[0].queue_free()
 	await t.tree.process_frame

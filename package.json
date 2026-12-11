@@ -11,7 +11,8 @@
     "build": "npm run build -w apps/web",
     "test": "vitest run",
     "art:check": "vite-node scripts/art-check.ts",
-    "godot:test": "godot --headless --path apps/godot -s res://test/run.gd",
+    "godot:import": "godot --headless --path apps/godot --import",
+    "godot:test": "npm run godot:import && godot --headless --path apps/godot -s res://test/run.gd",
     "godot:golden": "vite-node scripts/gen-golden.ts"
   },
   "devDependencies": {

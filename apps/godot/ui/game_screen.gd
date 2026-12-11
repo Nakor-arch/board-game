@@ -14,6 +14,7 @@ const Peoples = preload("res://engine/peoples.gd")
 const Config = preload("res://engine/config.gd")
 const Tooltip = preload("res://ui/tooltip.gd")
 const Click = preload("res://ui/click.gd")
+const TableView = preload("res://ui/table_view.gd")
 
 signal replay_requested
 
@@ -42,10 +43,14 @@ var end_label: Label
 var replay_button: Button
 var dead_banner: Label
 var tip: Tooltip
+var table_view: TableView
+var table_zone: Control
 
 
 func _init() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
+	table_view = TableView.new()
+	add_child(table_view)
 	var margin := MarginContainer.new()
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
 	for side in ["left", "right", "top", "bottom"]:
@@ -75,6 +80,8 @@ func _init() -> void:
 	table.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	table.add_theme_constant_override("separation", 4)
 	main.add_child(table)
+	table_zone = table
+	table.resized.connect(_layout_table)
 	var top_row := HBoxContainer.new()
 	top_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	table.add_child(top_row)
@@ -243,6 +250,13 @@ func _process(delta: float) -> void:
 		tip.global_position = Vector2(power_button.global_position.x + power_button.size.x - tip.size.x, power_button.global_position.y - tip.size.y - 6)
 
 
+func _layout_table() -> void:
+	var r: Rect2 = table_zone.get_global_rect()
+	r.position -= global_position
+	r.size.y = size.y - r.position.y  # comme sur le web, la zone de table englobe le bas d'écran
+	table_view.set_layout(r)
+
+
 func bind(s) -> void:
 	session = s
 	s.changed.connect(refresh)
@@ -281,6 +295,11 @@ func refresh() -> void:
 	for k in range(1, view.players.size()):
 		opponents.append(view.players[(my_index + k) % view.players.size()])
 	var ready: Array = Interaction.ready_attackers(view)
+	var assignments: Array = [{"pos": "mine", "people": me.get("peopleId")}]
+	for i in opponents.size():
+		assignments.append({"pos": positions_for(opponents.size())[i], "people": opponents[i].get("peopleId")})
+	table_view.update(assignments, view.players.size())
+	_layout_table.call_deferred()
 	var pos_list: Array = positions_for(opponents.size())
 	for pos in zones:
 		zones[pos].root.visible = pos_list.has(pos)
