@@ -1,6 +1,6 @@
 # HexFight sous Godot — design
 
-Statut : approuvé le 2026-12-10. **Étape 1 (moteur et parité) terminée le 2026-12-11** (voir `apps/godot/README.md`) ; **étape 2 (interface jouable) terminée le 2026-12-11** ; **étape 3 (parité visuelle) terminée le 2026-12-11** ; les étapes 4 et 5 restent à planifier. Remplace l'interface web de HexFight (voir `2026-12-10-hexfight-design.md`, qui reste la référence des **règles**).
+Statut : approuvé le 2026-12-10. **Étape 1 (moteur et parité) terminée le 2026-12-11** (voir `apps/godot/README.md`) ; **étape 2 (interface jouable) terminée le 2026-12-11** ; **étape 3 (parité visuelle) terminée le 2026-12-11** ; les étapes 4 (intégration web et nettoyage) et 5 (mobile) restent à planifier — ordre inversé le 2026-12-11 à la demande du propriétaire : le web d'abord, le mobile ensuite. Remplace l'interface web de HexFight (voir `2026-12-10-hexfight-design.md`, qui reste la référence des **règles**).
 
 ## Intention
 
@@ -52,8 +52,8 @@ Choix du propriétaire : **A**, HexFight seulement, remplacement complet de l'in
 1. **Moteur** : port complet en GDScript + génération des parties de référence + lanceur de parité. Terminé quand la parité est exacte sur toutes les parties.
 2. **Interface jouable** : écran de configuration, draft, table, main, jeu complet contre les IA, chronos, pouvoir et infobulle, fin de partie. Version sobre mais complète.
 3. **Parité visuelle** : table ronde et secteurs, médaillon et bas d'écran en trois colonnes, lecture lente avec matérialisation, déplacement à l'attaque, secousse, ambiances.
-4. **Mobile** : disposition et zones tactiles, export Android puis iOS, essais sur appareil.
-5. **Intégration web et nettoyage** : export Web servi par le site, suppression de l'ancienne interface, documentation.
+4. **Intégration web et nettoyage** : export Web servi par le site, suppression de l'ancienne interface, documentation.
+5. **Mobile** : disposition et zones tactiles, export Android puis iOS, essais sur appareil.
 
 Chaque étape est livrable et testable seule ; les étapes 2 à 5 auront chacune leur plan.
 
@@ -75,6 +75,6 @@ Choix des nœuds et des scènes, organisation interne des scripts d'interface, c
 ## Risques connus
 
 - **Dérive des règles** : contrée par les parties de référence ; toute évolution des règles passe d'abord par le moteur TS, puis régénère les références.
-- **Poids de l'export Web** (plusieurs dizaines de Mo) : à mesurer à l'étape 5 ; acceptable tant que le chargement reste raisonnable.
-- **iOS** : l'export nécessite Xcode et un compte développeur Apple pour installer sur appareil ; Android nécessite le SDK et un JDK (installables avec brew). Ces prérequis sont à valider avant l'étape 4.
+- **Poids de l'export Web** (plusieurs dizaines de Mo) : à mesurer à l'étape 4 ; acceptable tant que le chargement reste raisonnable.
+- **iOS** : l'export nécessite Xcode et un compte développeur Apple pour installer sur appareil ; Android nécessite le SDK et un JDK (installables avec brew). Ces prérequis sont à valider avant l'étape 5.
 - **Tests d'interface** : les tests jsdom de l'interface web ne se transposent pas ; l'interface Godot est vérifiée par des tests de logique (contrôleur, lecture) et par captures d'écran en ligne de commande.
