@@ -1,0 +1,277 @@
+## Session de jeu : porte tout l'état d'interface d'une partie contre les IA (sans nœuds ni horloge système).
+## Reprend index.ts (chrono, rejeu), playback.ts (verrouillage) et hud.ts (modes de ciblage) de l'interface web.
+## Le temps n'avance que par `pump(delta)`.
+extends RefCounted
+
+const Controller = preload("res://game/controller.gd")
+const Interaction = preload("res://game/interaction.gd")
+const Pace = preload("res://game/pace.gd")
+const TurnTimer = preload("res://game/turn_timer.gd")
+const View = preload("res://engine/view.gd")
+const Config = preload("res://engine/config.gd")
+
+signal changed
+## Une action vient d'être affichée : pour les animations (étape 3).
+signal frame_shown(frame: Dictionary, previous_view: Dictionary, view: Dictionary)
+
+const HUMAN := "human"
+
+var controller: Controller
+var view: Dictionary                 # vue affichée, décalée par le rejeu
+var mode: Dictionary = {"kind": "idle"}
+var error: String = ""
+var locked: bool = false
+var seconds_left: int = Config.STEP_SECONDS.play
+
+var _queue: Array = []
+var _pending: Variant = null         # frame dont l'affichage attend la fin de son élan
+var _delay: float = 0.0
+var _step_key: String = ""
+var _timer: TurnTimer = null
+var _disposed: bool = false
+
+
+## `ctrl` : contrôleur fabriqué (tests) ; sinon une partie est créée depuis `cfg` ({name, aiCount, seed}).
+func _init(cfg: Dictionary, ctrl: Controller = null) -> void:
+	controller = ctrl if ctrl != null else Controller.new(Controller.create_game(cfg), HUMAN)
+	view = controller.view()
+	controller.changed.connect(_on_controller_changed)
+	controller.start()
+
+
+var my_turn: bool:
+	get:
+		return Interaction.is_my_turn(view)
+
+
+static func step_key_of(v: Dictionary) -> String:
+	return "%d:%d:%s:%s" % [v.round, v.current, v.phase, v.finished]
+
+
+func dispose() -> void:
+	_disposed = true
+	_queue = []
+	_pending = null
+	locked = false
+	if _timer != null:
+		_timer.stop()
+	if controller.changed.is_connected(_on_controller_changed):
+		controller.changed.disconnect(_on_controller_changed)
+
+
+# --- temps -------------------------------------------------------------------
+
+func pump(delta: float) -> void:
+	if _disposed:
+		return
+	if locked:
+		_delay -= delta
+		while locked and _delay <= 0.0:
+			_advance()
+		return
+	if _timer != null:
+		_timer.tick(delta)
+
+
+func _on_controller_changed() -> void:
+	var frames: Array = controller.take_frames()
+	if frames.is_empty():
+		view = controller.view()
+		_sync_timer()
+		changed.emit()
+		return
+	# Si la lecture quitte mon étape, l'ancien chrono ne doit pas continuer pendant que les IA jouent.
+	for f in frames:
+		if step_key_of(View.view_for(f.state, HUMAN)) != _step_key:
+			_stop_timer()
+			_step_key = ""
+			break
+	_queue.append_array(frames)
+	if not locked:
+		locked = true
+		_delay = 0.0
+		_advance()
+
+
+## Passe à la suite du rejeu : montre la frame en attente, ou prend la suivante, ou termine.
+func _advance() -> void:
+	if _pending != null:
+		var f: Dictionary = _pending
+		_pending = null
+		_show(f)
+		return
+	if _queue.is_empty():
+		locked = false
+		_sync_timer()
+		changed.emit()
+		return
+	var frame: Dictionary = _queue.pop_front()
+	var pre: float = Pace.pre_delay(frame)
+	if pre > 0.0:
+		_pending = frame
+		_delay = pre
+		return
+	_show(frame)
+
+
+func _show(frame: Dictionary) -> void:
+	var prev: Dictionary = view
+	view = View.view_for(frame.state, HUMAN)
+	var is_minion: bool = false
+	if frame.action.type == "playCard":
+		is_minion = _board_size(view) > _board_size(prev)
+	_delay = Pace.delay_for(frame, HUMAN, is_minion)
+	frame_shown.emit(frame, prev, view)
+	changed.emit()
+
+
+static func _board_size(v: Dictionary) -> int:
+	var n: int = 0
+	for p in v.players:
+		n += p.board.size()
+	return n
+
+
+# --- chrono ------------------------------------------------------------------
+
+func _stop_timer() -> void:
+	if _timer != null:
+		_timer.stop()
+
+
+## Le chrono repart à chaque nouvelle étape de mon tour, avec la durée de cette étape.
+func _sync_timer() -> void:
+	if _disposed or locked:
+		return
+	var key: String = step_key_of(view)
+	if key == _step_key:
+		return
+	_step_key = key
+	_stop_timer()
+	if Interaction.is_my_turn(view) and (view.phase == "play" or view.phase == "combat"):
+		_timer = TurnTimer.new(Config.STEP_SECONDS[view.phase])
+		_timer.ticked.connect(func(n: int) -> void:
+			seconds_left = n
+			changed.emit())
+		_timer.expired.connect(_expire)
+		_timer.start()
+
+
+func _expire() -> void:
+	if _disposed or locked:
+		return
+	mode = {"kind": "idle"}
+	var err: Variant = controller.dispatch({"type": "timeout", "player": HUMAN})
+	error = str(err) if err != null else ""
+	if error != "":
+		changed.emit()
+
+
+# --- entrées -----------------------------------------------------------------
+
+func _act(action: Dictionary) -> void:
+	if _disposed or locked:
+		return
+	var prev: Dictionary = mode
+	mode = {"kind": "idle"}
+	error = ""
+	var err: Variant = controller.dispatch(action)
+	if err != null:
+		mode = prev
+		error = str(err)
+		changed.emit()
+
+
+func _set_mode(m: Dictionary) -> void:
+	if _disposed or locked:
+		return
+	mode = m
+	error = ""
+	changed.emit()
+
+
+func _block(reason: String) -> void:
+	if _disposed or locked:
+		return
+	error = reason
+	changed.emit()
+
+
+func choose_people(people_id: String) -> void:
+	_act({"type": "choosePeople", "player": HUMAN, "peopleId": people_id})
+
+
+func click_hand(i: int) -> void:
+	if _disposed or locked:
+		return
+	if mode.kind == "powerDiscard":
+		if mode.indexes.has(i):
+			_act({"type": "heroPower", "player": HUMAN, "handIndex": i})
+		return
+	var a: Dictionary = Interaction.analyze_card(view, i)
+	match a.kind:
+		"direct":
+			_act({"type": "playCard", "player": HUMAN, "handIndex": i})
+		"target":
+			_set_mode({"kind": "cardTarget", "handIndex": i, "targets": a.targets})
+		"blocked":
+			_block(a.reason)
+
+
+func is_target(t: Dictionary) -> bool:
+	return mode.get("targets", []).has(t)
+
+
+func _resolve(t: Dictionary) -> void:
+	match mode.kind:
+		"cardTarget":
+			_act({"type": "playCard", "player": HUMAN, "handIndex": mode.handIndex, "target": t})
+		"powerTarget":
+			_act({"type": "heroPower", "player": HUMAN, "target": t})
+		"attack":
+			_act({"type": "attack", "player": HUMAN, "attacker": mode.uid, "target": t})
+
+
+func click_hero(player_id: String) -> void:
+	if _disposed or locked:
+		return
+	var t: Dictionary = {"kind": "hero", "player": player_id}
+	if is_target(t):
+		_resolve(t)
+
+
+func click_minion(uid: int) -> void:
+	if _disposed or locked:
+		return
+	var t: Dictionary = {"kind": "minion", "uid": uid}
+	if is_target(t):
+		_resolve(t)
+		return
+	if mode.kind == "attack" and mode.uid == uid:
+		_set_mode({"kind": "idle"})
+		return
+	if Interaction.ready_attackers(view).has(uid):
+		_set_mode({"kind": "attack", "uid": uid, "targets": Interaction.attack_options(view, uid)})
+
+
+func click_power() -> void:
+	if _disposed or locked or view.phase == "draft":
+		return
+	var a: Dictionary = Interaction.analyze_hero_power(view)
+	match a.kind:
+		"direct":
+			_act({"type": "heroPower", "player": HUMAN})
+		"target":
+			_set_mode({"kind": "powerTarget", "targets": a.targets})
+		"discard":
+			_set_mode({"kind": "powerDiscard", "indexes": a.indexes})
+		"blocked":
+			_block(a.reason)
+
+
+func click_step() -> void:
+	_act({"type": "nextStep", "player": HUMAN})
+
+
+func cancel() -> void:
+	_set_mode({"kind": "idle"})
