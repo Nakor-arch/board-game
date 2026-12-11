@@ -33,4 +33,4 @@ Les images (cartes, portraits de peuples, dos de carte) se déposent dans `apps/
 
 ## HexFight sous Godot (en cours)
 
-HexFight passe sous Godot (style plus poussé, application mobile). Le moteur de règles et l'IA sont déjà portés en GDScript avec une preuve de parité contre le moteur TypeScript : voir `apps/godot/README.md`. L'interface web actuelle reste en ligne jusqu'à ce que la version Godot la remplace.
+HexFight passe sous Godot (style plus poussé, application mobile). Le moteur de règles et l'IA sont déjà portés en GDScript avec une preuve de parité contre le moteur TypeScript : voir `apps/godot/README.md`. Une interface Godot jouable et sobre existe (`godot --path apps/godot`). L'interface web actuelle reste en ligne jusqu'à ce que la version Godot la remplace (style en étape 3).

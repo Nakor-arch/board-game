@@ -1,6 +1,6 @@
 # HexFight sous Godot
 
-Projet Godot 4.7.2 de HexFight. **Étape 1 terminée : le moteur de règles et l'IA**, portés en GDScript à l'identique du moteur TypeScript (`packages/hexfight`), avec une preuve de parité. L'interface Godot est l'étape suivante (voir `docs/superpowers/specs/2026-12-10-hexfight-godot-design.md`).
+Projet Godot 4.7.2 de HexFight. **Étape 1 : le moteur de règles et l'IA**, portés en GDScript à l'identique du moteur TypeScript (`packages/hexfight`), avec une preuve de parité. **Étape 2 : une interface jouable et sobre** (configuration, draft, partie complète contre 1 à 3 IA, chronos de 15 s, pouvoir avec infobulle, fin de partie). Le style (table ronde, animations, ambiances) est l'étape 3 : voir `docs/superpowers/specs/2026-12-10-hexfight-godot-design.md`.
 
 ## Prérequis
 
@@ -12,6 +12,8 @@ Projet Godot 4.7.2 de HexFight. **Étape 1 terminée : le moteur de règles et l
 | Commande | Effet |
 |---|---|
 | `npm run godot:golden` | Régénère les parties de référence dans `apps/godot/test/golden/` à partir du moteur TS |
+| `godot --path apps/godot` | Lance le jeu dans une fenêtre (1280 × 720, paysage) |
+| `godot --path apps/godot -s res://tools/shots.gd -- /dossier` | Captures d'écran de l'écran de partie (2, 3, 4 joueurs, ciblage, fin), draft et configuration |
 | `npm run godot:test` | Lance toutes les suites de parité dans Godot (environ 45 s) |
 | `npm run godot:test -- -- replay view` | Ne lance que certaines suites (`replay`, `view`, `ai`, `refusals`, `data`, `util`) |
 
@@ -37,7 +39,15 @@ Le lanceur capte les erreurs d'exécution GDScript (`Logger`) : une erreur dans 
 - Pas de `class_name` : chaque module est chargé par `preload("res://engine/xxx.gd")` (fonctions `static`). `turn.gd` charge `draft.gd` à l'exécution pour éviter un cycle de `preload`.
 - Les scripts de `engine/` n'utilisent aucun nœud ni scène : ils servent aussi à un futur serveur.
 
+## Architecture de l'interface
+
+- `game/` — **logique sans nœuds**, testable en ligne de commande : `controller.gd` (état, IA, frames), `interaction.gd` (ce que chaque carte/pouvoir/serviteur permet), `card_text.gd`, `pace.gd` (rythme du rejeu), `turn_timer.gd`, `session.gd` (tout l'état d'interface : mode de ciblage, verrouillage pendant le rejeu, erreur, chrono). Le temps n'avance que par `session.pump(delta)`.
+- `ui/` — nœuds construits **en code** : `app.gd` (enchaîne configuration → draft → partie), `setup_screen.gd`, `draft_screen.gd`, `game_screen.gd` et ses vues (`hero_view`, `minion_view`, `card_view`, `seat_view`, `tooltip`). Ils n'ont aucune logique de jeu : ils affichent la session et lui transmettent les clics. `sync.gd` met les nœuds à jour par clé (les animations de l'étape 3 s'y accrochent).
+- Les illustrations se chargent par `ui/art.gd` depuis `res://assets/art/<genre>/<id>.webp` ; sans fichier, un substitut est affiché.
+- Comportement de référence : l'interface web (`apps/web/src/games/hexfight`). L'analyse des interactions est comparée au TypeScript sur les 50 parties (`analysisHash`), les textes de cartes aussi (`cardTexts`).
+
 ## Structure
 
 - `engine/` — le moteur (un fichier par module TS : `cards`, `decks`, `effects`, `turn`, `actions`, `view`, `ai`…) plus `util.gd` (encodage canonique, empreinte, tri stable).
+- `game/`, `ui/`, `main.tscn`, `tools/` — l'interface (voir ci-dessus).
 - `test/run.gd` — lanceur ; `test/suites/*_suite.gd` — suites ; `test/golden/` — références générées (ne pas modifier à la main).

@@ -45,4 +45,17 @@ func _init() -> void:
 		img.save_png("%s/hexfight-%dj-%s.png" % [out, spec[0], spec[1]])
 		g.queue_free()
 		await process_frame
+	var App = load("res://ui/app.gd")
+	var app = App.new()
+	root.add_child(app)
+	await process_frame
+	await process_frame
+	root.get_viewport().get_texture().get_image().save_png("%s/hexfight-setup.png" % out)
+	app.start({"name": "Moi", "aiCount": 2, "seed": 7})
+	while app.session.locked:
+		app.session.pump(0.2)
+	await process_frame
+	await process_frame
+	await process_frame
+	root.get_viewport().get_texture().get_image().save_png("%s/hexfight-draft.png" % out)
 	quit()

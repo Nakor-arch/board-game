@@ -46,11 +46,10 @@ func refresh() -> void:
 	for id in offers:
 		_choices.add_child(_choice(id))
 	var names: PackedStringArray = []
-	for p in session.view.players:
-		var pid: Variant = p.get("peopleId")
-		if pid != null:
-			names.append("%s : %s" % [p.name, Peoples.IDENTITY[pid].name])
-	_taken.text = "Déjà choisis — " + ", ".join(names) if names.size() > 0 else ""
+	var taken: Array = session.view.draft.taken if session.view.draft != null else []
+	for pid in taken:
+		names.append(Peoples.IDENTITY[pid].name)
+	_taken.text = ("Déjà pris : " + ", ".join(names)) if names.size() > 0 else ""
 
 
 func _choice(id: String) -> Button:

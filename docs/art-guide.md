@@ -19,3 +19,8 @@ Les images vont dans `apps/web/public/art/` (servies telles quelles). Sans image
 - Les ids de cartes sont dans `packages/hexfight/src/cards.ts`, ceux des peuples dans `packages/shared/src/peoples.ts` (`sylvains`, `fermiers`, `nains`, `nomades`, `marchands`, `orques`).
 - Le centre de l'image doit rester lisible : la zone est rognée (`object-fit: cover`) et, pour les serviteurs du plateau et les portraits, découpée en cercle.
 - `npm run art:check` liste les illustrations présentes et celles qui manquent.
+
+
+## Godot
+
+L'interface Godot charge les illustrations depuis `apps/godot/assets/art/<genre>/<id>.webp` (même nommage que ci-dessus). Les images actuelles de `apps/web/public/art/` y seront déplacées à l'étape 5, quand l'interface web de HexFight sera retirée.
