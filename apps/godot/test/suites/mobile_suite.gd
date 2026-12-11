@@ -6,6 +6,8 @@ const Controller = preload("res://game/controller.gd")
 const GameScreen = preload("res://ui/game_screen.gd")
 const Platform = preload("res://ui/platform.gd")
 const TouchAssist = preload("res://visual/touch_assist.gd")
+const Click = preload("res://ui/click.gd")
+const Tooltip = preload("res://ui/tooltip.gd")
 const H = preload("res://test/helpers.gd")
 
 
@@ -19,6 +21,8 @@ static func run(t) -> void:
 	await _lifecycle(t)
 	await _routing(t)
 	await _safe_screens(t)
+	_minor_pure(t)
+	await _fx_pause(t)
 
 
 static func _state(n: int) -> Dictionary:
@@ -375,6 +379,85 @@ static func _safe_screens(t) -> void:
 	await t.tree.process_frame
 	t.ok(dr.position.x == safe.left and dr.size.x == 1600.0 - safe.left - safe.right, "draft : contenu dans la zone sûre")
 	Platform.forced_safe = null
+	sess.dispose()
+	holder.queue_free()
+	await t.tree.process_frame
+
+
+static func _minor_pure(t) -> void:
+	# zone sûre incohérente (plus grande que la moitié de la fenêtre) : ignorée, échelle raisonnable
+	var f: Dictionary = Platform.fit(Vector2(1000, 500), {"left": 900.0, "top": 0.0, "right": 900.0, "bottom": 0.0})
+	t.ok(f.scale >= 0.25 and f.margins.left == 0.0 and f.margins.right == 0.0, "fit : une zone sûre incohérente est ignorée")
+	# marges relatives à la fenêtre : fenêtre pleine écran = marges de l'écran ; fenêtre décalée = encoche comptée une fois
+	var area := Rect2(126, 0, 2274, 1080)
+	var full: Dictionary = Platform.safe_in_window(area, Vector2(0, 0), Vector2(2400, 1080))
+	t.ok(full.left == 126.0 and full.right == 0.0, "zone sûre : fenêtre plein écran")
+	var shifted: Dictionary = Platform.safe_in_window(area, Vector2(100, 0), Vector2(2300, 1080))
+	t.ok(shifted.left == 26.0 and shifted.right == 0.0, "zone sûre : fenêtre décalée, l'encoche n'est pas comptée deux fois")
+	var inner: Dictionary = Platform.safe_in_window(area, Vector2(500, 0), Vector2(1000, 1080))
+	t.ok(inner.left == 0.0 and inner.right == 0.0, "zone sûre : fenêtre loin de l'encoche, aucune marge")
+	# appui long : le relâchement après plus de 800 ms ne déclenche pas le clic
+	var c := Control.new()
+	c.size = Vector2(100, 100)
+	var now: Array = [1000]
+	Click.clock = func() -> int: return now[0]
+	Click.tap(c, _ev(Vector2(50, 50), true, true))
+	now[0] = 1300
+	t.ok(Click.tap(c, _ev(Vector2(50, 50), false, true)), "tactile : appui court = clic")
+	Click.tap(c, _ev(Vector2(50, 50), true, true))
+	now[0] = 2500
+	t.ok(not Click.tap(c, _ev(Vector2(50, 50), false, true)), "tactile : appui long (1,2 s) ne déclenche pas le clic")
+	Click.clock = Callable()
+	c.free()
+	# infobulle : un appui long dont le doigt est relâché ailleurs ne bloque pas le clic suivant
+	var tip := Tooltip.new()
+	tip.press_begin(true)
+	tip.tick(0.6)
+	tip.press_end()
+	tip.tick(0.5)
+	t.ok(not tip.consume_long_press(), "infobulle : appui long relâché hors du bouton, le drapeau expire")
+	tip.press_begin(true)
+	tip.tick(0.6)
+	tip.press_end()
+	t.ok(tip.consume_long_press(), "infobulle : appui long relâché sur le bouton, le clic est bien ignoré")
+	tip.free()
+
+
+static func _fx_pause(t) -> void:
+	var st: Dictionary = _state(2)
+	st.phase = "combat"
+	var holder := Control.new()
+	holder.size = Vector2(1280, 720)
+	t.tree.root.add_child(holder)
+	var sess := Session.new({}, Controller.new(st, "human"))
+	var g := GameScreen.new()
+	holder.add_child(g)
+	g.bind(sess)
+	for _i in 3:
+		await t.tree.process_frame
+	g.fx.speed = 1.0
+	var a = g.minion_node(101)
+	var start: Vector2 = a.global_position
+	sess.click_minion(101)
+	sess.click_minion(112)
+	var _p: int = 0
+	while sess.locked and _p < 10:
+		sess.pump(0.2)
+		_p += 1
+	for _w in 40:   # attendre que l'élan démarre vraiment
+		if a.global_position.distance_to(start) > 1.0:
+			break
+		await t.tree.create_timer(0.02).timeout
+	var moving: Vector2 = a.global_position
+	g.fx.set_paused(true)
+	var at_pause: Vector2 = a.global_position
+	await t.tree.create_timer(0.3).timeout
+	var held: Vector2 = a.global_position
+	t.ok(moving.distance_to(start) > 1.0, "l'attaquant a bien pris son élan avant la pause")
+	t.ok(held.distance_to(at_pause) < 0.01, "pause : l'élan s'arrête exactement là où il était")
+	g.fx.set_paused(false)
+	await t.tree.create_timer(0.5).timeout
+	t.ok(a.global_position.distance_to(held) > 1.0 or a.global_position.is_equal_approx(start), "reprise : l'animation repart")
 	sess.dispose()
 	holder.queue_free()
 	await t.tree.process_frame

@@ -38,9 +38,12 @@ static func margins() -> Dictionary:
 
 ## `win` et `safe` en pixels de l'appareil. Renvoie {scale, size (taille de vue en unités), margins (unités)}.
 static func fit(win: Vector2, safe: Dictionary) -> Dictionary:
+	# une zone sûre qui mange la moitié de la fenêtre est incohérente (fenêtre partagée, valeur erronée) : on l'ignore
+	if safe.left + safe.right >= win.x * 0.5 or safe.top + safe.bottom >= win.y * 0.5:
+		safe = {"left": 0.0, "top": 0.0, "right": 0.0, "bottom": 0.0}
 	var usable_w: float = maxf(1.0, win.x - safe.left - safe.right)
 	var usable_h: float = maxf(1.0, win.y - safe.top - safe.bottom)
-	var s: float = minf(usable_w / BASE.x, usable_h / BASE.y)
+	var s: float = maxf(0.25, minf(usable_w / BASE.x, usable_h / BASE.y))
 	return {
 		"scale": s,
 		"size": win / s,
@@ -48,21 +51,26 @@ static func fit(win: Vector2, safe: Dictionary) -> Dictionary:
 	}
 
 
-## Zone sûre de l'appareil en pixels (zéros hors mobile).
+## Marges de la zone sûre `area` (repère de l'écran) vues depuis une fenêtre {position, taille} : seule la part de la zone
+## sûre qui rogne réellement la fenêtre compte (une fenêtre décalée ne compte pas deux fois l'encoche).
+static func safe_in_window(area: Rect2, win_pos: Vector2, win_size: Vector2) -> Dictionary:
+	return {
+		"left": maxf(0.0, area.position.x - win_pos.x),
+		"top": maxf(0.0, area.position.y - win_pos.y),
+		"right": maxf(0.0, (win_pos.x + win_size.x) - area.end.x),
+		"bottom": maxf(0.0, (win_pos.y + win_size.y) - area.end.y),
+	}
+
+
+## Zone sûre de l'appareil en pixels, relative à la fenêtre (zéros hors mobile).
 static func safe_px() -> Dictionary:
 	var zero := {"left": 0.0, "top": 0.0, "right": 0.0, "bottom": 0.0}
 	if not OS.has_feature("mobile"):
 		return zero
-	var screen: Vector2 = Vector2(DisplayServer.screen_get_size())
 	var area: Rect2 = Rect2(DisplayServer.get_display_safe_area())
 	if area.size == Vector2.ZERO:
 		return zero
-	return {
-		"left": maxf(0.0, area.position.x),
-		"top": maxf(0.0, area.position.y),
-		"right": maxf(0.0, screen.x - area.end.x),
-		"bottom": maxf(0.0, screen.y - area.end.y),
-	}
+	return safe_in_window(area, Vector2(DisplayServer.window_get_position()), Vector2(DisplayServer.window_get_size()))
 
 
 ## À appeler quand la fenêtre change : met à jour les marges et renvoie la taille de vue voulue (ZERO = ne rien changer).

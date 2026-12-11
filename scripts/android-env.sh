@@ -27,7 +27,15 @@ if [ ! -f "$KEYSTORE" ]; then
   echo "Keystore de debug créé : $KEYSTORE (hors dépôt)"
 fi
 
-# Réglages de l'éditeur : sauvegarde unique, puis remplacement des trois valeurs.
+# Réglages de l'éditeur : sauvegarde unique, puis remplacement des valeurs.
+# Si l'éditeur Godot est ouvert, il réécrira ses réglages en quittant : fermez-le avant d'exporter.
+if pgrep -x Godot >/dev/null 2>&1; then
+  echo "Attention : l'éditeur Godot est ouvert ; il écrasera ces réglages en quittant." >&2
+fi
+case "$JDK" in
+  *17*|*21*) ;;
+  *) echo "Attention : JDK $JDK (Godot 4 attend un JDK 17 ou 21)." >&2 ;;
+esac
 [ -f "$SETTINGS.avant-hexfight" ] || cp "$SETTINGS" "$SETTINGS.avant-hexfight"
 python3 - "$SETTINGS" "$SDK" "$JDK" "$KEYSTORE" <<'PY'
 import re, sys
@@ -36,7 +44,12 @@ s = open(path).read()
 for key, val in [("android_sdk_path", sdk), ("java_sdk_path", jdk), ("debug_keystore", ks), ("debug_keystore_user", "androiddebugkey"), ("debug_keystore_pass", "android")]:
     line = f'export/android/{key} = "{val}"'
     pat = re.compile(rf'^export/android/{key} = .*$', re.M)
-    s = pat.sub(line, s) if pat.search(s) else s.replace("[resource]\n", "[resource]\n" + line + "\n", 1)
+    if pat.search(s):
+        s = pat.sub(lambda _m: line, s)   # lambda : un « \\ » dans un chemin ne doit pas être interprété
+    elif "[resource]\n" in s:
+        s = s.replace("[resource]\n", "[resource]\n" + line + "\n", 1)
+    else:
+        sys.exit("Réglages de Godot inattendus : section [resource] absente dans " + path)
 open(path, "w").write(s)
 PY
 echo "Environnement Android prêt : SDK $SDK, JDK $JDK"

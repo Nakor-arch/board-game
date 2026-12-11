@@ -4,3 +4,4 @@ dist
 art-source/
 apps/web/public/hexfight/
 apps/godot/build/
+apps/godot/export_presets.cfg.sauvegarde

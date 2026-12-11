@@ -16,6 +16,7 @@ var temps: Array = []            # nœuds temporaires (flottants, carte lancée)
 var _tweens: Array = []
 var _lunge: Dictionary = {}      # uid -> {node, origin}
 var _materialize: Array = []
+var _paused: bool = false
 var _shake_tween: Tween = null
 
 
@@ -33,8 +34,21 @@ func bind(game_screen, s) -> void:
 	s.changed.connect(_on_changed)
 
 
+## Pause (arrière-plan, confirmation) : les animations en cours s'arrêtent et reprennent là où elles en étaient.
+func set_paused(p: bool) -> void:
+	_paused = p
+	for tw in _tweens:
+		if tw.is_valid():
+			if p:
+				tw.pause()
+			else:
+				tw.play()
+
+
 func _tween() -> Tween:
 	var tw: Tween = create_tween()
+	if _paused:
+		tw.pause()
 	tw.set_speed_scale(speed)
 	_tweens = _tweens.filter(func(x): return x.is_valid())
 	_tweens.append(tw)

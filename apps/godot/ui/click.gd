@@ -4,6 +4,15 @@
 extends RefCounted
 
 const MOVE_LIMIT := 16.0
+## Au-delà de cette durée (ms), un relâchement n'est plus un clic : un appui long n'est pas une action par erreur.
+const MAX_TAP_MS := 800
+
+## Horloge (ms) ; surcharge des tests.
+static var clock: Callable = Callable()
+
+
+static func _now() -> int:
+	return clock.call() if clock.is_valid() else Time.get_ticks_msec()
 
 
 static func is_press(event: InputEvent) -> bool:
@@ -22,9 +31,13 @@ static func tap(control: Control, event: InputEvent) -> bool:
 		return event.pressed
 	if event.pressed:
 		control.set_meta("tap_start", event.position)
+		control.set_meta("tap_ms", _now())
 		return false
 	if not control.has_meta("tap_start"):
 		return false
 	var start: Vector2 = control.get_meta("tap_start")
+	var since: int = _now() - int(control.get_meta("tap_ms", 0))
 	control.remove_meta("tap_start")
+	if since > MAX_TAP_MS:
+		return false
 	return start.distance_to(event.position) <= MOVE_LIMIT and Rect2(Vector2.ZERO, control.size).has_point(event.position)

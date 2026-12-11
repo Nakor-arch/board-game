@@ -6,6 +6,7 @@ const Theme_ = preload("res://ui/theme.gd")
 
 const HOVER_DELAY := 1.0
 const LONG_PRESS := 0.5
+const GRACE := 0.3
 
 var title_label: Label
 var desc_label: Label
@@ -16,6 +17,7 @@ var _hover: bool = false
 var _pressing: bool = false
 var _t: float = 0.0
 var _long_press_used: bool = false
+var _grace: float = -1.0   # après le relâchement, le clic qui suit dispose de ce délai pour consommer l'appui long
 
 
 func _init() -> void:
@@ -68,6 +70,8 @@ func press_begin(touch: bool = true) -> void:
 
 func press_end() -> void:
 	_pressing = false
+	if _long_press_used:
+		_grace = GRACE
 	if shown:
 		hide_now()
 
@@ -86,6 +90,10 @@ func hide_now() -> void:
 
 
 func tick(delta: float) -> void:
+	if _grace >= 0.0:
+		_grace -= delta
+		if _grace < 0.0:
+			_long_press_used = false   # relâché ailleurs que sur le bouton : pas de clic à ignorer
 	if shown or not (_hover or _pressing):
 		return
 	_t += delta

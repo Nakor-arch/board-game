@@ -68,8 +68,11 @@ func _notification(what: int) -> void:
 
 
 func _refresh_pause() -> void:
+	var paused: bool = _background or _confirm != null
 	if session != null:
-		session.set_paused(_background or _confirm != null)
+		session.set_paused(paused)
+	if screen != null and screen.get("fx") != null:
+		screen.fx.set_paused(paused)
 
 
 func _set_keep_awake(on: bool) -> void:

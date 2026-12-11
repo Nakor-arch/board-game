@@ -13,13 +13,17 @@ xcodebuild -version >/dev/null 2>&1 || need "Xcode (App Store), puis : sudo xcod
 VERSION="$(godot --version 2>/dev/null | sed -E 's/\.(official|custom_build|mono).*//')"
 TEMPLATES="$HOME/Library/Application Support/Godot/export_templates/$VERSION"
 [ -e "$TEMPLATES/ios.zip" ] || need "modèles d'export iOS de Godot $VERSION (Godot > Éditeur > Gérer les modèles d'export)"
-[ -n "${HEXFIGHT_IOS_TEAM_ID:-}" ] || need "HEXFIGHT_IOS_TEAM_ID (identifiant d'équipe Apple, 10 caractères)"
+[[ "${HEXFIGHT_IOS_TEAM_ID:-}" =~ ^[A-Z0-9]{10}$ ]] || need "HEXFIGHT_IOS_TEAM_ID valide (identifiant d'équipe Apple : 10 caractères, majuscules et chiffres)"
 if [ "$fail" -ne 0 ]; then
   echo "Export iOS impossible tant que ces prérequis manquent." >&2
   exit 1
 fi
 
 PRESETS="apps/godot/export_presets.cfg"
+if [ -e "$PRESETS.sauvegarde" ]; then
+  echo "$PRESETS.sauvegarde existe : un export précédent a été interrompu. Vérifiez que $PRESETS ne contient pas d'identifiant d'équipe, puis supprimez la sauvegarde." >&2
+  exit 1
+fi
 cp "$PRESETS" "$PRESETS.sauvegarde"
 trap 'mv -f "$PRESETS.sauvegarde" "$PRESETS"' EXIT
 sed -i '' "s|^application/app_store_team_id=.*|application/app_store_team_id=\"$HEXFIGHT_IOS_TEAM_ID\"|" "$PRESETS"
@@ -27,7 +31,7 @@ sed -i '' "s|^application/app_store_team_id=.*|application/app_store_team_id=\"$
 OUT="apps/godot/build/ios"
 rm -rf "$OUT"
 mkdir -p "$OUT"
-godot --headless --path apps/godot --import >/dev/null 2>&1 || true
+if ! log="$(godot --headless --path apps/godot --import 2>&1)"; then echo "$log" >&2; echo "Import des ressources en échec." >&2; exit 1; fi
 godot --headless --path apps/godot --export-release "iOS" "build/ios/HexFight.ipa"
 [ -d "$OUT/HexFight.xcodeproj" ] || { echo "Export iOS en échec : projet Xcode absent." >&2; exit 1; }
 echo "Projet Xcode : $OUT/HexFight.xcodeproj — l'ouvrir dans Xcode, choisir l'appareil, puis Run."
