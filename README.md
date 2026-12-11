@@ -38,3 +38,4 @@ HexFight tourne sous Godot (table ronde, animations, ambiances ; application mob
 - **Jouer dans Godot :** `godot --path apps/godot`.
 - **Jouer sur le site :** `npm run godot:web` (export Web dans `apps/web/public/hexfight/`, ignoré par git) puis `npm run dev` et `#/hexfight`. Sans export, la page l'indique. Le jeu est servi dans une iframe ; `npm run build` copie l'export dans `dist/`.
 - L'ancienne interface web de HexFight a été supprimée (étape 4).
+- **Mobile (étape 5)** : `npm run godot:android:run` (APK de debug sur émulateur ou appareil) ; iOS prêt à lancer dès qu'Xcode et un compte développeur Apple existent (`npm run godot:ios`). Détails et limites : `apps/godot/README.md`.

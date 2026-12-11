@@ -16,7 +16,8 @@
     "godot:golden": "vite-node scripts/gen-golden.ts",
     "godot:web": "bash scripts/godot-web.sh",
     "godot:android": "bash scripts/godot-android.sh",
-    "godot:android:run": "bash scripts/godot-android.sh run"
+    "godot:android:run": "bash scripts/godot-android.sh run",
+    "godot:ios": "bash scripts/godot-ios.sh"
   },
   "devDependencies": {
     "jsdom": "^31.0.1",

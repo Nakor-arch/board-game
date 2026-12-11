@@ -16,6 +16,7 @@ Projet Godot 4.7.2 de HexFight. **Étape 1 : le moteur de règles et l'IA**, por
 | `godot --path apps/godot -s res://tools/shots.gd -- /dossier` | Captures d'écran de l'écran de partie (2, 3, 4 joueurs, ciblage, fin), draft et configuration |
 | `npm run godot:web` | Exporte le jeu pour le web dans `apps/web/public/hexfight/` (ignoré par git) : wasm ≈ 38 Mo (gzip ≈ 9,7 Mo), pck ≈ 8 Mo ; le site le sert sur `#/hexfight` |
 | `npm run godot:android` / `godot:android:run` | Exporte l'APK de debug (`apps/godot/build/hexfight-debug.apk`, ≈ 35 Mo, arm64, rendu Compatibilité) ; avec `run`, l'installe et le lance sur l'appareil ou l'émulateur connecté. `scripts/android-env.sh` vérifie le SDK/JDK et règle l'éditeur Godot (sauvegarde `editor_settings-4.7.tres.avant-hexfight`) ; les licences Android restent à accepter par l'utilisateur (`sdkmanager --licenses`) |
+| `npm run godot:ios` | Exporte le projet Xcode (`apps/godot/build/ios/`). **Non exécuté à ce jour** : Xcode, les modèles d'export iOS de Godot et `HEXFIGHT_IOS_TEAM_ID` (identifiant d'équipe Apple, jamais versionné) sont requis ; le script le vérifie et s'arrête sinon |
 | `npm run godot:import` | Importe les images (nécessaire avant les tests ; lancé par `godot:test`) |
 | `godot --path apps/godot -s res://tools/anim_shots.gd -- /dossier` | Séquence de captures pendant une attaque |
 | `npm run godot:test` | Lance toutes les suites de parité dans Godot (environ 45 s) |
@@ -79,3 +80,12 @@ Les calculs purs (secteurs, particules, différences de vues, secousse) sont com
 - `engine/` — le moteur (un fichier par module TS : `cards`, `decks`, `effects`, `turn`, `actions`, `view`, `ai`…) plus `util.gd` (encodage canonique, empreinte, tri stable).
 - `game/`, `ui/`, `main.tscn`, `tools/` — l'interface (voir ci-dessus).
 - `test/run.gd` — lanceur ; `test/suites/*_suite.gd` — suites ; `test/golden/` — références générées (ne pas modifier à la main).
+
+
+## Mobile (étape 5)
+
+- **Android** : `bash scripts/android-env.sh` vérifie le SDK/JDK et règle Godot ; `npm run godot:android:run` installe et lance l'APK de debug (arm64, ≈ 35 Mo, rendu Compatibilité = OpenGL ES) sur l'appareil ou l'émulateur connecté (AVD `hexfight` : `avdmanager`, image `android-34;google_apis;arm64-v8a`). Essais faits sur émulateur 2400×1080 uniquement.
+- **Écrans** : `window/stretch/aspect="expand"` (la hauteur de référence reste 720, la largeur s'étend : 20:9 plein écran sans bandes). `ui/platform.gd` lit la zone sûre de l'appareil (encoche, barre de gestes), calcule l'échelle qui y fait tenir 1280 × 720 unités (`Platform.fit`) et fournit les marges ; le décor reste plein écran. Sur ordinateur et dans le web : aucun changement.
+- **Toucher** : au toucher, un clic part au **relâchement** (un glissement ne joue rien, `ui/click.gd`) ; un appui qui rate tout vise le contrôle le plus proche dans une zone de 7 mm (`visual/touch_assist.gd`, `Platform.min_target()`).
+- **Cycle de vie** : `Session.set_paused` (arrière-plan ou confirmation), images bornées à 0,25 s (le chrono ne perd pas d'un coup le temps d'une absence), bouton Retour = confirmation « Quitter la partie ? » (sur l'accueil : quitter), écran maintenu allumé en partie.
+- **Limites connues** : pas de mesure de fluidité sur appareil réel (à faire : 4 joueurs avec ambiances, densité par défaut `Settings.AMBIENT_DENSITY`) ; pas de clavier virtuel testé ; iOS non exécuté ; `com.hexfight.game` est un identifiant provisoire ; pas de portrait ni de publication sur les stores ; les dialogues et boutons natifs hors de l'aide au toucher mesurent environ 3 à 5 mm sur un téléphone (« Passer au combat », « Annuler »).
