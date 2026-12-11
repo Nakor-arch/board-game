@@ -147,7 +147,22 @@ func _on_changed() -> void:
 			tw.tween_property(body, "modulate:a", 1.0, 0.5)
 		tw.tween_property(n, "scale", Vector2.ONE, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		tw.chain().tween_callback(_restore.bind(n))
+		_materialize_creature(n)
 	_materialize = []
+
+
+## La créature se matérialise sur la carte (1,2 s) : minuscule et éblouissante, grossit au-delà de sa taille, se pose.
+func _materialize_creature(n: Control) -> void:
+	var c: Control = n.get("creature")
+	if c == null:
+		return
+	c.scale = Vector2(0.1, 0.1)
+	c.modulate = Color(4, 4, 4, 0)
+	var tw: Tween = _tween()
+	tw.tween_property(c, "scale", Vector2(1.25, 1.25), 0.54).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(c, "modulate", Color(2.2, 2.2, 2.2, 1), 0.54).set_ease(Tween.EASE_OUT)
+	tw.tween_property(c, "scale", Vector2.ONE, 0.66).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(c, "modulate", Color.WHITE, 0.66).set_ease(Tween.EASE_OUT)
 
 
 # --- secousse ---------------------------------------------------------------------
