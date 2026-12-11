@@ -30,3 +30,7 @@ Le serveur et les salles en ligne (lien d'invitation) viennent dans un second pl
 ## Illustrations de HexFight
 
 Les images (cartes, portraits de peuples, dos de carte) se déposent dans `apps/web/public/art/` ; sans image, un substitut est affiché. Une carte posée reste sur la table, grisée, et la créature (`creatures/<id>.webp`) se matérialise dessus. Voir `docs/art-guide.md` (tailles, noms) et lancer `npm run art:check` pour lister les illustrations manquantes.
+
+## HexFight sous Godot (en cours)
+
+HexFight passe sous Godot (style plus poussé, application mobile). Le moteur de règles et l'IA sont déjà portés en GDScript avec une preuve de parité contre le moteur TypeScript : voir `apps/godot/README.md`. L'interface web actuelle reste en ligne jusqu'à ce que la version Godot la remplace.

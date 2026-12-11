@@ -94,12 +94,19 @@ function refusalsAt(s: GameState, action: Action, seed: number): unknown[] {
   return out;
 }
 
-function playGame(n: number, seed: number, draft: boolean, full: boolean): unknown {
+/** Cas limites rencontrés pendant la partie (pour vérifier que le corpus les couvre). */
+function coverageOf(s: GameState, boardFull: boolean): Record<string, boolean> {
+  const has = (t: string): boolean => s.log.some((l) => l.includes(t));
+  return { fatigue: has('n\'a plus de cartes'), handFull: has('main pleine'), boardFull, roundLimit: has('Limite de'), eliminated: has('est éliminé') };
+}
+
+function playGame(n: number, seed: number, draft: boolean, full: boolean, policy: 'ai' | 'passive' = 'ai'): unknown {
   const options = { seed, draft, players: Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `P${i}`, isAI: true })) };
   let s = newGame(options);
   const initialState = structuredClone(s);
   const steps: Step[] = [];
   let guard = 0;
+  let boardFull = false;
   while (!s.finished) {
     if (++guard > 20000) throw new Error(`partie sans fin (n=${n}, seed=${seed})`);
     const player = s.players[s.current].id;
@@ -108,16 +115,18 @@ function playGame(n: number, seed: number, draft: boolean, full: boolean): unkno
     const me = view.players.find((p) => p.id === player)!;
     const targets: Record<string, unknown> = {};
     for (const m of me.board) targets[String(m.uid)] = attackTargets(view, m.uid);
-    const step: Step = { player, action: aiAction, aiAction, hashBefore: hashOf(s), viewHash: hashOf(view), targets, checkError: checkAction(view, aiAction) };
-    if (steps.length % 7 === 0) step.refusals = refusalsAt(s, aiAction, seed * 1000 + steps.length);
-    const r = applyAction(s, aiAction);
+    const action: Action = policy === 'passive' ? { type: 'nextStep', player } : aiAction;
+    const step: Step = { player, action, aiAction, hashBefore: hashOf(s), viewHash: hashOf(view), targets, checkError: checkAction(view, action) };
+    if (steps.length % 7 === 0) step.refusals = refusalsAt(s, action, seed * 1000 + steps.length);
+    const r = applyAction(s, action);
     if (!r.ok) throw new Error(`action refusée : ${r.error} (n=${n}, seed=${seed})`);
     s = r.state;
+    if (s.players.some((p) => p.board.length >= MAX_BOARD)) boardFull = true;
     step.hashAfter = hashOf(s);
     if (full) step.stateAfter = structuredClone(s);
     steps.push(step);
   }
-  return { options, full, ...(full ? { initialState } : {}), initialHash: hashOf(initialState), steps, final: { winner: s.winner, round: s.round, finished: s.finished } };
+  return { options, full, ...(full ? { initialState } : {}), initialHash: hashOf(initialState), steps, final: { winner: s.winner, round: s.round, finished: s.finished }, coverage: coverageOf(s, boardFull) };
 }
 
 export const GAME_COUNTS = [2, 3, 4];
@@ -133,5 +142,7 @@ export function generate(): Record<string, string> {
     const full = seed === 2 && draft;
     files[`games/${n}p-${seed}-${draft ? 'draft' : 'nodraft'}.json`] = JSON.stringify(playGame(n, seed, draft, full));
   }
+  // Parties passives : tout le monde passe son tour jusqu'à la limite de manches (fatigue, fin par limite).
+  for (const n of [2, 4]) files[`games/passive-${n}p.json`] = JSON.stringify(playGame(n, 3, false, false, 'passive'));
   return files;
 }

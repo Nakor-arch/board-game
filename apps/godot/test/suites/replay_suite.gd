@@ -43,7 +43,7 @@ static func game_files() -> Array:
 
 static func run(t) -> void:
 	var files: Array = game_files()
-	t.ok(files.size() == 48, "48 parties de référence")
+	t.ok(files.size() == 50, "50 parties de référence (48 IA + 2 passives)")
 	for f in files:
 		var g: Dictionary = Util.load_json("res://test/golden/games/" + f)
 		var state: Dictionary = Game.new_game(g.options)

@@ -23,8 +23,8 @@ describe('parties de référence', () => {
   it('déterministe : une deuxième génération est identique octet pour octet', () => {
     expect(generate()).toEqual(files);
   });
-  it('48 parties, toutes terminées avec un vainqueur', () => {
-    expect(games).toHaveLength(GAME_COUNTS.length * GAME_SEEDS.length * 2);
+  it('48 parties de l’IA + 2 parties passives, toutes terminées avec un vainqueur', () => {
+    expect(games).toHaveLength(GAME_COUNTS.length * GAME_SEEDS.length * 2 + 2);
     for (const [k, g] of games) {
       expect(g.final.finished, k).toBe(true);
       expect(g.final.winner, k).not.toBeNull();
@@ -48,6 +48,11 @@ describe('parties de référence', () => {
     expect(out.ok).toBe(false);
     expect(out.error).toBe('Carte introuvable dans votre main.');
     expect(r.some((x) => x.action.handIndex === 0.5 && !x.ok)).toBe(true);
+  });
+  it('le corpus couvre les cas limites : fatigue, main pleine, plateau plein, limite de manches, éliminations à 4 joueurs', () => {
+    const covered = (key: string, filter: (k: string) => boolean = () => true) => games.some(([k, g]) => filter(k) && g.coverage[key]);
+    for (const key of ['fatigue', 'handFull', 'boardFull', 'roundLimit']) expect(covered(key), key).toBe(true);
+    expect(covered('eliminated', (k) => k.includes('/4p-')), 'éliminations à 4 joueurs').toBe(true);
   });
   it('taille totale sous 8 Mo', () => {
     const total = Object.values(files).reduce((a, c) => a + c.length, 0);
