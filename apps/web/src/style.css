@@ -267,3 +267,7 @@ details.card > summary { cursor:pointer; font-weight:700; }
   .hf-dock-left { grid-template-columns:auto 1fr auto; align-items:center; justify-items:start; }
   .hf-dock-right { grid-template-columns:1fr 1fr; }
 }
+
+/* HexFight (Godot) : l'iframe occupe toute la fenêtre, le jeu garde lui-même son ratio (bandes noires) ; le lien d'accueil reste au-dessus */
+.hf-embed { position:fixed; inset:0; width:100%; height:100%; border:0; background:#000; }
+.hf-embed-missing { max-width:36rem; margin:4rem auto; padding:1rem 1.25rem; border:1px solid var(--line); border-radius:8px; background:#fff; }
