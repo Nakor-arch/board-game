@@ -3,6 +3,7 @@ extends RefCounted
 
 const Util = preload("res://engine/util.gd")
 
+var tree: SceneTree
 var count: int = 0
 var failures: Array[String] = []
 

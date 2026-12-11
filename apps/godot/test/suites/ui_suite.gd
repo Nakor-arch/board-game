@@ -1,0 +1,322 @@
+## Interface : réconciliation, configuration, draft, écran de partie et interactions.
+extends RefCounted
+
+const Sync = preload("res://ui/sync.gd")
+const SetupScreen = preload("res://ui/setup_screen.gd")
+const DraftScreen = preload("res://ui/draft_screen.gd")
+const App = preload("res://ui/app.gd")
+const Session = preload("res://game/session.gd")
+const Controller = preload("res://game/controller.gd")
+const GameScreen = preload("res://ui/game_screen.gd")
+const Tooltip = preload("res://ui/tooltip.gd")
+const H = preload("res://test/helpers.gd")
+
+
+static func _frames(t, n: int = 2) -> void:
+	for i in n:
+		await t.tree.process_frame
+
+
+static func run(t) -> void:
+	_sync(t)
+	await _setup(t)
+	await _app_draft(t)
+	await _game(t)
+	await _interactions(t)
+	_tooltip(t)
+	await _end(t)
+
+
+static func _sync(t) -> void:
+	var box := VBoxContainer.new()
+	var made := [0]
+	var key := func(it): return it.id
+	var make := func(it):
+		made[0] += 1
+		return Label.new()
+	var update := func(n, it): n.text = it.text
+	Sync.sync(box, [{"id": 1, "text": "a"}, {"id": 2, "text": "b"}], key, make, update)
+	t.ok(box.get_child_count() == 2 and made[0] == 2, "sync : création")
+	var first: Node = box.get_child(0)
+	Sync.sync(box, [{"id": 1, "text": "a2"}, {"id": 2, "text": "b"}, {"id": 3, "text": "c"}], key, make, update)
+	t.ok(box.get_child(0) == first and first.text == "a2", "sync : nœud conservé et mis à jour")
+	t.ok(box.get_child_count() == 3 and made[0] == 3, "sync : ajout")
+	Sync.sync(box, [{"id": 3, "text": "c"}, {"id": 1, "text": "a2"}], key, make, update)
+	t.ok(box.get_child_count() == 2 and box.get_child(1) == first and box.get_child(0).text == "c", "sync : suppression et ordre")
+	Sync.sync(box, [], key, make, update)
+	t.ok(box.get_child_count() == 0, "sync : vidage")
+	box.free()
+
+
+static func _setup(t) -> void:
+	var s := SetupScreen.new()
+	t.tree.root.add_child(s)
+	var got: Array = []
+	s.started.connect(func(cfg): got.append(cfg))
+	s.name_edit.text = "   "
+	s.ai_option.select(2)
+	s.start_button.pressed.emit()
+	t.ok(got.size() == 1 and got[0].name == "Joueur" and got[0].aiCount == 3, "configuration : nom par défaut, 3 IA")
+	t.ok(typeof(got[0].seed) == TYPE_INT and got[0].seed >= 0, "configuration : graine entière")
+	s.name_edit.text = "  Alice  "
+	s.ai_option.select(0)
+	s.submit()
+	t.ok(got[1].name == "Alice" and got[1].aiCount == 1, "configuration : nom nettoyé, 1 IA")
+	t.ok(s.name_edit.max_length == 20, "nom limité à 20 caractères")
+	s.queue_free()
+	await _frames(t)
+
+
+static func _app_draft(t) -> void:
+	var app := App.new()
+	t.tree.root.add_child(app)
+	await _frames(t)
+	t.ok(app.screen_kind() == "setup", "l'application démarre sur la configuration")
+	app.start({"name": "Moi", "aiCount": 2, "seed": 7})
+	t.ok(app.screen_kind() == "draft", "lancement : écran de draft")
+	# on laisse se dérouler les choix des IA qui précèdent le mien
+	var guard: int = 0
+	while app.session.locked and guard < 1000:
+		app.session.pump(0.1)
+		guard += 1
+	var offers: Array = app.session.view.draft.offers
+	t.ok(offers.size() == 3, "trois offres")
+	var d: Control = app.screen
+	for id in offers:
+		t.ok(d.find_child("choose-" + id, true, false) != null, "bouton de choix : " + id)
+	var pick: String = offers[1]
+	d.find_child("choose-" + pick, true, false).pressed.emit()
+	guard = 0
+	while app.session.locked and guard < 1000:
+		app.session.pump(0.1)
+		guard += 1
+	t.ok(app.session.view.phase == "play", "après le choix : phase de jeu")
+	var me: Dictionary = {}
+	for p in app.session.view.players:
+		if p.id == "human":
+			me = p
+	t.ok(me.peopleId == pick, "mon peuple est celui choisi")
+	app.queue_free()
+	await _frames(t)
+
+
+static func _click(node: Control) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = true
+	node.gui_input.emit(e)
+
+
+static func _fab(n: int, scenario: String = "play") -> Dictionary:
+	var s: Dictionary = H.mk_state(n, ["sylvains", "orques", "nains", "marchands"].slice(0, n))
+	s.phase = "combat" if scenario == "combat" else "play"
+	for i in n:
+		s.players[i].mana = 6
+		s.players[i].maxMana = 6
+		s.players[i].board = [H.mk(100 + i * 10 + 1, "soldat"), H.mk(100 + i * 10 + 2, "sentinelle")]
+	s.players[0].hand = ["soldat", "eclair", "renfort", "sentinelle", "cavalier", "floraison", "recrue"]
+	if scenario == "end":
+		s.finished = true
+		s.winner = "ai0"
+	return s
+
+
+static func _screen(t, st: Dictionary) -> Array:
+	var sess := Session.new({}, Controller.new(st, "human"))
+	var g := GameScreen.new()
+	t.tree.root.add_child(g)
+	g.bind(sess)
+	await t.tree.process_frame
+	await t.tree.process_frame
+	return [g, sess]
+
+
+static func _game(t) -> void:
+	# sièges : 2, 3 et 4 joueurs
+	var expect: Dictionary = {2: ["top"], 3: ["left", "right"], 4: ["left", "top", "right"]}
+	for n in [2, 3, 4]:
+		var r: Array = await _screen(t, _fab(n))
+		var g = r[0]
+		var visible_pos: Array = []
+		for pos in ["left", "top", "right"]:
+			if g.zones[pos].root.visible:
+				visible_pos.append(pos)
+		t.eq(visible_pos, expect[n], "%d joueurs : sièges visibles" % n)
+		for i in expect[n].size():
+			t.ok(g.zones[expect[n][i]].seat.hero.player_id == "ai%d" % i, "%d joueurs : %s = ai%d" % [n, expect[n][i], i])
+			t.ok(g.zones[expect[n][i]].board.get_child_count() == 2, "%d joueurs : plateau adverse" % n)
+		t.ok(g.my_board.get_child_count() == 2, "mon plateau")
+		t.ok(g.hand_box.get_child_count() == 7, "7 cartes en main")
+		t.ok(g.timer_label.visible and g.timer_label.text == "15 s", "chrono affiché à mon tour")
+		r[1].dispose()
+		g.queue_free()
+	# contenu d'une carte, d'un serviteur, d'un héros
+	var r2: Array = await _screen(t, _fab(2))
+	var g2 = r2[0]
+	var bolt = g2.hand_box.get_child(1)
+	t.ok(bolt.name_label.text == "Éclair" and bolt.cost_label.text.contains("2") and bolt.text_label.text.contains("3 dégâts"), "carte : coût, nom, texte")
+	var sent = g2.my_board.get_child(1)
+	t.ok(sent.stats_label.text == "1/3" and sent.tag_label.text.contains("Prov."), "serviteur : stats et Provocation")
+	t.ok(g2.zones.top.seat.hero.stats_label.text.contains("PV 30"), "héros adverse : PV")
+	t.ok(g2.power_button.text == "Pousse (2)" or g2.power_button.text.ends_with("(2)"), "bouton de pouvoir : " + g2.power_button.text)
+	t.ok(g2.step_button.text == "Passer au combat" and not g2.step_button.disabled, "bouton d'étape")
+	# nœuds réutilisés d'un changement à l'autre
+	var same_hand = g2.hand_box.get_child(0)
+	var same_min = g2.my_board.get_child(0)
+	r2[1].changed.emit()
+	t.ok(g2.hand_box.get_child(0) == same_hand and g2.my_board.get_child(0) == same_min, "nœuds réutilisés")
+	# héros éliminé
+	r2[1].controller.state.players[1].alive = false
+	r2[1].view = r2[1].controller.view()
+	r2[1].changed.emit()
+	t.ok(g2.zones.top.seat.hero.dead_label.visible, "héros éliminé marqué")
+	r2[1].dispose()
+	g2.queue_free()
+	# je suis éliminé : bandeau, la partie continue
+	var st: Dictionary = _fab(3)
+	st.players[0].alive = false
+	st.current = 1
+	st.players[1].isAI = false  # pas de rejeu IA dans ce test d'affichage
+	var r3: Array = await _screen(t, st)
+	t.ok(r3[0].dead_banner.visible, "bandeau « éliminé »")
+	t.ok(not r3[0].timer_label.visible, "pas de chrono quand ce n'est pas mon tour")
+	t.ok(r3[0].step_button.disabled and r3[0].power_button.disabled, "boutons inactifs hors de mon tour")
+	r3[1].dispose()
+	r3[0].queue_free()
+	await t.tree.process_frame
+
+
+static func _interactions(t) -> void:
+	# carte directe, carte ciblée, annuler
+	var st: Dictionary = _fab(2)
+	st.players[0].hand = ["soldat", "eclair"]
+	var r: Array = await _screen(t, st)
+	var g = r[0]
+	var s = r[1]
+	_click(g.hand_box.get_child(1))
+	t.ok(s.mode.kind == "cardTarget", "clic sur l'éclair : mode ciblage")
+	t.ok(g.cancel_button.visible, "bouton Annuler visible en ciblage")
+	t.ok(g.zones.top.seat.hero.get_theme_stylebox("panel").border_color == Color("#ef4444"), "héros cible en rouge")
+	g.cancel_button.pressed.emit()
+	t.ok(s.mode.kind == "idle" and not g.cancel_button.visible, "Annuler")
+	_click(g.hand_box.get_child(1))
+	_click(g.zones.top.seat.hero)
+	t.ok(s.controller.state.players[1].hp == 27 and s.mode.kind == "idle", "éclair lancé sur le héros adverse")
+	t.ok(s.locked and g.modulate.r < 1.0 and g.step_button.disabled, "interface grisée pendant le rejeu")
+	_click(g.hand_box.get_child(0))
+	t.ok(s.controller.state.players[0].board.size() == 2, "clic ignoré pendant le rejeu")
+	s.pump(2.0)
+	_click(g.hand_box.get_child(0))
+	t.ok(s.controller.state.players[0].board.size() == 3, "carte directe jouée par un clic")
+	# bouton d'étape
+	s.pump(2.0)
+	g.step_button.pressed.emit()
+	s.pump(2.0)
+	t.ok(s.controller.state.phase == "combat" and g.step_button.text == "Terminer le tour", "passage au combat")
+	s.dispose()
+	g.queue_free()
+
+	# pouvoir et défausse
+	st = _fab(2)
+	st.players[0].peopleId = "marchands"
+	st.players[0].hand = ["soldat", "recrue"]
+	r = await _screen(t, st)
+	g = r[0]
+	s = r[1]
+	g.power_button.pressed.emit()
+	t.ok(s.mode.kind == "powerDiscard" and g.hint_label.text == "Choisissez la carte à défausser.", "pouvoir marchand : défausse et aide")
+	_click(g.hand_box.get_child(0))
+	t.ok(s.mode.kind == "idle" and s.controller.state.players[0].heroPowerUsed, "carte défaussée")
+	s.dispose()
+	g.queue_free()
+
+	# message d'erreur : affiché puis effacé après 3 s
+	st = _fab(2)
+	st.players[0].hand = ["soldat"]
+	st.players[0].mana = 0
+	r = await _screen(t, st)
+	g = r[0]
+	s = r[1]
+	_click(g.hand_box.get_child(0))
+	t.ok(g.error_label.text != "", "erreur affichée")
+	s.pump(2.9)
+	t.ok(g.error_label.text != "", "erreur encore affichée à 2,9 s")
+	s.pump(0.2)
+	t.ok(g.error_label.text == "" and s.error == "", "erreur effacée après 3 s")
+	s.dispose()
+	g.queue_free()
+
+	# attaque par clics
+	st = _fab(2, "combat")
+	r = await _screen(t, st)
+	g = r[0]
+	s = r[1]
+	_click(g.my_board.get_child(0))
+	t.ok(s.mode.kind == "attack" and g.my_board.get_child(0).get_theme_stylebox("panel").border_color == Color("#facc15"), "attaquant sélectionné en jaune")
+	_click(g.zones.top.board.get_child(1))
+	t.ok(s.mode.kind == "idle" and s.controller.state.players[0].board[0].attacked, "attaque lancée")
+	s.dispose()
+	g.queue_free()
+	await t.tree.process_frame
+
+
+static func _tooltip(t) -> void:
+	var tip := Tooltip.new()
+	tip.set_content("Pouvoir", 2, "Description", "")
+	tip.tick(5.0)
+	t.ok(not tip.shown, "pas de survol : rien")
+	tip.hover_enter()
+	tip.tick(0.9)
+	t.ok(not tip.shown, "rien à 0,9 s")
+	tip.tick(0.2)
+	t.ok(tip.shown and tip.visible, "affichée après 1 s")
+	tip.hover_exit()
+	t.ok(not tip.shown and not tip.visible, "masquée à la sortie")
+	tip.hover_enter()
+	tip.tick(1.5)
+	tip.hide_now()
+	t.ok(not tip.shown, "masquée au clic")
+	tip.tick(5.0)
+	t.ok(tip.shown, "le survol continue : elle peut revenir")
+	tip.hover_exit()
+	# appui long (tactile)
+	tip.press_begin()
+	tip.tick(0.3)
+	t.ok(not tip.shown, "appui court : rien")
+	tip.tick(0.3)
+	t.ok(tip.shown, "appui long : affichée")
+	tip.press_end()
+	t.ok(not tip.shown and tip.consume_long_press() and not tip.consume_long_press(), "appui long : relâchement masque, un seul clic ignoré")
+	tip.free()
+
+
+static func _end(t) -> void:
+	var r: Array = await _screen(t, _fab(3, "end"))
+	var g = r[0]
+	t.ok(g.end_panel.visible and g.end_label.text == "IA 1 a gagné", "bandeau de fin : " + g.end_label.text)
+	var asked := [0]
+	g.replay_requested.connect(func(): asked[0] += 1)
+	g.replay_button.pressed.emit()
+	t.ok(asked[0] == 1, "Rejouer demandé")
+	r[1].dispose()
+	g.queue_free()
+	# l'application revient à la configuration et libère la session
+	var app := App.new()
+	t.tree.root.add_child(app)
+	await t.tree.process_frame
+	app.start({"name": "Moi", "aiCount": 1, "seed": 3})
+	var guard: int = 0
+	while app.session.locked and guard < 1000:
+		app.session.pump(0.1)
+		guard += 1
+	app.session.choose_people(app.session.view.draft.offers[0])
+	guard = 0
+	while app.session.locked and guard < 1000:
+		app.session.pump(0.1)
+		guard += 1
+	t.ok(app.screen_kind() == "game", "partie affichée")
+	var old = app.session
+	app.screen.replay_button.pressed.emit()
+	t.ok(app.screen_kind() == "setup" and app.session == null and old._disposed, "Rejouer : configuration, session libérée")
+	app.queue_free()
+	await t.tree.process_frame

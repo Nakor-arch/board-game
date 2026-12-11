@@ -1,0 +1,368 @@
+## Écran de partie : sièges, plateaux, ma zone (héros | phase + main | pouvoir + étape), journal, fin de partie.
+## Il n'a aucune logique de jeu : il affiche la session et lui transmet les clics.
+extends Control
+
+const Theme_ = preload("res://ui/theme.gd")
+const Sync = preload("res://ui/sync.gd")
+const HeroView = preload("res://ui/hero_view.gd")
+const MinionView = preload("res://ui/minion_view.gd")
+const CardView = preload("res://ui/card_view.gd")
+const SeatView = preload("res://ui/seat_view.gd")
+const Interaction = preload("res://game/interaction.gd")
+const HeroPowers = preload("res://engine/hero_powers.gd")
+const Peoples = preload("res://engine/peoples.gd")
+const Config = preload("res://engine/config.gd")
+const Tooltip = preload("res://ui/tooltip.gd")
+const Click = preload("res://ui/click.gd")
+
+signal replay_requested
+
+var session
+
+var head_label: Label
+var error_label: Label
+var log_button: Button
+var log_panel: PanelContainer
+var log_label: Label
+var zones: Dictionary = {}      # position -> {root, seat, board}
+var my_board: HBoxContainer
+var my_hero: HeroView
+var my_name: Label
+var my_deck: Label
+var step_labels: Dictionary = {}
+var timer_label: Label
+var hint_label: Label
+var hand_box: HBoxContainer
+var power_button: Button
+var step_button: Button
+var cancel_button: Button
+var help_label: Label
+var end_panel: PanelContainer
+var end_label: Label
+var replay_button: Button
+var dead_banner: Label
+var tip: Tooltip
+
+
+func _init() -> void:
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	var margin := MarginContainer.new()
+	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	for side in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 8)
+	add_child(margin)
+	var main := VBoxContainer.new()
+	main.add_theme_constant_override("separation", 4)
+	margin.add_child(main)
+
+	var head := HBoxContainer.new()
+	main.add_child(head)
+	head_label = Theme_.label("", 15)
+	head.add_child(head_label)
+	var sp := Control.new()
+	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(sp)
+	error_label = Theme_.label("", 14, Theme_.ERROR)
+	head.add_child(error_label)
+	log_button = Button.new()
+	log_button.text = "Journal"
+	log_button.toggle_mode = true
+	log_button.toggled.connect(func(on: bool) -> void: log_panel.visible = on)
+	head.add_child(log_button)
+
+	# table : place du haut, rangée du milieu (gauche | centre | droite), mon plateau
+	var table := VBoxContainer.new()
+	table.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	table.add_theme_constant_override("separation", 4)
+	main.add_child(table)
+	var top_row := HBoxContainer.new()
+	top_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	table.add_child(top_row)
+	var mid_row := HBoxContainer.new()
+	mid_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	table.add_child(mid_row)
+	var left_slot := Control.new()
+	var center := Control.new()
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var right_slot := Control.new()
+	mid_row.add_child(left_slot)
+	mid_row.add_child(center)
+	mid_row.add_child(right_slot)
+	zones["top"] = _make_zone("top")
+	top_row.add_child(zones.top.root)
+	zones["left"] = _make_zone("left")
+	mid_row.remove_child(left_slot)
+	mid_row.add_child(zones.left.root)
+	mid_row.move_child(zones.left.root, 0)
+	zones["right"] = _make_zone("right")
+	mid_row.remove_child(right_slot)
+	mid_row.add_child(zones.right.root)
+	left_slot.free()
+	right_slot.free()
+	var mine_row := HBoxContainer.new()
+	mine_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	mine_row.custom_minimum_size = Vector2(0, 82)
+	table.add_child(mine_row)
+	my_board = HBoxContainer.new()
+	my_board.add_theme_constant_override("separation", 6)
+	mine_row.add_child(my_board)
+
+	# ma zone : trois colonnes
+	var dock := HBoxContainer.new()
+	dock.add_theme_constant_override("separation", 10)
+	main.add_child(dock)
+	var left := VBoxContainer.new()
+	left.custom_minimum_size = Vector2(130, 0)
+	my_hero = HeroView.new(true)
+	left.add_child(my_hero)
+	my_name = Theme_.label("", 13)
+	left.add_child(my_name)
+	my_deck = Theme_.label("", 12, Theme_.MUTED)
+	left.add_child(my_deck)
+	dock.add_child(left)
+	var centre := VBoxContainer.new()
+	centre.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	centre.add_theme_constant_override("separation", 2)
+	dock.add_child(centre)
+	var bar := HBoxContainer.new()
+	bar.add_theme_constant_override("separation", 12)
+	centre.add_child(bar)
+	for ph in ["play", "combat"]:
+		var l := Theme_.label("Jeu" if ph == "play" else "Combat", 14, Theme_.MUTED)
+		step_labels[ph] = l
+		bar.add_child(l)
+	timer_label = Theme_.label("", 16, Theme_.SELECT)
+	bar.add_child(timer_label)
+	hint_label = Theme_.label("", 13, Theme_.MUTED)
+	bar.add_child(hint_label)
+	hand_box = HBoxContainer.new()
+	hand_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	hand_box.add_theme_constant_override("separation", 4)
+	centre.add_child(hand_box)
+	var right := VBoxContainer.new()
+	right.custom_minimum_size = Vector2(170, 0)
+	right.add_theme_constant_override("separation", 6)
+	dock.add_child(right)
+	power_button = Button.new()
+	power_button.name = "PowerButton"
+	power_button.pressed.connect(func() -> void:
+		tip.hide_now()
+		if tip.consume_long_press():
+			return
+		session.click_power())
+	power_button.mouse_entered.connect(func() -> void: tip.hover_enter())
+	power_button.mouse_exited.connect(func() -> void: tip.hover_exit())
+	power_button.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+			if e.pressed:
+				tip.press_begin()
+			else:
+				tip.press_end())
+	right.add_child(power_button)
+	step_button = Button.new()
+	step_button.name = "StepButton"
+	step_button.pressed.connect(func() -> void: session.click_step())
+	right.add_child(step_button)
+	cancel_button = Button.new()
+	cancel_button.name = "CancelButton"
+	cancel_button.text = "Annuler"
+	cancel_button.pressed.connect(func() -> void: session.cancel())
+	right.add_child(cancel_button)
+	help_label = Theme_.label("", 12, Theme_.MUTED)
+	help_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	right.add_child(help_label)
+
+	# surcouches : journal, fin de partie, élimination
+	log_panel = PanelContainer.new()
+	log_panel.visible = false
+	log_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	log_panel.position = Vector2(900, 36)
+	log_panel.custom_minimum_size = Vector2(360, 0)
+	log_label = Theme_.label("", 12)
+	log_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	log_panel.add_child(log_label)
+	add_child(log_panel)
+	dead_banner = Theme_.label("Vous êtes éliminé : les IA terminent la partie.", 15, Theme_.ERROR)
+	dead_banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	dead_banner.position = Vector2(440, 34)
+	add_child(dead_banner)
+	var cc := CenterContainer.new()
+	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
+	cc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(cc)
+	end_panel = PanelContainer.new()
+	end_panel.add_theme_stylebox_override("panel", Theme_.box(Theme_.PANEL, Theme_.SELECT, 4, 12))
+	var ev := VBoxContainer.new()
+	ev.add_theme_constant_override("separation", 12)
+	end_panel.add_child(ev)
+	end_label = Theme_.label("", 28)
+	ev.add_child(end_label)
+	replay_button = Button.new()
+	replay_button.name = "ReplayButton"
+	replay_button.text = "Rejouer"
+	replay_button.pressed.connect(func() -> void: replay_requested.emit())
+	ev.add_child(replay_button)
+	end_panel.visible = false
+	cc.add_child(end_panel)
+	tip = Tooltip.new()
+	add_child(tip)
+
+
+func _make_zone(pos: String) -> Dictionary:
+	var seat := SeatView.new()
+	seat.hero_clicked.connect(func(id: String) -> void: session.click_hero(id))
+	var board: Container = HFlowContainer.new() if pos != "top" else HBoxContainer.new()
+	board.add_theme_constant_override("separation", 4)
+	if pos != "top":
+		board.custom_minimum_size = Vector2(140, 0)
+		board.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	var root: Container
+	match pos:
+		"top":
+			root = VBoxContainer.new()
+			root.add_child(seat)
+			root.add_child(board)
+		"left":
+			root = HBoxContainer.new()
+			root.add_child(seat)
+			root.add_child(board)
+		_:
+			root = HBoxContainer.new()
+			root.size_flags_horizontal = Control.SIZE_SHRINK_END
+			root.add_child(board)
+			root.add_child(seat)
+	root.add_theme_constant_override("separation", 6)
+	root.visible = false
+	return {"root": root, "seat": seat, "board": board}
+
+
+func _process(delta: float) -> void:
+	tip.tick(delta)
+	if tip.shown:
+		tip.reset_size()
+		tip.global_position = Vector2(power_button.global_position.x + power_button.size.x - tip.size.x, power_button.global_position.y - tip.size.y - 6)
+
+
+func bind(s) -> void:
+	session = s
+	s.changed.connect(refresh)
+	refresh()
+
+
+static func positions_for(opponents: int) -> Array:
+	match opponents:
+		1:
+			return ["top"]
+		2:
+			return ["left", "right"]
+	return ["left", "top", "right"]
+
+
+func _me(view: Dictionary) -> Dictionary:
+	for p in view.players:
+		if p.id == view.me:
+			return p
+	return {}
+
+
+func refresh() -> void:
+	var view: Dictionary = session.view
+	var me: Dictionary = _me(view)
+	var current: Dictionary = view.players[view.current]
+	var my_turn: bool = Interaction.is_my_turn(view)
+	var mode: Dictionary = session.mode
+	head_label.text = "Manche %d — tour de %s · %d joueurs" % [view.round, current.name, view.players.size()]
+	error_label.text = session.error
+	log_label.text = "\n".join(view.log.slice(-10))
+
+	# adversaires dans l'ordre du tour, à partir de celui qui suit le joueur
+	var opponents: Array = []
+	var my_index: int = view.players.find(me)
+	for k in range(1, view.players.size()):
+		opponents.append(view.players[(my_index + k) % view.players.size()])
+	var ready: Array = Interaction.ready_attackers(view)
+	var pos_list: Array = positions_for(opponents.size())
+	for pos in zones:
+		zones[pos].root.visible = pos_list.has(pos)
+	for i in opponents.size():
+		var p: Dictionary = opponents[i]
+		var z: Dictionary = zones[pos_list[i]]
+		z.seat.update(p, p.id == current.id and not view.finished, session.is_target({"kind": "hero", "player": p.id}))
+		_sync_board(z.board, p, ready, mode)
+	_sync_board(my_board, me, ready, mode)
+
+	# ma zone
+	my_hero.update(me, me.id == current.id and not view.finished, session.is_target({"kind": "hero", "player": me.id}))
+	if not my_hero.clicked.is_connected(session.click_hero):
+		my_hero.clicked.connect(session.click_hero)
+	my_name.text = "%s (vous) — %s" % [me.name, Peoples.IDENTITY[me.peopleId].name if me.get("peopleId") != null else ""]
+	my_deck.text = "Deck : %d" % me.deckSize
+	for ph in step_labels:
+		step_labels[ph].add_theme_color_override("font_color", Theme_.TEXT if view.phase == ph else Theme_.MUTED)
+	timer_label.visible = my_turn
+	timer_label.text = "%d s" % session.seconds_left
+	timer_label.add_theme_color_override("font_color", Theme_.ERROR if session.seconds_left <= 3 else Theme_.SELECT)
+	hint_label.text = "Choisissez la carte à défausser." if mode.kind == "powerDiscard" else ""
+	_sync_hand(view, me, my_turn, mode)
+
+	# pouvoir et bouton d'étape
+	var power: Dictionary = HeroPowers.HERO_POWERS[me.peopleId]
+	power_button.text = "%s (%d)" % [power.name, Config.HERO_POWER_COST]
+	var pa: Variant = Interaction.analyze_hero_power(view) if my_turn and view.phase == "play" and me.alive else null
+	power_button.disabled = session.locked or pa == null or pa.kind == "blocked"
+	var why: String = ""
+	if pa != null:
+		why = pa.reason if pa.kind == "blocked" else ""
+	elif me.alive:
+		why = "Disponible pendant votre étape de jeu."
+	tip.set_content(power.name, Config.HERO_POWER_COST, power.description, why)
+	modulate = Color(0.9, 0.9, 0.9) if session.locked else Color(1, 1, 1)
+	step_button.text = "Terminer le tour" if view.phase == "combat" else "Passer au combat"
+	step_button.disabled = session.locked or not my_turn
+	cancel_button.visible = mode.kind != "idle"
+	help_label.text = ""
+
+	# bandeaux
+	end_panel.visible = view.finished
+	if view.finished:
+		var w: Variant = view.get("winner")
+		var winner_name: String = ""
+		for p in view.players:
+			if p.id == w:
+				winner_name = p.name
+		end_label.text = "Vous avez gagné !" if w == view.me else "%s a gagné" % (winner_name if winner_name != "" else "Personne")
+	dead_banner.visible = not view.finished and not me.alive
+
+
+func _sync_board(box: Container, p: Dictionary, ready: Array, mode: Dictionary) -> void:
+	Sync.sync(box, p.board,
+		func(m): return m.uid,
+		func(_m):
+			var n := MinionView.new()
+			n.clicked.connect(func(uid: int) -> void: session.click_minion(uid))
+			return n,
+		func(n, m):
+			var is_mine: bool = p.id == session.view.me
+			n.update(m, is_mine and ready.has(m.uid), mode.kind == "attack" and mode.uid == m.uid, session.is_target({"kind": "minion", "uid": m.uid})))
+
+
+func _sync_hand(view: Dictionary, me: Dictionary, my_turn: bool, mode: Dictionary) -> void:
+	var hand: Array = me.get("hand") if me.get("hand") != null else []
+	var items: Array = []
+	for i in hand.size():
+		items.append({"i": i, "id": hand[i]})
+	Sync.sync(hand_box, items,
+		func(it): return it.i,
+		func(_it):
+			var c := CardView.new()
+			c.clicked.connect(func(i: int) -> void: session.click_hand(i))
+			return c,
+		func(c, it):
+			var a: Variant = Interaction.analyze_card(view, it.i) if my_turn and view.phase == "play" else null
+			var reason: Variant = null
+			if a == null:
+				reason = "Les cartes se jouent pendant l’étape de jeu." if my_turn else "Ce n’est pas votre tour."
+			elif a.kind == "blocked":
+				reason = a.reason
+			var discardable: bool = mode.kind == "powerDiscard" and mode.indexes.has(it.i)
+			c.update(it.id, it.i, a != null and a.kind != "blocked", reason, discardable))

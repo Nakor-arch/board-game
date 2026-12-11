@@ -1,0 +1,48 @@
+## Captures d'écran de l'écran de partie sur des états fabriqués (à lancer dans une fenêtre, pas en --headless) :
+##   godot --path apps/godot -s res://tools/shots.gd -- /chemin/de/sortie
+extends SceneTree
+
+const H = preload("res://test/helpers.gd")
+const Session = preload("res://game/session.gd")
+const Controller = preload("res://game/controller.gd")
+const GameScreen = preload("res://ui/game_screen.gd")
+
+
+func _state(n: int, scenario: String) -> Dictionary:
+	var peoples: Array = ["sylvains", "orques", "nains", "marchands"]
+	var s: Dictionary = H.mk_state(n, peoples.slice(0, n))
+	s.phase = "play"
+	s.round = 4
+	for p in s.players:
+		p.mana = 6
+		p.maxMana = 6
+		p.board = [H.mk(100 + s.players.find(p) * 10 + 1, "soldat"), H.mk(100 + s.players.find(p) * 10 + 2, "sentinelle"), H.mk(100 + s.players.find(p) * 10 + 3, "recrue"), H.mk(100 + s.players.find(p) * 10 + 4, "soldat"), H.mk(100 + s.players.find(p) * 10 + 5, "cavalier")]
+	s.players[0].hand = ["soldat", "eclair", "renfort", "sentinelle", "cavalier", "floraison", "recrue"]
+	if scenario == "combat":
+		s.phase = "combat"
+	if scenario == "end":
+		s.finished = true
+		s.winner = "human"
+	return s
+
+
+func _init() -> void:
+	var out: String = OS.get_cmdline_user_args()[0] if OS.get_cmdline_user_args().size() > 0 else "/tmp"
+	for spec in [[2, "play"], [3, "play"], [4, "play"], [4, "combat"], [3, "end"]]:
+		var st: Dictionary = _state(spec[0], spec[1])
+		var s := Session.new({}, Controller.new(st, "human"))
+		var g := GameScreen.new()
+		root.add_child(g)
+		g.bind(s)
+		if spec[1] == "play":
+			s.click_hand(1)  # mode ciblage visible
+		elif spec[1] == "combat":
+			s.click_minion(101)
+		await process_frame
+		await process_frame
+		await process_frame
+		var img: Image = root.get_viewport().get_texture().get_image()
+		img.save_png("%s/hexfight-%dj-%s.png" % [out, spec[0], spec[1]])
+		g.queue_free()
+		await process_frame
+	quit()

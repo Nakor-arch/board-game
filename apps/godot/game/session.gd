@@ -29,6 +29,9 @@ var _delay: float = 0.0
 var _step_key: String = ""
 var _timer: TurnTimer = null
 var _disposed: bool = false
+var _error_age: float = 0.0
+
+const ERROR_SECONDS := 3.0
 
 
 ## `ctrl` : contrôleur fabriqué (tests) ; sinon une partie est créée depuis `cfg` ({name, aiCount, seed}).
@@ -69,8 +72,18 @@ func pump(delta: float) -> void:
 		while locked and _delay <= 0.0:
 			_advance()
 		return
+	if error != "":
+		_error_age += delta
+		if _error_age >= ERROR_SECONDS:
+			error = ""
+			changed.emit()
 	if _timer != null:
 		_timer.tick(delta)
+
+
+func _set_error(msg: String) -> void:
+	error = msg
+	_error_age = 0.0
 
 
 func _on_controller_changed() -> void:
@@ -162,7 +175,7 @@ func _expire() -> void:
 		return
 	mode = {"kind": "idle"}
 	var err: Variant = controller.dispatch({"type": "timeout", "player": HUMAN})
-	error = str(err) if err != null else ""
+	_set_error(str(err) if err != null else "")
 	if error != "":
 		changed.emit()
 
@@ -174,11 +187,11 @@ func _act(action: Dictionary) -> void:
 		return
 	var prev: Dictionary = mode
 	mode = {"kind": "idle"}
-	error = ""
+	_set_error("")
 	var err: Variant = controller.dispatch(action)
 	if err != null:
 		mode = prev
-		error = str(err)
+		_set_error(str(err))
 		changed.emit()
 
 
@@ -186,14 +199,14 @@ func _set_mode(m: Dictionary) -> void:
 	if _disposed or locked:
 		return
 	mode = m
-	error = ""
+	_set_error("")
 	changed.emit()
 
 
 func _block(reason: String) -> void:
 	if _disposed or locked:
 		return
-	error = reason
+	_set_error(reason)
 	changed.emit()
 
 

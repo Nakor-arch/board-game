@@ -16,6 +16,7 @@ class ErrorCatcher extends Logger:
 func _init() -> void:
 	var only: PackedStringArray = OS.get_cmdline_user_args()
 	var t := T.new()
+	t.tree = self
 	var catcher := ErrorCatcher.new()
 	OS.add_logger(catcher)
 	var names: Array[String] = []
@@ -30,7 +31,7 @@ func _init() -> void:
 		var n0: int = t.count
 		var t0: int = Time.get_ticks_msec()
 		var e0: int = catcher.errors.size()
-		load("res://test/suites/" + f).run(t)
+		await load("res://test/suites/" + f).run(t)
 		for i in range(e0, catcher.errors.size()):
 			t.failures.append("%s : erreur d'exécution %s" % [f, catcher.errors[i]])
 		print("%-22s %5d tests, %d échec(s), %d ms" % [f, t.count - n0, t.failures.size() - before, Time.get_ticks_msec() - t0])
