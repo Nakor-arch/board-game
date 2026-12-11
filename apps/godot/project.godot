@@ -1,0 +1,11 @@
+; Moteur HexFight (étape 1) : pas de scène principale, seulement le moteur et ses tests de parité.
+config_version=5
+
+[application]
+
+config/name="HexFight"
+config/features=PackedStringArray("4.7")
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"

@@ -10,7 +10,9 @@
     "dev": "npm run dev -w apps/web",
     "build": "npm run build -w apps/web",
     "test": "vitest run",
-    "art:check": "vite-node scripts/art-check.ts"
+    "art:check": "vite-node scripts/art-check.ts",
+    "godot:test": "godot --headless --path apps/godot -s res://test/run.gd",
+    "godot:golden": "vite-node scripts/gen-golden.ts"
   },
   "devDependencies": {
     "jsdom": "^31.0.1",
