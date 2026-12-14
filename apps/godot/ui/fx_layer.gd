@@ -8,6 +8,8 @@ const Pace = preload("res://game/pace.gd")
 const Diff = preload("res://visual/diff.gd")
 const Settings = preload("res://visual/settings.gd")
 const CardView = preload("res://ui/card_view.gd")
+const Cards = preload("res://engine/cards.gd")
+const Bolt = preload("res://ui/bolt.gd")
 
 var screen
 var session
@@ -139,6 +141,9 @@ func _on_shown(frame: Dictionary, previous: Dictionary, view: Dictionary) -> voi
 	_materialize = d.newMinions
 	if frame.action.type == "playCard" and d.newMinions.is_empty() and frame.has("cardId"):
 		_cast(frame.cardId)
+		var card: Dictionary = Cards.CARDS.get(frame.cardId, {})
+		if card.get("type") == "spell" and card.effect.kind == "damage" and frame.action.get("target") != null and frame.action.target.kind == "hero":
+			_bolt(frame.action.target)
 
 
 func _on_changed() -> void:
@@ -214,6 +219,34 @@ func _cast(card_id: String) -> void:
 	tw.parallel().tween_property(c, "scale", Vector2(1.3, 1.3), 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_property(c, "modulate:a", 0.0, 0.3).set_delay(0.3)
 	tw.tween_callback(_drop.bind(c))
+
+
+## Éclair du sort de dégâts : tombe du haut de l'écran sur la cible, scintille, puis s'éteint ; flash blanc de l'écran.
+func _bolt(target: Dictionary) -> void:
+	var n: Control = _target_node(target)
+	if n == null or Settings.reduced_motion():
+		return
+	var at: Vector2 = _center(n) - global_position
+	var b := Bolt.new()
+	add_child(b)
+	b.strike(Vector2(at.x + 30.0, -20.0), at, int(at.x) * 31 + int(at.y))
+	var flash := ColorRect.new()
+	flash.color = Color(0.85, 0.92, 1.0, 0.0)
+	flash.set_anchors_preset(Control.PRESET_FULL_RECT)
+	flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(flash)
+	temps.append(b)
+	temps.append(flash)
+	var tw: Tween = _tween()
+	tw.tween_property(b, "strength", 1.0, 0.06)
+	tw.parallel().tween_property(flash, "color:a", 0.35, 0.06)
+	tw.tween_property(b, "strength", 0.35, 0.06)
+	tw.parallel().tween_property(flash, "color:a", 0.0, 0.18)
+	tw.tween_property(b, "strength", 1.0, 0.05)
+	tw.parallel().tween_property(b, "impact", 1.0, 0.45)
+	tw.tween_property(b, "strength", 0.0, 0.25)
+	tw.tween_callback(_drop.bind(b))
+	tw.tween_callback(_drop.bind(flash))
 
 
 func _drop(n: Node) -> void:

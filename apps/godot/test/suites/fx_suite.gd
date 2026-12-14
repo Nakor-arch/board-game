@@ -150,6 +150,17 @@ static func _cards(t) -> void:
 	var casts: Array = g.fx.temps.filter(func(n): return n is PanelContainer)
 	t.ok(casts.size() == 1 and casts[0].name_label.text == "Éclair", "sort lancé : carte affichée")
 	t.ok(g.fx.temps.any(func(n): return n is Label and n.text.contains("3")), "héros touché : nombre flottant")
+	var bolt: Control = null
+	for n in g.fx.temps:
+		if n.has_method("strike"):
+			bolt = n
+	t.ok(bolt != null and bolt.target.distance_to(g.fx._center(g.hero_node("ai0")) - g.fx.global_position) < 1.0 and bolt.top.y < bolt.target.y, "Éclair : tombe du haut sur le héros visé")
+	var peak: float = 0.0
+	for _i in 40:   # l'éclair scintille : on relève son intensité maximale pendant l'animation
+		if is_instance_valid(bolt):
+			peak = maxf(peak, bolt.strength)
+		await t.tree.process_frame
+	t.ok(peak > 0.9, "Éclair : intensité maximale à l'impact (%.2f)" % peak)
 	await _adv(t, g.fx, 3.0)
 	t.ok(g.fx.temps.is_empty(), "carte et nombres retirés")
 	await _done(t, r)
