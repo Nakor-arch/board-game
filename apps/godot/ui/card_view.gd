@@ -286,7 +286,8 @@ func update(card_id: String, i: int, playable: bool, reason: Variant, discardabl
 	s.content_margin_top = 4
 	s.content_margin_bottom = 4
 	add_theme_stylebox_override("panel", s)
-	modulate = Color(1, 1, 1, 1.0 if (playable or discardable) else 0.78)
+	var shade: float = 1.0 if (playable or discardable) else 0.72   # assombrie, jamais transparente : les cartes de l'éventail se chevauchent
+	modulate = Color(shade, shade, shade, 1.0)
 	_update_framed(c, tex, playable, discardable)
 
 

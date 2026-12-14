@@ -75,7 +75,7 @@ static func _widgets(g) -> Array:
 static func _outside(widgets: Array, area: Rect2) -> Array:
 	var bad: Array = []
 	for w in widgets:
-		var r: Rect2 = Rect2(w.global_position, w.size)
+		var r: Rect2 = w.get_global_transform() * Rect2(Vector2.ZERO, w.size)   # rectangle réellement dessiné (échelle, rotation de l'éventail)
 		if r.position.x < area.position.x - 0.5 or r.position.y < area.position.y - 0.5 or r.end.x > area.end.x + 0.5 or r.end.y > area.end.y + 0.5:
 			bad.append("%s %s" % [w.get_class(), r])
 	return bad

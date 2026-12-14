@@ -177,6 +177,19 @@ static func _game(t) -> void:
 	t.ok(bolt.name_label.text == "Éclair" and bolt.cost_label.text.contains("2") and bolt.text_label.text.contains("3 dégâts"), "carte : coût, nom, texte")
 	t.ok(bolt.framed.visible and not bolt.plain.visible and bolt.f_name.text == "Éclair" and bolt.f_cost.text == "2", "carte neutre : gabarit illustré, titre et coût")
 	t.ok(not bolt.f_attack.visible, "sort : pas de force/vie")
+	var fan_ok := true
+	for k in range(1, g2.hand_box.get_child_count()):
+		var prev: Control = g2.hand_box.get_child(k - 1)
+		var cur: Control = g2.hand_box.get_child(k)
+		fan_ok = fan_ok and cur.position.x > prev.position.x and cur.rotation > prev.rotation
+	t.ok(fan_ok, "main en éventail : cartes de gauche à droite, angle croissant")
+	var mid_card: Control = g2.hand_box.get_child(g2.hand_box.get_child_count() / 2)
+	t.ok(absf(mid_card.rotation) < 0.01 and mid_card.position.y < g2.hand_box.get_child(0).position.y, "carte du milieu droite, plus haute que celle du bord")
+	var first: Control = g2.hand_box.get_child(0)
+	first.mouse_entered.emit()
+	t.ok(g2.hand_hover == first and first.z_index > 0, "survol : carte mise en avant, passe devant")
+	first.mouse_exited.emit()
+	t.ok(g2.hand_hover == null and first.z_index == 0, "fin de survol : carte remise dans l'éventail")
 	var hand_sent: Node = null
 	for ch in g2.hand_box.get_children():
 		if ch.name_label.text == "Sentinelle":

@@ -41,7 +41,16 @@ var my_deck: Label
 var step_labels: Dictionary = {}
 var timer_label: Label
 var hint_label: Label
-var hand_box: HBoxContainer
+var hand_box: Control   # la main en éventail : les cartes sont placées à la main (`_fan_hand`)
+var hand_hover: Control = null   # carte survolée : mise en avant
+
+## Éventail : écart d'angle entre deux cartes (degrés, plafonné pour toute la main), chute des cartes des bords, mise en avant au survol.
+const FAN_STEP := 4.5
+const FAN_MAX := 40.0
+const FAN_DROP := 1.0
+const FAN_DROP_MAX := 24.0
+const HOVER_SCALE := 1.3
+const HOVER_LIFT := 66.0
 var power_button: Button
 var step_button: Button
 var cancel_button: Button
@@ -135,9 +144,9 @@ func _init() -> void:
 	bar.add_child(timer_label)
 	hint_label = Theme_.label("", 13, Theme_.MUTED)
 	bar.add_child(hint_label)
-	hand_box = HBoxContainer.new()
-	hand_box.alignment = BoxContainer.ALIGNMENT_CENTER
-	hand_box.add_theme_constant_override("separation", 4)   # recalculée à chaque main (`_fan_hand`)
+	hand_box = Control.new()
+	hand_box.custom_minimum_size = Vector2(0, CardView.SIZE.y)
+	hand_box.resized.connect(func() -> void: _fan_hand(0))
 	centre.add_child(hand_box)
 	var right := VBoxContainer.new()
 	right.custom_minimum_size = Vector2(170, 0)
@@ -483,8 +492,6 @@ func refresh() -> void:
 		my_hero.clicked.connect(session.click_hero)
 	my_name.text = "%s (vous) — %s" % [me.name, Peoples.IDENTITY[me.peopleId].name if me.get("peopleId") != null else ""]
 	my_deck.text = "Deck : %d" % me.deckSize
-	var hand_size: int = 0 if me.get("hand") == null else me.hand.size()
-	hand_box.add_theme_constant_override("separation", 4 if hand_size <= 6 else (-10 if hand_size <= 8 else -22))
 	for ph in step_labels:
 		step_labels[ph].add_theme_color_override("font_color", Theme_.TEXT if view.phase == ph else Theme_.MUTED)
 	timer_label.visible = my_turn
@@ -547,6 +554,12 @@ func _sync_hand(view: Dictionary, me: Dictionary, my_turn: bool, mode: Dictionar
 		func(_it):
 			var c := CardView.new()
 			c.clicked.connect(func(i: int) -> void: session.click_hand(i))
+			_ignore_mouse_below(c)   # seule la carte reçoit la souris : le survol ne saute pas d'un enfant à l'autre
+			c.mouse_entered.connect(func() -> void: _hover_card(c))
+			c.mouse_exited.connect(func() -> void:
+				if hand_hover == c:
+					hand_hover = null
+					_fan_hand(0, true))
 			return c,
 		func(c, it):
 			var a: Variant = Interaction.analyze_card(view, it.i) if my_turn and view.phase == "play" else null
@@ -560,8 +573,66 @@ func _sync_hand(view: Dictionary, me: Dictionary, my_turn: bool, mode: Dictionar
 	_fan_hand(items.size())
 
 
-## Cartes côte à côte tant qu'il y a de la place, puis de plus en plus chevauchées (le titre et le coût restent visibles).
-func _fan_hand(count: int) -> void:
+## Éventail : les cartes sont posées sur un arc (angle croissant, bords plus bas) ; la carte survolée se redresse, grossit et passe devant.
+func _fan_hand(_count: int, animate: bool = false) -> void:
+	var n: int = hand_box.get_child_count()
+	if n == 0:
+		return
 	var room: float = hand_box.size.x if hand_box.size.x > 0.0 else 840.0
-	var gap: int = 4 if count <= 1 else clampi(int((room - count * CardView.SIZE.x) / float(count - 1)), -60, 4)
-	hand_box.add_theme_constant_override("separation", gap)
+	var mid: float = (n - 1) / 2.0
+	var step_x: float = 0.0 if n == 1 else clampf((room - CardView.SIZE.x - 40.0) / float(n - 1), 18.0, CardView.SIZE.x * 0.62)
+	var step_a: float = 0.0 if n == 1 else minf(FAN_STEP, FAN_MAX / float(n - 1))
+	# positions de base, puis tout remonte juste assez pour que les coins des cartes inclinées restent dans la zone
+	var base: Array = []
+	var lowest: float = 0.0
+	for i in n:
+		var d: float = i - mid
+		var rot: float = deg_to_rad(d * step_a)
+		var pos := Vector2(room / 2.0 - CardView.SIZE.x / 2.0 + d * step_x, minf(FAN_DROP * d * d, FAN_DROP_MAX))
+		base.append({"pos": pos, "rot": rot})
+		var half_h: float = CardView.SIZE.y / 2.0 * absf(cos(rot)) + CardView.SIZE.x / 2.0 * absf(sin(rot))
+		lowest = maxf(lowest, pos.y + CardView.SIZE.y / 2.0 + half_h)
+	var lift: float = maxf(0.0, lowest - hand_box.custom_minimum_size.y)
+	for i in n:
+		var c: Control = hand_box.get_child(i)
+		c.size = CardView.SIZE
+		c.pivot_offset = CardView.SIZE / 2.0
+		var pos: Vector2 = base[i].pos - Vector2(0, lift)
+		var rot: float = base[i].rot
+		var scl := Vector2.ONE
+		c.z_index = 0
+		if c == hand_hover:
+			pos = Vector2(pos.x, -HOVER_LIFT)
+			rot = 0.0
+			scl = Vector2.ONE * HOVER_SCALE
+			c.z_index = 100
+		_apply_fan(c, pos, rot, scl, animate)
+
+
+func _apply_fan(c: Control, pos: Vector2, rot: float, scl: Vector2, animate: bool) -> void:
+	if c.has_meta("fan_tween"):
+		var old: Tween = c.get_meta("fan_tween")
+		if old != null and old.is_valid():
+			old.kill()
+	if animate and c.is_inside_tree():
+		var tw := c.create_tween().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(c, "position", pos, 0.12)
+		tw.tween_property(c, "rotation", rot, 0.12)
+		tw.tween_property(c, "scale", scl, 0.12)
+		c.set_meta("fan_tween", tw)
+	else:
+		c.position = pos
+		c.rotation = rot
+		c.scale = scl
+
+
+func _hover_card(c: Control) -> void:
+	hand_hover = c
+	_fan_hand(0, true)
+
+
+static func _ignore_mouse_below(n: Node) -> void:
+	for k in n.get_children():
+		if k is Control:
+			k.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_ignore_mouse_below(k)

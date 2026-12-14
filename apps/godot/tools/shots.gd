@@ -55,6 +55,9 @@ func _init() -> void:
 			while s.locked:
 				s.pump(0.2)
 			await create_timer(0.5).timeout   # l'éclat de changement de couleur est à mi-parcours
+		if spec[1] == "combat" and g.hand_box.get_child_count() > 3:
+			g.hand_box.get_child(3).mouse_entered.emit()   # survol : carte mise en avant
+			await create_timer(0.3).timeout
 		await process_frame
 		await process_frame
 		await process_frame
