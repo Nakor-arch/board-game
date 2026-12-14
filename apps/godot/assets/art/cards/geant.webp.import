@@ -2,19 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bc52x75r5e438"
-path="res://.godot/imported/recrue_0.png-1adc1e724aaa261ef925fdae80a9aa9c.ctex"
+uid="uid://b2x4ib5rpkh03"
+path="res://.godot/imported/geant.webp-0b5f28ce6b7d062913cdda03e830ce36.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "9a0fcbd89d7bab6e91900bc01587753a"
 }
 
 [deps]
 
-source_file="res://assets/models/recrue_0.png"
-dest_files=["res://.godot/imported/recrue_0.png-1adc1e724aaa261ef925fdae80a9aa9c.ctex"]
+source_file="res://assets/art/cards/geant.webp"
+dest_files=["res://.godot/imported/geant.webp-0b5f28ce6b7d062913cdda03e830ce36.ctex"]
 
 [params]
 
@@ -26,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""
