@@ -27,7 +27,7 @@ L'interface Godot charge les illustrations depuis `apps/godot/assets/art/<genre>
 
 ## Gabarits de cartes (cadres)
 
-- Le cadre illustré d'une famille se dépose dans `apps/godot/assets/art/frames/<famille>.webp` (`neutre`, `sylvains`, `fermiers`, `nains`, `nomades`, `marchands`, `orques`), au format portrait 3:4 (le neutre fait 768 × 1024). Sans fichier pour une famille, la carte garde le cadre provisoire dessiné en code.
+- Le cadre illustré d'une famille se dépose dans `apps/godot/assets/art/frames/<famille>.webp` (serviteurs) et `<famille>_sort.webp` (sorts), portrait 3:4 (768 × 1024). Fournis : les 7 familles pour les serviteurs, `neutre_sort` pour les sorts ; les sorts des peuples utilisent en attendant le cadre serviteur sans force/vie. Chaque gabarit a sa disposition : zones dans `ui/card_frames.gd` (`LAYOUTS`), à ajouter pour tout nouveau fichier.
 - Le gabarit est posé sous le texte et l'illustration : fenêtre d'illustration vide au centre, bandeau de titre en haut avec la gemme de coût à droite, bandeau de type, zone de texte clair, deux emplacements en bas à droite (rond = attaque, écu = vie). Les zones sont les fractions de `CardView.FRAME` : à réajuster si un nouveau gabarit a une autre disposition.
 - L'illustration d'une carte est `assets/art/cards/<id>.webp` (paysage, d'environ 1,45 : 1 ; elle est recadrée au centre pour remplir la fenêtre). Sentinelle et le gabarit neutre sont les premiers fournis ; les originaux haute définition restent dans `art-source/` (non versionné).
 - Pas encore au gabarit : les mini-cartes de la table, les cartes de peuple (draft et accueil), le dos des cartes.

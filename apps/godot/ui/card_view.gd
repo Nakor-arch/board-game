@@ -8,6 +8,7 @@ const Cards = preload("res://engine/cards.gd")
 const CardText = preload("res://game/card_text.gd")
 const Art = preload("res://ui/art.gd")
 const Peoples = preload("res://engine/peoples.gd")
+const Frames = preload("res://ui/card_frames.gd")
 
 signal clicked(index: int)
 
@@ -36,18 +37,7 @@ var f_text: Label
 var f_attack: Label
 var f_health: Label
 var f_outline: Panel
-var f_family: String = ""
 
-## Zones du gabarit (fractions de la carte : gauche, haut, largeur, hauteur), mesurées sur `frames/neutre.webp`.
-const FRAME := {
-	"title": Rect2(0.095, 0.074, 0.67, 0.08),
-	"gem": Rect2(0.79, 0.05, 0.13, 0.098),
-	"art": Rect2(0.112, 0.152, 0.776, 0.392),
-	"type": Rect2(0.105, 0.572, 0.79, 0.062),
-	"text": Rect2(0.115, 0.648, 0.77, 0.255),
-	"attack": Rect2(0.715, 0.885, 0.1, 0.075),
-	"health": Rect2(0.83, 0.885, 0.1, 0.075),
-}
 
 
 func _init() -> void:
@@ -205,30 +195,23 @@ func _build_framed() -> void:
 	f_frame.stretch_mode = TextureRect.STRETCH_SCALE
 	f_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	framed.add_child(f_frame)
-	_place(f_art, FRAME.art)
 	framed.add_child(f_art)
 	f_name = _fl(10, Color("#1d1710"))
 	f_name.add_theme_constant_override("outline_size", 0)
-	_place(f_name, FRAME.title)
 	framed.add_child(f_name)
 	f_cost = _fl(13, Color("#1d1710"), HORIZONTAL_ALIGNMENT_CENTER)
-	_place(f_cost, FRAME.gem)
 	framed.add_child(f_cost)
 	f_type = _fl(8, Color("#1d1710"))
-	_place(f_type, FRAME.type)
 	framed.add_child(f_type)
 	f_text = _fl(9, INK)
 	f_text.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	f_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	f_text.add_theme_constant_override("line_spacing", -2)
 	f_text.clip_text = true
-	_place(f_text, FRAME.text)
 	framed.add_child(f_text)
 	f_attack = _fl(12, Color("#1d1710"), HORIZONTAL_ALIGNMENT_CENTER)
-	_place(f_attack, FRAME.attack)
 	framed.add_child(f_attack)
 	f_health = _fl(12, Color("#1d1710"), HORIZONTAL_ALIGNMENT_CENTER)
-	_place(f_health, FRAME.health)
 	framed.add_child(f_health)
 	f_outline = Panel.new()   # liseré d'état (jouable, cible de défausse) par-dessus le gabarit
 	f_outline.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -277,27 +260,40 @@ func update(card_id: String, i: int, playable: bool, reason: Variant, discardabl
 	_update_framed(c, tex, playable, discardable)
 
 
-## Le gabarit illustré de la famille (neutre pour l'instant) remplace l'habillage de secours quand il existe.
+## Le gabarit illustré de la famille (voir `card_frames.gd`) remplace l'habillage de secours quand il existe.
 func _update_framed(c: Dictionary, art_tex: Texture2D, playable: bool, discardable: bool) -> void:
-	var fam: String = c.get("peopleId") if c.get("peopleId") != null else "neutre"
-	var tex: Texture2D = Art.texture("frames", fam)
-	framed.visible = tex != null
-	plain.visible = tex == null
-	f_family = fam if tex != null else ""
-	if tex == null:
+	var minion: bool = c.type == "minion"
+	var fr: Dictionary = Frames.for_card(c.get("peopleId"), not minion)
+	framed.visible = not fr.is_empty()
+	plain.visible = fr.is_empty()
+	if fr.is_empty():
 		return
-	f_frame.texture = tex
+	var lay: Dictionary = fr.layout
+	f_frame.texture = fr.texture
+	_place(f_art, lay.art)
+	_place(f_name, lay.title)
+	_place(f_cost, lay.gem)
+	_place(f_type, lay.type)
+	_place(f_text, lay.text)
+	f_name.add_theme_color_override("font_color", lay.ink)
+	f_type.add_theme_color_override("font_color", lay.ink)
+	f_cost.add_theme_color_override("font_color", Color("#1d1710") if lay.stat_ink == Frames.DARK else Color("#f3dfa2"))
+	f_attack.add_theme_color_override("font_color", lay.stat_ink)
+	f_health.add_theme_color_override("font_color", lay.stat_ink)
 	f_art.texture = art_tex
 	f_art.visible = art_tex != null
 	f_name.text = c.name
 	f_cost.text = str(c.cost)
 	f_type.text = type_label.text
 	f_text.text = text_label.text
-	var minion: bool = c.type == "minion"
-	f_attack.visible = minion
-	f_health.visible = minion
-	if minion:
-		f_attack.text = str(c.attack)
+	var slots: Array = lay.stats if minion else []
+	f_attack.visible = minion and slots.size() >= 1
+	f_health.visible = minion and slots.size() == 2
+	if f_attack.visible:
+		_place(f_attack, slots[0])
+		f_attack.text = ("%d/%d" % [c.attack, c.health]) if slots.size() == 1 else str(c.attack)
+	if f_health.visible:
+		_place(f_health, slots[1])
 		f_health.text = str(c.health)
 	var line: Color = Theme_.TARGET if discardable else (Theme_.GOOD if playable else Color(0, 0, 0, 0))
 	var os := StyleBoxFlat.new()
