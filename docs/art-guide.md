@@ -41,7 +41,7 @@ L'interface Godot charge les illustrations depuis `apps/godot/assets/art/<genre>
 
 ## Socles et badges de mots-clés
 
-- Sous chaque serviteur de la table : la pastille de vie de sa famille (`badges/vie_<famille>.webp`) avec les PV restants ; au survol, l'infobulle donne l'attaque et les points de vie « restants / totaux ». Le nom et la force ne sont plus affichés sur la table.
+- Sous chaque serviteur de la table : la pastille d'attaque (`badges/attaque.webp`) et la pastille de vie (`badges/defense.webp`), communes à toutes les familles ; la pastille de vie est aussi sous l'avatar des joueurs ; au survol, l'infobulle donne l'attaque et les points de vie « restants / totaux ». Le nom n'est plus affiché sur la table.
 - Badges Provocation et Charge : `assets/art/badges/provocation.webp` et `charge.webp` (256², fond transparent), posés sur le serviteur invoqué (coin haut gauche du socle) et sur la carte (coin bas gauche de l'illustration).
 
 ## Pastilles de coût, force et vie

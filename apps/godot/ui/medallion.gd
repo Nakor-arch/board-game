@@ -42,7 +42,7 @@ func _init(diameter: float = 84.0) -> void:
 	initial_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	initial_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(initial_label)
-	hp_label = _badge(Color("#b91c1c"), Vector2(0.0, 1.0))
+	hp_label = _hp_pastille()
 	armor_label = _badge(Color("#64748b"), Vector2(1.0, 0.0))
 	mana_label = _badge(Color("#1d4ed8"), Vector2(1.0, 1.0))
 	dead_label = Theme_.label("éliminé", 11, Theme_.ERROR)
@@ -53,6 +53,44 @@ func _init(diameter: float = 84.0) -> void:
 	gui_input.connect(func(e: InputEvent) -> void:
 		if Click.tap(self, e):
 			clicked.emit(player_id))
+
+
+## Pastille de vie sous l'avatar (`assets/art/badges/defense.webp`), à cheval sur le bas du médaillon ; sans image, l'ancienne pastille d'angle.
+func _hp_pastille() -> Label:
+	var tex: Texture2D = Art.texture("badges", "defense")
+	if tex == null:
+		return _badge(Color("#b91c1c"), Vector2(0.0, 1.0))
+	var t := TextureRect.new()
+	t.texture = tex
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	t.anchor_left = 0.5
+	t.anchor_right = 0.5
+	t.anchor_top = 1.0
+	t.anchor_bottom = 1.0
+	t.offset_left = -17.0
+	t.offset_right = 17.0
+	t.offset_top = -26.0
+	t.offset_bottom = 8.0
+	add_child(t)
+	var l := Theme_.label("", 14)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	l.add_theme_constant_override("outline_size", 4)
+	l.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	l.anchor_left = 0.5
+	l.anchor_right = 0.5
+	l.anchor_top = 1.0
+	l.anchor_bottom = 1.0
+	l.offset_left = -17.0
+	l.offset_right = 17.0
+	l.offset_top = -26.0
+	l.offset_bottom = 8.0
+	add_child(l)
+	return l
 
 
 ## Pastille d'angle : `corner` (0 ou 1, 0 ou 1) = coin du médaillon.

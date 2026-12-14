@@ -381,7 +381,7 @@ static func _medallion(t) -> void:
 	m.clicked.connect(func(id): got.append(id))
 	var p: Dictionary = {"id": "ai0", "name": "IA 1", "peopleId": "orques", "hp": 21, "armor": 3, "mana": 4, "maxMana": 6, "alive": true}
 	m.update(p, false, false)
-	t.ok(m.armor_label.anchor_top == 0.0 and m.mana_label.anchor_top == 1.0 and m.hp_label.anchor_left == 0.0, "pastilles : armure en haut à droite, mana en bas à droite, vie en bas à gauche")
+	t.ok(m.armor_label.anchor_top == 0.0 and m.mana_label.anchor_top == 1.0 and m.hp_label.anchor_left == 0.5 and m.hp_label.anchor_top == 1.0 and m.hp_label.text == "21", "pastilles : armure en haut à droite, mana en bas à droite, vie centrée sous l'avatar")
 	t.ok(m.hp_label.text == "21" and m.armor_label.text == "3" and m.armor_label.visible and m.mana_label.text == "4/6", "médaillon : vie, armure, mana")
 	t.ok(m.ring_color == Color("#b91c1c"), "cadre à la couleur du peuple")
 	t.ok(m.initial_label.visible and m.initial_label.text == "O" and not m.portrait.visible, "sans portrait : initiale")

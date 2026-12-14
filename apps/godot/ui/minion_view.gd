@@ -24,11 +24,13 @@ var stats_label: Label
 var name_label: Label
 var plate: PanelContainer
 var art_plate: Control        # pastille de vie de la famille (`assets/art/badges/vie_<famille>.webp`) sous la figurine
-var plate_tex: TextureRect
+var plate_tex: TextureRect      # pastille de vie
+var attack_tex: TextureRect     # pastille d'attaque, à gauche de celle de vie
+var p_attack: Label
 var p_health: Label
 var badge: TextureRect        # Provocation / Charge (`assets/art/badges/`)
 var plain_box: VBoxContainer
-const PASTILLE := 30.0      # diamètre de la pastille de vie sous la figurine
+const PASTILLE := 26.0      # diamètre de la pastille de vie sous la figurine
 var rest_scale: Vector2 = Vector2.ONE   # échelle au repos : la perspective rapetisse les serviteurs du fond de la table
 
 
@@ -71,7 +73,7 @@ func _init() -> void:
 	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	art_plate.add_child(inner)
 	plate_tex = TextureRect.new()
-	plate_tex.position = Vector2(-PASTILLE / 2.0, 0)
+	plate_tex.position = Vector2(1.0, 0)
 	plate_tex.size = Vector2(PASTILLE, PASTILLE)
 	plate_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	plate_tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -86,12 +88,28 @@ func _init() -> void:
 	p_health.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	p_health.add_theme_constant_override("outline_size", 4)
 	inner.add_child(p_health)
+	attack_tex = TextureRect.new()
+	attack_tex.position = Vector2(-PASTILLE - 1.0, 0)
+	attack_tex.size = Vector2(PASTILLE, PASTILLE)
+	attack_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	attack_tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	attack_tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inner.add_child(attack_tex)
+	p_attack = Theme_.label("", 14)
+	p_attack.position = attack_tex.position
+	p_attack.size = attack_tex.size
+	p_attack.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	p_attack.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	p_attack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p_attack.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	p_attack.add_theme_constant_override("outline_size", 4)
+	inner.add_child(p_attack)
 	badge = TextureRect.new()
 	badge.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	badge.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	badge.custom_minimum_size = Vector2.ZERO
 	badge.size = Vector2(28, 28)
-	badge.position = Vector2(-PASTILLE / 2.0 - 22, 0)   # à gauche de la pastille
+	badge.position = Vector2(-PASTILLE - 30.0, -2)   # à gauche des pastilles
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	badge.visible = false
 	inner.add_child(badge)
@@ -119,13 +137,15 @@ func update(m: Dictionary, ready: bool, selected: bool, target: bool) -> void:
 	ps.content_margin_bottom = 1
 	plate.add_theme_stylebox_override("panel", ps)
 	var fam: String = people_id if people_id != null else "neutre"
-	var ptex: Texture2D = Art.texture("badges", "vie_" + fam)
+	var ptex: Texture2D = Art.texture("badges", "defense")
 	art_plate.visible = ptex != null
 	plain_box.visible = ptex == null
 	if ptex != null:
 		plate.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 		plate_tex.texture = ptex
 		p_health.text = str(m.health)
+		p_attack.text = str(attack)
+		attack_tex.texture = Art.texture("badges", "attaque")
 	var kws: Array = card.get("keywords", [])
 	var btex: Texture2D = Art.texture("badges", "provocation" if "taunt" in kws else ("charge" if "charge" in kws else ""))
 	badge.visible = ptex != null and btex != null

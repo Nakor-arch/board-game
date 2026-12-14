@@ -14,7 +14,7 @@ var player_id: String:
 
 
 func _init(big: bool = false) -> void:
-	add_theme_constant_override("separation", 0)
+	add_theme_constant_override("separation", 4)   # la pastille de vie dépasse sous le médaillon
 	size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	medallion = Medallion.new(100.0 if big else 72.0)
 	medallion.clicked.connect(func(id: String) -> void: clicked.emit(id))
