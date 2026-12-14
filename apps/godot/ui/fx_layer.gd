@@ -64,7 +64,7 @@ func _target_node(t: Dictionary) -> Control:
 
 
 func _center(n: Control) -> Vector2:
-	return n.global_position + n.size * n.scale / 2.0
+	return n.global_position + n.size * n.scale / 2.0   # global_position est déjà celle du coin visible (le pivot est pris en compte)
 
 
 # --- élan et retour ------------------------------------------------------------
@@ -83,7 +83,7 @@ func _on_started(frame: Dictionary, _view: Dictionary) -> void:
 	var tw: Tween = _tween().set_parallel(true)
 	_lunge[frame.action.attacker] = {"node": att, "origin": origin, "tween": tw}
 	tw.tween_property(att, "global_position", origin + delta, Pace.LUNGE).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-	tw.tween_property(att, "scale", Vector2(1.25, 1.25), Pace.LUNGE).set_ease(Tween.EASE_IN)
+	tw.tween_property(att, "scale", att.rest_scale * 1.25, Pace.LUNGE).set_ease(Tween.EASE_IN)
 
 
 func _settle(uid: int) -> void:
@@ -96,14 +96,14 @@ func _settle(uid: int) -> void:
 		info.tween.kill()  # l'élan en cours ne doit pas concurrencer le retour
 	var tw: Tween = _tween().set_parallel(true)
 	tw.tween_property(n, "global_position", info.origin, Pace.BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_property(n, "scale", Vector2.ONE, Pace.BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(n, "scale", n.rest_scale, Pace.BACK).set_ease(Tween.EASE_OUT)
 	tw.chain().tween_callback(_restore.bind(n))
 
 
 func _restore(n) -> void:
 	if not is_instance_valid(n):
 		return
-	n.scale = Vector2.ONE
+	n.scale = n.rest_scale
 	n.z_index = 0
 	n.self_modulate.a = 1.0
 	if n.get_child_count() > 0 and n.get_child(0) is CanvasItem:
@@ -154,12 +154,12 @@ func _on_changed() -> void:
 		var body: CanvasItem = n.get_child(0) if n.get_child_count() > 0 else null
 		if body != null:
 			body.modulate.a = 0.0
-		n.scale = Vector2(0.6, 0.6)
+		n.scale = n.rest_scale * 0.6
 		var tw: Tween = _tween().set_parallel(true)
 		tw.tween_property(n, "self_modulate:a", 1.0, 0.5)
 		if body != null:
 			tw.tween_property(body, "modulate:a", 1.0, 0.5)
-		tw.tween_property(n, "scale", Vector2.ONE, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(n, "scale", n.rest_scale, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		tw.chain().tween_callback(_restore.bind(n))
 	_materialize = []
 

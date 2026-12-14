@@ -10,6 +10,7 @@ var sector: Dictionary = {}
 var particles: Array = []
 var diameter: float = 0.0
 var clock_ms: float = 0.0
+var projector: Callable = Callable()   # (fraction de la toile) -> pixel : place les particules sur la table inclinée
 
 
 func _init(people_id: String, sec: Dictionary, density: float = Settings.AMBIENT_DENSITY) -> void:
@@ -39,7 +40,11 @@ func _draw() -> void:
 	var d: float = size.x
 	for p in particles:
 		var u: float = progress(p)
-		var at := Vector2(p.left / 100.0 * d + p.dx * u, p.top / 100.0 * d + p.dy * u)
+		var at: Vector2
+		if projector.is_valid():
+			at = projector.call(Vector2(p.left, p.top) / 100.0) + Vector2(p.dx, p.dy) * u
+		else:
+			at = Vector2(p.left / 100.0 * d + p.dx * u, p.top / 100.0 * d + p.dy * u)
 		var fade: float = sin(PI * u)
 		_shape(at, p, u, fade)
 

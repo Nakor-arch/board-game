@@ -1,8 +1,9 @@
 ## Scène 3D de la table : plateau en bois (dessus, bord, épaisseur, pied), parquet, lumière et ombres,
 ## secteurs de peuple (shader sur le dessus) et figurines des serviteurs posées sur la table.
 ##
-## Unité du monde : le pixel d'écran, mesuré sur le plan de la table au centre. La caméra est en perspective étroite ;
-## la table est étirée en profondeur de 1/cos(inclinaison) pour paraître ronde : la mise en page 2D (`Sectors`) reste juste.
+## Vue « assis à la table » : la caméra est basse (inclinée de `TILT_DEG` par rapport à la verticale), en perspective ;
+## la table est une ellipse, le joueur d'en face est au fond. Unité du monde : le bord de la table a pour rayon `RIM_W`.
+## La mise en page de `Sectors` (en « pixels de référence », table de 238 de rayon) se convertit par `ref_to_world`.
 ## La projection écran ↔ table est calculée ici, sans passer par la caméra : elle est testable sans rendu.
 extends SubViewportContainer
 
@@ -11,9 +12,12 @@ const Figure = preload("res://visual/figure.gd")
 const Sectors = preload("res://visual/sectors.gd")
 const SECTOR_SHADER = preload("res://visual/table_top.gdshader")
 
-const TILT_DEG := 40.0          # inclinaison de la caméra par rapport à la verticale
-const FOV_DEG := 4.0            # perspective très étroite : la table reste ronde à l'écran malgré la profondeur (≈ 2 % d'écart)
-const FIGURE_SCALE := 34.0      # pixels par unité de figurine (≈ 1,6 unité de haut)
+const TILT_DEG := 60.0          # inclinaison de la caméra par rapport à la verticale (90° = à hauteur de table)
+const DIST_RATIO := 2.6         # distance de la caméra au centre de la table, en rayons du bord : la force de la perspective
+const RIM_W := 1000.0           # rayon du bord de la table dans le monde
+const REF_RIM := 238.0          # rayon du bord dans la mise en page de référence (`Sectors`)
+const NODE_K := 2.3             # unités du monde par pixel d'un nœud de serviteur (au pied de son emplacement)
+const FIGURE_SCALE := 34.0 * NODE_K   # unités du monde par unité de figurine (≈ 1,6 unité de haut)
 const CANVAS := 2048.0          # unités « toile » du dessus (voir Sectors.TABLE)
 const TOP_THICKNESS := 70.0     # épaisseur du plateau, en unités toile
 const FLOOR_DEPTH := 900.0
@@ -26,8 +30,9 @@ var top_material: ShaderMaterial
 var sun: DirectionalLight3D
 var tilt_deg: float = TILT_DEG
 var view_size: Vector2 = Vector2(1280, 720)
-var center_px: Vector2 = Vector2(640, 360)   # où le centre de la table apparaît (pixels de la vue)
-var visible_d: float = 476.0                 # diamètre visible du bord (pixels)
+var s0: float = 0.4                          # pixels par unité du monde, au centre de la table
+var off: Vector2 = Vector2.ZERO              # décalage du centre de la table par rapport au centre de la vue (pixels)
+var rim_box: Rect2 = Rect2()                 # emprise du bord de la table à l'écran (repère de la vue)
 var figures: Dictionary = {}                 # uid -> {holder, figure, ring, base, card_id, alpha}
 var _sec: PackedVector4Array = PackedVector4Array()
 var _col: PackedVector4Array = PackedVector4Array()
@@ -57,14 +62,15 @@ func _init() -> void:
 	sun.shadow_enabled = true
 	sun.shadow_bias = 0.04
 	sun.shadow_normal_bias = 1.0
-	sun.directional_shadow_max_distance = 12000.0
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	sun.directional_shadow_max_distance = 4500.0
 	vp.add_child(sun)
 	cam = Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_PERSPECTIVE
 	cam.keep_aspect = Camera3D.KEEP_HEIGHT
-	cam.fov = FOV_DEG
-	cam.near = 500.0
-	cam.far = 40000.0
+	cam.fov = 20.0
+	cam.near = 200.0
+	cam.far = 20000.0
 	vp.add_child(cam)
 	cam.current = true
 	table = Node3D.new()
@@ -74,7 +80,7 @@ func _init() -> void:
 	_sec.resize(MAX_SECTORS)
 	_col.resize(MAX_SECTORS)
 	_push_sectors()
-	set_view(view_size, center_px, visible_d)
+	set_view(view_size, Rect2(Vector2.ZERO, view_size))
 
 
 # --- construction ----------------------------------------------------------------------------
@@ -144,14 +150,14 @@ func _build_table() -> void:
 func _build_floor() -> void:
 	var floor_mesh := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(16000, 16000)
+	plane.size = Vector2(40000, 40000)
 	floor_mesh.mesh = plane
-	floor_mesh.position = Vector3(0, -FLOOR_DEPTH * 0.23, 0)   # en pixels : le plateau est à l'échelle `k`, le sol ne l'est pas
+	floor_mesh.position = Vector3(0, -FLOOR_DEPTH * 1.02, 0)
 	var m := StandardMaterial3D.new()
 	var room: Texture2D = Art.texture("table", "room")
 	if room != null:
 		m.albedo_texture = room
-		m.uv1_scale = Vector3(8, 8, 1)
+		m.uv1_scale = Vector3(20, 20, 1)
 		m.albedo_color = Color(0.7, 0.66, 0.62)
 	else:
 		m.albedo_color = Color("#2a1d14")
@@ -163,8 +169,12 @@ func _build_floor() -> void:
 
 # --- caméra et projection ---------------------------------------------------------------------
 
+func dist() -> float:
+	return DIST_RATIO * RIM_W
+
+
 func focal_px() -> float:
-	return (view_size.y / 2.0) / tan(deg_to_rad(FOV_DEG) / 2.0)
+	return s0 * dist()
 
 
 ## Axes de la caméra dans le monde : x = droite, y = haut de l'écran, z = vers l'arrière de la caméra.
@@ -175,22 +185,55 @@ func cam_basis() -> Basis:
 
 func cam_position() -> Vector3:
 	var b: Basis = cam_basis()
-	var dist: float = focal_px()   # 1 pixel par unité au centre de la table
-	var off: Vector2 = center_px - view_size / 2.0
-	return b.z * dist - b.x * off.x + b.y * off.y
+	return b.z * dist() - b.x * (off.x / s0) + b.y * (off.y / s0)
 
 
-## `size` : taille de la vue en pixels ; `center` : où apparaît le centre de la table ; `diameter` : diamètre visible du bord.
-func set_view(size_px: Vector2, center: Vector2, diameter: float) -> void:
+## Convertit un point de la mise en page de référence (relatif au centre de la table, y vers le bas) en point du monde.
+static func ref_to_world(v: Vector2) -> Vector3:
+	var u: float = RIM_W / REF_RIM
+	return Vector3(v.x * u, 0.0, v.y * u)
+
+
+## Pixels de la vue par unité du monde, à l'endroit du point `world` (la perspective rapetisse le fond de la table).
+func screen_scale_at(world: Vector3) -> float:
+	var rel: Vector3 = cam_basis().transposed() * (world - cam_position())
+	return focal_px() / -rel.z
+
+
+func _rim_points(height: float) -> Array:
+	var pts: Array = []
+	for i in 72:
+		var a: float = TAU * i / 72.0
+		pts.append(Vector3(sin(a) * RIM_W, height, cos(a) * RIM_W))
+	return pts
+
+
+func _bbox_of(points: Array) -> Rect2:
+	var r := Rect2(project(points[0]), Vector2.ZERO)
+	for p in points:
+		r = r.expand(project(p))
+	return r
+
+
+## Place la table pour que son emprise (bord et tranche) remplisse au mieux `target` (repère de la vue), sans la déformer.
+func set_view(size_px: Vector2, target: Rect2) -> void:
 	view_size = Vector2(maxf(size_px.x, 1.0), maxf(size_px.y, 1.0))
-	center_px = center
-	visible_d = maxf(diameter, 1.0)
-	var k: float = visible_d / (2.0 * float(Sectors.TABLE.rim_outer))
-	table.scale = Vector3(k, k, k / cos(deg_to_rad(tilt_deg)))
+	var k: float = RIM_W / float(Sectors.TABLE.rim_outer)
+	table.scale = Vector3.ONE * k
+	var side: float = -(TOP_THICKNESS + 46.0) * k   # bas de la tranche du plateau
+	var pts: Array = _rim_points(0.0) + _rim_points(side)
+	s0 = 1.0
+	off = Vector2.ZERO
+	var b: Rect2 = _bbox_of(pts)
+	s0 = maxf(minf(target.size.x / b.size.x, target.size.y / b.size.y), 0.0001)
+	for _i in 3:   # le décalage latéral de la caméra déplace un peu différemment chaque profondeur : quelques passes
+		var cur: Rect2 = _bbox_of(pts)
+		off += target.get_center() - cur.get_center()
+	rim_box = _bbox_of(_rim_points(0.0))
 	var floor_mesh: Node = vp.get_node_or_null("Floor")
 	if floor_mesh != null:
-		floor_mesh.position.y = -FLOOR_DEPTH * k
-	cam.fov = FOV_DEG
+		floor_mesh.position.y = -(FLOOR_DEPTH + 46.0) * k
+	cam.fov = rad_to_deg(2.0 * atan((view_size.y / 2.0) / focal_px()))
 	cam.transform = Transform3D(cam_basis(), cam_position())
 	for uid in figures:
 		_place(figures[uid])

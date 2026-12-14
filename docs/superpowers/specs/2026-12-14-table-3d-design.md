@@ -13,3 +13,10 @@
 - Les rendus en image des figurines (`FigureBaker`) restent pour la main et le draft.
 
 **Hors périmètre** : textures de secteur par peuple (`assets/art/tables`, absentes), animations de figurines, figurines générées (leur remplacement viendra plus tard).
+
+## Révision du 2026-12-14 : vue « assis à la table » et cartes Magic
+
+Choix de l'utilisateur : caméra inclinée d'environ 60° ; serviteurs = figurine 3D + mini-carte dressée devant ; cartes de la main au style Magic.
+- La mise en page 2D en cercle est remplacée par une mise en page de référence projetée sur la table inclinée (voir README). L'étirement en profondeur de la première version est abandonné.
+- `MinionView` garde son rôle de nœud (clic, infobulle, animations) mais est posé par projection, à l'échelle de la perspective ; la mini-carte remplace la pastille.
+- `CardView` devient une carte Magic ; l'illustration manquante est remplacée par un motif aux couleurs du peuple.

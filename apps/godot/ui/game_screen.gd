@@ -34,7 +34,7 @@ var log_button: Button
 var log_panel: PanelContainer
 var log_label: Label
 var zones: Dictionary = {}      # position -> {root, seat, board}
-var my_board: Container
+var my_board: Control
 var my_hero: HeroView
 var my_name: Label
 var my_deck: Label
@@ -137,7 +137,7 @@ func _init() -> void:
 	bar.add_child(hint_label)
 	hand_box = HBoxContainer.new()
 	hand_box.alignment = BoxContainer.ALIGNMENT_CENTER
-	hand_box.add_theme_constant_override("separation", 4)
+	hand_box.add_theme_constant_override("separation", 4)   # recalculée à chaque main (`_fan_hand`)
 	centre.add_child(hand_box)
 	var right := VBoxContainer.new()
 	right.custom_minimum_size = Vector2(170, 0)
@@ -210,11 +210,9 @@ func _init() -> void:
 	add_child(tip)
 
 
-func _make_board() -> Container:
-	var board := HFlowContainer.new()
-	board.alignment = FlowContainer.ALIGNMENT_CENTER
-	board.add_theme_constant_override("h_separation", int(Sectors.MINION_GAP))
-	board.add_theme_constant_override("v_separation", int(Sectors.ROW_GAP))
+## Plateau d'un joueur : un calque (aux dimensions de la zone de la table) dont `_place_minions` pose les serviteurs.
+func _make_board() -> Control:
+	var board := Control.new()
 	board.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return board
 
@@ -223,7 +221,7 @@ func _make_zone(pos: String) -> Dictionary:
 	var seat := SeatView.new(pos != "top", pos == "top")
 	seat.hero_clicked.connect(func(id: String) -> void: session.click_hero(id))
 	seat.visible = false
-	var board: Container = _make_board()
+	var board: Control = _make_board()
 	board.visible = false
 	return {"root": seat, "seat": seat, "board": board}
 
@@ -255,13 +253,13 @@ func _follow_minions() -> void:
 ## Où et comment dessiner la figurine d'un serviteur : au pied de son emplacement (repère de la zone de la table).
 func _figure_item(n: MinionView) -> Dictionary:
 	var sc: float = n.scale.x
-	var pivot: Vector2 = n.pivot_offset
-	var center: Vector2 = n.global_position + pivot + (n.size / 2.0 - pivot) * sc
+	var rel: float = n.scale.x / n.rest_scale.x
+	var center: Vector2 = n.global_position + n.size * sc / 2.0   # coin visible (le pivot est déjà pris en compte)
 	var top: float = center.y - n.size.y * sc / 2.0
 	var body: CanvasItem = n.get_child(0) if n.get_child_count() > 0 else null
 	var alpha: float = n.modulate.a * n.self_modulate.a * (body.modulate.a if body != null else 1.0)
 	var foot: Vector2 = Vector2(center.x, top + MinionView.FOOT * sc) - world.global_position - table_view.area.position
-	return {"uid": n.uid, "card_id": n.card_id, "people": n.people_id, "owner_people": n.owner_people, "foot": foot, "scale": sc, "alpha": alpha, "ring": n.ring}
+	return {"uid": n.uid, "card_id": n.card_id, "people": n.people_id, "owner_people": n.owner_people, "foot": foot, "scale": rel, "alpha": alpha, "ring": n.ring}
 
 
 ## Marges du contenu : marges de base + zone sûre de l'appareil (encoche, barre de gestes). Le décor reste plein écran.
@@ -295,7 +293,7 @@ func _touch_targets() -> Array:
 			stack.append(k)
 		if not (c is Control) or not c.is_visible_in_tree() or c.size.x <= 0.0:
 			continue
-		var r: Rect2 = get_global_transform().affine_inverse() * c.get_global_rect()   # tient compte de l'échelle (élan, matérialisation)
+		var r: Rect2 = get_global_transform().affine_inverse() * (c.get_global_transform() * Rect2(Vector2.ZERO, c.size))   # tient compte de l'échelle (élan, matérialisation)
 		if c is MinionView:
 			out.append({"rect": r, "act": session.click_minion.bind(c.uid)})
 		elif c is CardView:
@@ -320,7 +318,7 @@ func _notification(what: int) -> void:
 			apply_safe()
 
 
-## Place la table dans sa zone, puis les plateaux sur la table (un secteur par joueur) et les avatars autour.
+## Place la table dans sa zone, puis les serviteurs sur la table (un secteur par joueur, en perspective) et les avatars autour.
 func _layout_table() -> void:
 	var r: Rect2 = table_zone.get_global_rect()
 	r.position -= world.global_position
@@ -328,9 +326,7 @@ func _layout_table() -> void:
 	if session == null:
 		return
 	var n: int = session.view.players.size()
-	var c: Vector2 = table_view.disc_center
-	var d: float = table_view.diameter
-	var visible_r: float = d / 1.0469 / 2.0
+	var sc = table_view.scene
 	var me: Dictionary = _me(session.view)
 	var opp: Array = positions_for(n - 1)
 	var boards: Dictionary = {"mine": [my_board, me]}
@@ -338,24 +334,53 @@ func _layout_table() -> void:
 	for i in opp.size():
 		boards[opp[i]] = [zones[opp[i]].board, session.view.players[(my_index + 1 + i) % n]]
 	for pos in boards:
-		var board: Container = boards[pos][0]
-		var count: int = boards[pos][1].get("board", []).size()
-		var rect: Rect2 = Sectors.board_rect(pos, n, c, d, count)
-		board.position = rect.position + Vector2(0, Sectors.OVERHANG)
-		board.size = rect.size - Vector2(0, Sectors.OVERHANG) if count > 0 else Vector2.ZERO
+		var board: Control = boards[pos][0]
+		board.position = Vector2.ZERO
+		board.size = table_zone.size
+		var minions: Array = boards[pos][1].get("board", [])
+		_place_minions(board, minions.map(func(m) -> int: return m.uid), Sectors.slots(pos, n, minions.size()), sc)
 		if pos == "mine":
 			continue
 		var seat: Control = zones[pos].seat
-		var full: Rect2 = Sectors.board_rect(pos, n, c, d, 1)
+		var mid: Vector2 = sc.project(sc.ref_to_world(Sectors.board_rect(pos, n, Vector2.ZERO, Sectors.REF_CANVAS, 1).get_center()))
 		var sz: Vector2 = seat.get_combined_minimum_size()
 		seat.size = sz
+		var box: Rect2 = sc.rim_box
+		var y: float = clampf(mid.y - sz.y / 2.0, 0.0, maxf(0.0, table_zone.size.y - sz.y))
 		match pos:
 			"top":
-				seat.position = Vector2(c.x - sz.x / 2.0, 0.0)
+				seat.position = Vector2(box.get_center().x - sz.x / 2.0, 0.0)
 			"left":
-				seat.position = Vector2(c.x - visible_r - sz.x - 10.0, clampf(full.get_center().y - sz.y / 2.0, 0.0, maxf(0.0, table_zone.size.y - sz.y)))
+				seat.position = Vector2(maxf(0.0, box.position.x - sz.x - 6.0), y)
 			_:
-				seat.position = Vector2(c.x + visible_r + 10.0, clampf(full.get_center().y - sz.y / 2.0, 0.0, maxf(0.0, table_zone.size.y - sz.y)))
+				seat.position = Vector2(minf(table_zone.size.x - sz.x, box.end.x + 6.0), y)
+
+
+## Pose les nœuds de serviteurs d'un plateau sur leurs emplacements (pieds sur la table), à l'échelle de la perspective ;
+## les plus éloignés d'abord, pour que les plus proches les recouvrent.
+func _place_minions(board: Control, uids: Array, slots: Array, sc) -> void:
+	var nodes: Array = []
+	for c in board.get_children():
+		if c is MinionView and not c.is_queued_for_deletion():
+			nodes.append(c)
+	var placed: Array = []
+	for node in nodes:
+		var slot: int = uids.find(node.uid)
+		if slot < 0 or slot >= slots.size():
+			continue
+		var ground: Vector3 = sc.ref_to_world(slots[slot])
+		var foot: Vector2 = sc.project(ground)
+		var k: float = sc.screen_scale_at(ground) * sc.NODE_K
+		placed.append({"node": node, "foot": foot, "slot": slot})
+		if fx != null and fx._lunge.has(node.uid):
+			continue   # en plein élan : l'animation ramènera le serviteur à sa place d'origine
+		node.rest_scale = Vector2(k, k)
+		node.scale = Vector2(k, k)
+		node.pivot_offset = node.size / 2.0
+		node.position = foot + Vector2(0.0, (node.size.y / 2.0 - MinionView.FOOT) * k) - node.size / 2.0
+	placed.sort_custom(func(a, b) -> bool: return a.foot.y < b.foot.y or (a.foot.y == b.foot.y and a.slot < b.slot))
+	for i in placed.size():
+		board.move_child(placed[i].node, i)
 
 
 func bind(s) -> void:
@@ -497,7 +522,7 @@ func refresh() -> void:
 	dead_banner.visible = not view.finished and not me.alive
 
 
-func _sync_board(box: Container, p: Dictionary, ready: Array, mode: Dictionary) -> void:
+func _sync_board(box: Control, p: Dictionary, ready: Array, mode: Dictionary) -> void:
 	Sync.sync(box, p.board,
 		func(m): return m.uid,
 		func(_m):
@@ -506,6 +531,7 @@ func _sync_board(box: Container, p: Dictionary, ready: Array, mode: Dictionary) 
 			return n,
 		func(n, m):
 			n.custom_minimum_size = Sectors.minion_size(session.view.players.size())
+			n.size = n.custom_minimum_size
 			n.owner_people = p.get("peopleId")
 			var is_mine: bool = p.id == session.view.me
 			n.update(m, is_mine and ready.has(m.uid), mode.kind == "attack" and mode.uid == m.uid, session.is_target({"kind": "minion", "uid": m.uid})))
@@ -531,3 +557,11 @@ func _sync_hand(view: Dictionary, me: Dictionary, my_turn: bool, mode: Dictionar
 				reason = a.reason
 			var discardable: bool = mode.kind == "powerDiscard" and mode.indexes.has(it.i)
 			c.update(it.id, it.i, a != null and a.kind != "blocked", reason, discardable))
+	_fan_hand(items.size())
+
+
+## Cartes côte à côte tant qu'il y a de la place, puis de plus en plus chevauchées (le titre et le coût restent visibles).
+func _fan_hand(count: int) -> void:
+	var room: float = hand_box.size.x if hand_box.size.x > 0.0 else 840.0
+	var gap: int = 4 if count <= 1 else clampi(int((room - count * CardView.SIZE.x) / float(count - 1)), -60, 4)
+	hand_box.add_theme_constant_override("separation", gap)

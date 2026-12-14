@@ -83,66 +83,69 @@ static func _pure(t) -> void:
 			var r: Rect2 = rects[pos]
 			for corner in [r.position, r.end, Vector2(r.position.x, r.end.y), Vector2(r.end.x, r.position.y)]:
 				t.ok(corner.length() <= rs, "%d joueurs %s : plateau plein dans la table" % [n, pos])
-	t.ok(absf(Sectors.disc_diameter(Vector2(1280, 560)) - 560.0 * 1.0469) < 1e-6, "diamètre : la table tient en hauteur")
-	t.ok(absf(Sectors.disc_diameter(Vector2(400, 560)) - 384.0 * 1.0469) < 1e-6, "diamètre : la table tient en largeur")
 
 
 static func _layout(t, n: int) -> void:
 	var st: Dictionary = _state(n, 5)
-	st.phase = "combat"   # étiquettes « prêt » affichées : les cartes sont les plus larges
+	st.phase = "combat"
 	var r: Array = await _screen(t, st)
 	var g = r[0]
 	var tv = g.table_view
-	var d: float = tv.diameter / 1.0469   # diamètre visible (bord compris)
-	var center: Vector2 = tv.disc.global_position + tv.disc.size / 2.0
-	var rim: float = d / 2.0
-	var surface: float = tv.diameter * 900.0 / 2048.0
-	var screen_rect := Rect2(Vector2.ZERO, Vector2(1280, 720))
-	t.ok(screen_rect.encloses(Rect2(center - Vector2(rim, rim), Vector2(rim, rim) * 2.0)), "%d joueurs : la table est entièrement à l'écran" % n)
-	t.ok(rim * 2.0 >= 455.0, "%d joueurs : table d'au moins 455 de diamètre (%.0f)" % [n, rim * 2.0])
+	var sc = tv.scene
+	var zone: Rect2 = Rect2(Vector2.ZERO, tv.area.size)
+	var box: Rect2 = sc.rim_box
+	t.ok(zone.encloses(box) and box.size.x >= 700.0, "%d joueurs : la table est entièrement dans sa zone et large (%s)" % [n, str(box)])
+	t.ok(box.size.x / box.size.y > 1.6, "%d joueurs : la table est vue de côté (ellipse %s)" % [n, str(box.size)])
 	# la main et les commandes sont sous la table
 	var hand: Rect2 = g.hand_box.get_global_rect()
-	t.ok(hand.position.y >= center.y + rim - 1.0, "%d joueurs : la main est en dehors de la table" % n)
+	t.ok(hand.position.y >= tv.area.end.y - 1.0 + g.world.global_position.y, "%d joueurs : la main est sous la zone de la table" % n)
 	var secs: Array = Sectors.for_players(n)
-	var pos_of: Dictionary = {}
+	var pos_of: Dictionary = {"human": "mine"}
 	var opp: Array = GameScreen.positions_for(n - 1)
-	pos_of["human"] = "mine"
 	for i in opp.size():
 		pos_of["ai%d" % i] = opp[i]
-	var all: Array = []
+	var surface: float = sc.RIM_W * 900.0 / 978.0
+	var origin: Vector2 = tv.area.position + g.world.global_position
+	var rects: Array = []
 	for p in g.session.view.players:
 		var sec: Dictionary = {}
 		for s in secs:
 			if s.pos == pos_of[p.id]:
 				sec = s
+		var zs := {}
 		for m in p.board:
-			var node: Control = g.minion_node(m.uid)
-			var rect: Rect2 = node.get_global_rect()
-			all.append([rect, rect, m.uid])
-			for corner in [rect.position, rect.end, Vector2(rect.position.x, rect.end.y), Vector2(rect.end.x, rect.position.y)]:
-				t.ok(corner.distance_to(center) <= surface + 0.5, "%d joueurs : serviteur %d posé sur la table (%.1f > %.1f)" % [n, m.uid, corner.distance_to(center), surface])
-			t.ok(_in_wedge(_angle(rect.get_center(), center), sec), "%d joueurs : serviteur %d dans le secteur de %s" % [n, m.uid, p.id])
-	# chaque plateau a bien le nombre de rangées prévu (les cartes ne sont pas plus larges que leur place)
-	for p in g.session.view.players:
-		var rows := {}
-		for m in p.board:
-			rows[snappedf(g.minion_node(m.uid).global_position.y, 1.0)] = true
-		var want: int = ceili(p.board.size() / float(Sectors.per_row(pos_of[p.id], n)))
-		t.ok(rows.size() == want, "%d joueurs : plateau de %s sur %d rangée(s) (%d)" % [n, p.id, want, rows.size()])
-	for i in all.size():
-		for j in range(i + 1, all.size()):
-			var clear: bool = true
-			for a in all[i].slice(0, 2):
-				for b in all[j].slice(0, 2):
-					if a.intersects(b):
-						clear = false
-			t.ok(clear, "%d joueurs : serviteurs %d et %d sans chevauchement (cartes et disques) %s %s" % [n, all[i][2], all[j][2], all[i][0], all[j][0]])
-	# avatars hors de la table (la coiffe du haut peut mordre sur le bord, pas sur le dessus)
+			var node = g.minion_node(m.uid)
+			var vr: Rect2 = node.get_global_transform() * Rect2(Vector2.ZERO, node.size)
+			var local := Rect2(vr.position - origin, vr.size)
+			rects.append([local, m.uid])
+			t.ok(zone.encloses(local), "%d joueurs : serviteur %d dans la zone de la table %s" % [n, m.uid, str(local)])
+			var foot: Vector2 = Vector2(local.get_center().x, local.position.y + node.FOOT * node.scale.y)
+			var w: Vector3 = sc.plane_point(foot)
+			t.ok(Vector2(w.x, w.z).length() <= surface, "%d joueurs : serviteur %d posé sur le dessus de la table" % [n, m.uid])
+			t.ok(_in_wedge(fposmod(rad_to_deg(atan2(w.x, -w.z)), 360.0), sec), "%d joueurs : serviteur %d dans le secteur de %s" % [n, m.uid, p.id])
+			zs[snappedf(w.z, 1.0)] = true
+			t.ok(node.rest_scale.x > 0.3 and node.rest_scale.x < 2.5, "%d joueurs : échelle de perspective du serviteur %d (%.2f)" % [n, m.uid, node.rest_scale.x])
+		t.ok(zs.size() == ceili(p.board.size() / float(Sectors.per_row(pos_of[p.id], n))), "%d joueurs : plateau de %s sur le bon nombre de rangées (%d)" % [n, p.id, zs.size()])
+	# les nœuds de serviteurs ne se chevauchent pas
+	for i in rects.size():
+		for j in range(i + 1, rects.size()):
+			var inter: Rect2 = rects[i][0].intersection(rects[j][0])
+			t.ok(inter.size.x * inter.size.y < 200.0, "%d joueurs : serviteurs %d et %d sans chevauchement marqué (%.0f)" % [n, rects[i][1], rects[j][1], inter.size.x * inter.size.y])
+	# avatars autour de la table
 	for pos in opp:
 		var seat: Rect2 = g.zones[pos].seat.get_global_rect()
-		t.ok(_dist_to_rect(center, seat) >= surface - 1.0, "%d joueurs : avatar %s en dehors du dessus de la table" % [n, pos])
-	var mine: Rect2 = g.my_hero.get_global_rect()
-	t.ok(_dist_to_rect(center, mine) >= rim, "%d joueurs : mon avatar en dehors de la table" % n)
+		var local := Rect2(seat.position - origin, seat.size)
+		t.ok(zone.encloses(local), "%d joueurs : avatar %s dans la zone %s" % [n, pos, str(local)])
+		for e in rects:
+			t.ok(not local.intersects(e[0]), "%d joueurs : avatar %s ne couvre pas le serviteur %d" % [n, pos, e[1]])
+	# ordre d'affichage : le fond d'abord (les plus proches recouvrent)
+	for board in [g.my_board] + g.zones.values().map(func(z): return z.board):
+		var last: float = -INF
+		for c in board.get_children():
+			if c.has_meta("sync_key"):
+				var y: float = (c.get_global_transform() * Rect2(Vector2.ZERO, c.size)).end.y
+				t.ok(y >= last - 0.001, "%d joueurs : les serviteurs du fond sont dessinés d'abord" % n)
+				last = y
 	r[1].dispose()
 	r[2].queue_free()
 	await t.tree.process_frame
@@ -152,23 +155,21 @@ static func _layout(t, n: int) -> void:
 static func _scene_math(t) -> void:
 	var sc = TableScene.new()
 	var vs := Vector2(1280, 560)
-	var center := Vector2(640, 300)
-	sc.set_view(vs, center, 460.0)
-	t.ok(sc.project(Vector3.ZERO).distance_to(center) < 0.01, "le centre de la table est au pixel demandé")
-	t.ok(sc.plane_point(center).length() < 0.01, "le pixel du centre vise le centre de la table")
+	var target := Rect2(130, 72, 1020, 488)
+	sc.set_view(vs, target)
+	t.ok(target.grow(1.0).encloses(sc.rim_box), "la table tient dans la zone demandée (%s dans %s)" % [str(sc.rim_box), str(target)])
+	t.ok(absf(sc.rim_box.get_center().x - target.get_center().x) < 2.0, "la table est centrée")
+	t.ok(sc.project(Vector3.ZERO).distance_to(sc.rim_box.get_center()) < sc.rim_box.size.y / 2.0, "le centre de la table est dans son emprise")
 	for px in [Vector2(100, 50), Vector2(900, 480), Vector2(640, 20), Vector2(1200, 540)]:
 		t.ok(sc.project(sc.plane_point(px)).distance_to(px) < 0.01, "aller-retour exact au pixel %s" % px)
-	# le bord de la table (rayon 978/2048 de la toile, étiré en profondeur) paraît rond : mêmes rayons à l'écran, à 6 % près
-	var k: float = 460.0 / (2.0 * float(Sectors.TABLE.rim_outer))
-	var depth: float = 1.0 / cos(deg_to_rad(sc.tilt_deg))
-	var radii: Array = []
-	for a in [0.0, 90.0, 180.0, 270.0]:
-		var d := Vector3(sin(deg_to_rad(a)), 0.0, -cos(deg_to_rad(a)))
-		var w := Vector3(d.x * 978.0 * k, 0.0, d.z * 978.0 * k * depth)
-		radii.append(sc.project(w).distance_to(center))
-	var mn: float = radii.min()
-	var mx: float = radii.max()
-	t.ok(mx / mn < 1.06 and absf(radii[1] - 230.0) < 4.0, "la table paraît ronde, de 460 de diamètre (rayons %s)" % str(radii))
+	# vue de côté : le bord est une ellipse (plus large que haute), et le fond est plus petit que le devant
+	t.ok(sc.rim_box.size.x / sc.rim_box.size.y > 1.6, "la table est vue de côté")
+	var far: float = sc.screen_scale_at(Vector3(0, 0, -sc.RIM_W))
+	var near: float = sc.screen_scale_at(Vector3(0, 0, sc.RIM_W))
+	t.ok(far < near * 0.85, "perspective : le fond est plus petit que le devant (%.3f < %.3f)" % [far, near])
+	t.ok(sc.project(Vector3(0, 0, -sc.RIM_W)).y < sc.project(Vector3(0, 0, sc.RIM_W)).y, "le joueur d'en face est en haut")
+	# conversion de la mise en page de référence : le bord de référence est celui du monde
+	t.ok(absf(sc.ref_to_world(Vector2(sc.REF_RIM, 0)).x - sc.RIM_W) < 1e-6, "référence → monde : rayon du bord")
 	sc.free()
 
 
@@ -180,11 +181,14 @@ static func _figures(t) -> void:
 	var g = r[0]
 	var sc = g.table_view.scene
 	t.ok(sc.figures.size() == 9, "une figurine par serviteur (%d)" % sc.figures.size())
+	for _i in 3:
+		await t.tree.process_frame
 	var m = g.minion_node(100)
 	var f: Dictionary = sc.figures[100]
 	var back: Vector2 = sc.project(f.holder.position)
-	var want: Vector2 = Vector2(m.global_position.x + m.size.x / 2.0, m.global_position.y + m.FOOT) - g.world.global_position - g.table_view.area.position
-	t.ok(back.distance_to(want) < 0.5, "la figurine est posée au pied de son emplacement (%s ≈ %s)" % [back, want])
+	var vr: Rect2 = m.get_global_transform() * Rect2(Vector2.ZERO, m.size)
+	var want: Vector2 = Vector2(vr.get_center().x, vr.position.y + m.FOOT * m.scale.y) - g.world.global_position - g.table_view.area.position
+	t.ok(back.distance_to(want) < 1.0, "la figurine est posée au pied de son emplacement (%s ≈ %s)" % [back, want])
 	t.ok(f.ring_kind == "ready" and f.ring.visible, "mon serviteur prêt : anneau vert")
 	t.ok(sc.figures[110].ring_kind == "" and not sc.figures[110].ring.visible, "serviteur adverse : pas d'anneau")
 	r[1].click_minion(100)

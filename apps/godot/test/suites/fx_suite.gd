@@ -63,7 +63,7 @@ static func _attack(t) -> void:
 	s.click_minion(72)
 	t.ok(seen == ["started"], "frame_started avant l'affichage de l'attaque : %s" % str(seen))
 	await _adv(t, g.fx, 0.1)
-	t.ok(node.global_position.distance_to(origin) > 20.0 and node.scale.x > 1.0, "élan : la créature part vers sa cible")
+	t.ok(node.global_position.distance_to(origin) > 20.0 and node.scale.x > node.rest_scale.x, "élan : la créature part vers sa cible")
 	await _adv(t, g.fx, 0.5)
 	g.fx.speed = 20.0
 	s.pump(0.4)
@@ -102,7 +102,7 @@ static func _attack(t) -> void:
 	t.ok(near.size() >= 1, "nombre de l'attaquant à son emplacement d'origine")
 	await _adv(t, g.fx, 3.0)
 	var back: Control = g.minion_node(70)
-	t.ok(back.scale == Vector2.ONE and back.z_index == 0, "attaquant revenu à l'échelle normale %s %d" % [str(back.scale), back.z_index])
+	t.ok(back.scale == back.rest_scale and back.z_index == 0, "attaquant revenu à l'échelle normale %s %d" % [str(back.scale), back.z_index])
 	await _done(t, r)
 
 	# deux secousses rapprochées : retour exact à zéro
@@ -132,7 +132,7 @@ static func _attack(t) -> void:
 	s.click_minion(70)
 	s.click_minion(72)
 	await _adv(t, g.fx, 0.3)
-	t.ok(n2.global_position == o2 and n2.scale == Vector2.ONE, "mouvement réduit : pas d'élan")
+	t.ok(n2.global_position == o2 and n2.scale == n2.rest_scale, "mouvement réduit : pas d'élan")
 	s.pump(0.4)
 	await _adv(t, g.fx, 0.2)
 	t.ok(g.world.position == Vector2.ZERO, "mouvement réduit : pas de secousse")
@@ -160,17 +160,17 @@ static func _cards(t) -> void:
 	s = r[1]
 	s.click_hand(1)
 	var m: Control = g.minion_node(g.session.view.players[0].board[-1].uid)
-	t.ok(m != null and m.scale.x < 1.0 and m.self_modulate.a < 1.0, "serviteur nouveau : petit et transparent au départ")
+	t.ok(m != null and m.scale.x < m.rest_scale.x and m.self_modulate.a < 1.0, "serviteur nouveau : petit et transparent au départ")
 	t.ok(m.get_child(0).modulate.a < 1.0, "le contenu du serviteur (nom, stats) apparaît aussi en fondu")
 	await t.tree.process_frame
 	t.ok(g.table_view.scene.figures.has(m.uid) and g.table_view.scene.figures[m.uid].alpha < 0.5, "la figurine 3D apparaît sur la table, encore transparente")
 	await _adv(t, g.fx, 0.25)
-	t.ok(m.scale.x > 0.6 and m.self_modulate.a > 0.0, "matérialisation en cours")
+	t.ok(m.scale.x > 0.6 * m.rest_scale.x and m.self_modulate.a > 0.0, "matérialisation en cours")
 	await _adv(t, g.fx, 1.0)
 	await t.tree.process_frame
 	var fig: Dictionary = g.table_view.scene.figures[m.uid]
 	t.ok(is_equal_approx(fig.holder.scale.x, g.table_view.scene.FIGURE_SCALE) and is_equal_approx(fig.alpha, m.modulate.a), "la figurine est posée à sa taille, sans transparence de matérialisation (%s %s %s)" % [fig.holder.scale.x, fig.alpha, m.modulate.a])
-	t.ok(m.scale == Vector2.ONE and is_equal_approx(m.self_modulate.a, 1.0), "matérialisation terminée")
+	t.ok(m.scale == m.rest_scale and is_equal_approx(m.self_modulate.a, 1.0), "matérialisation terminée")
 	t.ok(g.fx.temps.is_empty(), "aucune carte affichée pour un serviteur")
 	await _done(t, r)
 
@@ -198,7 +198,7 @@ static func _robustness(t) -> void:
 	await _adv(t, g.fx, 0.1)
 	g.fx.clear()
 	t.ok(g.fx.temps.is_empty() and g.fx._tweens.is_empty() and g.world.position == Vector2.ZERO, "clear : plus de temporaire, de Tween ni de décalage")
-	t.ok(n.scale == Vector2.ONE and n.z_index == 0, "clear : serviteur remis à l'échelle")
+	t.ok(n.scale == n.rest_scale and n.z_index == 0, "clear : serviteur remis à l'échelle")
 	s.pump(0.5)   # la lecture continue sans erreur après clear
 	await _adv(t, g.fx, 2.0)
 	await _done(t, r)
@@ -247,7 +247,7 @@ static func _full_game(t) -> void:
 		var count: int = 0
 		for m in p.board:
 			var node: Control = g.minion_node(m.uid)
-			ok = ok and node != null and node.scale == Vector2.ONE and is_equal_approx(node.modulate.a, 0.65 if m.exhausted else 1.0)
+			ok = ok and node != null and node.scale == node.rest_scale and is_equal_approx(node.modulate.a, 0.65 if m.exhausted else 1.0)
 			count += 1
 	t.ok(ok, "tous les serviteurs sont affichés à l'échelle normale")
 	t.ok(g.fx.temps.is_empty() and g.world.position == Vector2.ZERO and not g.fx.busy(), "aucune animation résiduelle")

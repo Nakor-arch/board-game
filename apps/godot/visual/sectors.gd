@@ -17,20 +17,17 @@ static func for_players(n: int) -> Array:
 	]
 
 
-## Diamètre (côté de la toile) du disque pour que la table entière, bord compris, tienne dans une zone.
-## Le diamètre visible du bord vaut 1/1,0469 de la toile.
-static func disc_diameter(area: Vector2) -> float:
-	var t: float = minf(area.x - 16.0, area.y)
-	return t * 1.0469
-
-
 ## Taille d'un serviteur posé sur la table (plus petit à 3 et 4 joueurs, où les secteurs sont plus étroits).
 static func minion_size(n: int) -> Vector2:
 	return Vector2(64, 70) if n <= 2 else Vector2(50, 67)
 
 
-## Bande, en haut de la zone de la table, où l'avatar du joueur d'en face peut mordre sur le bord de la table (pas sur le dessus).
+## Bande, en haut de la zone de la table, laissée à l'avatar du joueur d'en face (la table commence dessous).
 const TOP_STRIP := 72.0
+## Mise en page de référence : table dont le bord a 238 de rayon (toile de 498 ; voir `TableScene.REF_RIM`).
+const REF_CANVAS := 498.3
+## Du haut d'un emplacement de serviteur jusqu'à ses pieds (pixels de référence).
+const FOOT := 30.0
 const MINION_GAP := 4.0
 const ROW_GAP := 18.0     # entre deux rangées : la place du disque de créature, qui déborde au-dessus de la carte
 const OVERHANG := 14.0    # débord du disque au-dessus de la première rangée
@@ -65,3 +62,21 @@ static func board_rect(pos: String, n: int, center: Vector2, canvas_diameter: fl
 	var a: float = deg_to_rad(float(spec[0]))
 	var c: Vector2 = center + Vector2(sin(a), -cos(a)) * float(spec[1]) * surface_radius(canvas_diameter)
 	return Rect2(c - size / 2.0, size)
+
+
+## Pieds de chaque serviteur d'un plateau de `count` serviteurs (centre de chaque emplacement, au niveau des pieds), relatifs
+## au centre de la table, dans la mise en page de référence ; mêmes rangées que le plateau (`board_rect`), centrées.
+static func slots(pos: String, n: int, count: int) -> Array:
+	var out: Array = []
+	if count <= 0:
+		return out
+	var cols: int = per_row(pos, n)
+	var ms: Vector2 = minion_size(n)
+	var rect: Rect2 = board_rect(pos, n, Vector2.ZERO, REF_CANVAS, count)
+	for i in count:
+		var row: int = i / cols
+		var in_row: int = mini(cols, count - row * cols)
+		var row_w: float = in_row * ms.x + (in_row - 1) * MINION_GAP
+		var x0: float = rect.position.x + (rect.size.x - row_w) / 2.0
+		out.append(Vector2(x0 + (i % cols) * (ms.x + MINION_GAP) + ms.x / 2.0, rect.position.y + OVERHANG + row * (ms.y + ROW_GAP) + FOOT))
+	return out

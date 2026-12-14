@@ -407,9 +407,7 @@ static func _table(t) -> void:
 		t.ok(arr.size() == 4 and (n == 4 or arr[3].w == 0.0), "%d joueurs : les secteurs inutilisés sont éteints" % n)
 		var zone: Rect2 = tv.area
 		t.ok(absf(zone.size.y - g.table_zone.size.y) < 1.0, "la zone de la table est la zone entre l'en-tête et la main")
-		var expect: float = Sectors.disc_diameter(Vector2(zone.size.x, zone.size.y - Sectors.TOP_STRIP - tv.SIDE))
-		t.ok(absf(tv.diameter - expect) < 0.5, "%d joueurs : diamètre %.1f ≈ %.1f" % [n, tv.diameter, expect])
-		t.ok(tv.mouse_filter == Control.MOUSE_FILTER_IGNORE and tv.disc.mouse_filter == Control.MOUSE_FILTER_IGNORE, "la table ne reçoit aucun clic")
+		t.ok(tv.mouse_filter == Control.MOUSE_FILTER_IGNORE and tv.ambient_layer.mouse_filter == Control.MOUSE_FILTER_IGNORE and tv.scene.mouse_filter == Control.MOUSE_FILTER_IGNORE, "la table ne reçoit aucun clic")
 		r[1].dispose()
 		g.queue_free()
 	# peuple de chaque secteur : mes couleurs ; sans texture de peuple, teinte

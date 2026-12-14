@@ -9,18 +9,16 @@ const Ambient = preload("res://ui/ambient.gd")
 const Settings = preload("res://visual/settings.gd")
 const TableScene = preload("res://visual/table_scene.gd")
 
-## Épaisseur visible du plateau sous le bord avant (pixels) : réservée au bas de la zone.
-const SIDE := 10.0
+## Marges latérales de la table (sièges de gauche et de droite) : au plus ce nombre de pixels de chaque côté.
+const SIDE_MARGIN := 130.0
 
 var scene: TableScene
 var clip: Control
-var disc: Control            # calque des ambiances, aux dimensions de la toile
+var ambient_layer: Control   # ambiances des secteurs, dessinées sur la table inclinée
 var sector_nodes: Dictionary = {}   # position -> {people, flash} (flash : 1 à la prise du secteur, retombe à 0)
-var diameter: float = 0.0
 var density: float = Settings.AMBIENT_DENSITY
 var ambient_nodes: Dictionary = {}   # position -> Ambient (créé une fois par peuple de secteur : la phase reste continue)
 var area: Rect2 = Rect2()
-var disc_center: Vector2 = Vector2.ZERO   # centre de la table, repère de la zone
 
 
 func _init() -> void:
@@ -37,24 +35,30 @@ func _init() -> void:
 	add_child(clip)
 	scene = TableScene.new()
 	clip.add_child(scene)
-	disc = Control.new()
-	disc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	clip.add_child(disc)
+	ambient_layer = Control.new()
+	ambient_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ambient_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	clip.add_child(ambient_layer)
 
 
-## `zone` : zone (coordonnées de cet écran) dont la table occupe le bas, entière ; le haut (TOP_STRIP) est laissé à l'avatar d'en face.
+## `zone` : zone (coordonnées de cet écran) où se trouve la table ; le haut (TOP_STRIP) est laissé à l'avatar d'en face.
 func set_layout(zone: Rect2) -> void:
 	area = zone
-	diameter = Sectors.disc_diameter(Vector2(zone.size.x, zone.size.y - Sectors.TOP_STRIP - SIDE))
 	clip.position = zone.position
 	clip.size = zone.size
 	scene.position = Vector2.ZERO
 	scene.size = zone.size
-	disc.size = Vector2(diameter, diameter)
-	var visible_d: float = diameter / 1.0469
-	disc_center = Vector2(zone.size.x / 2.0, zone.size.y - SIDE - visible_d / 2.0)   # dans le repère de la zone
-	disc.position = disc_center - disc.size / 2.0
-	scene.set_view(zone.size, disc_center, visible_d)
+	var m: float = minf(SIDE_MARGIN, zone.size.x * 0.12)
+	scene.set_view(zone.size, Rect2(m, Sectors.TOP_STRIP, zone.size.x - 2.0 * m, zone.size.y - Sectors.TOP_STRIP))
+	for amb in ambient_nodes.values():
+		amb.projector = _project_canvas
+		amb.queue_redraw()
+
+
+## Point de la toile (fraction 0..1 de son côté, centre 0,5) → pixel de la zone, sur la table inclinée.
+func _project_canvas(f: Vector2) -> Vector2:
+	var k: float = TableScene.RIM_W / float(Sectors.TABLE.rim_outer) * float(Sectors.TABLE.canvas)
+	return scene.project(Vector3((f.x - 0.5) * k, 0.0, (f.y - 0.5) * k))
 
 
 ## Un secteur change de main : éclat qui retombe sur la nouvelle couleur.
@@ -114,6 +118,7 @@ func update(assignments: Array, player_count: int) -> void:
 			amb = null
 		if amb == null:
 			amb = Ambient.new(people, sec, density)
-			disc.add_child(amb)
+			amb.projector = _project_canvas
+			ambient_layer.add_child(amb)
 			ambient_nodes[sec.pos] = amb
 	_push()

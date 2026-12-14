@@ -335,7 +335,8 @@ static func _routing(t) -> void:
 	for _i in 4:
 		await t.tree.process_frame
 	var m = g.minion_node(101)
-	var top: Vector2 = Vector2(m.global_position.x + m.size.x / 2.0, m.global_position.y)
+	var vr: Rect2 = m.get_global_transform() * Rect2(Vector2.ZERO, m.size)
+	var top: Vector2 = Vector2(vr.get_center().x, vr.position.y)
 	# juste au-dessus du serviteur (zone centrale de la table), dans la zone élargie à 82
 	_tap_via_gui(sv, top + Vector2(0, -6))
 	t.ok(sess.mode.kind == "attack" and sess.mode.uid == 101, "routage réel : appui à 6 unités au-dessus d'un serviteur (zone centrale) le vise")
