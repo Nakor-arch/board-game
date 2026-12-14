@@ -74,6 +74,11 @@ static func _recipes(t) -> void:
 	for id in ids:
 		var card: Dictionary = Cards.CARDS[id]
 		var fig: Node3D = Figure.build(id)
+		if Figure.model(id) != null:   # modèle 3D fourni : contrôles propres ci-dessous
+			var mbox: AABB = _aabb(fig)
+			t.ok(absf(mbox.size.y - Figure.MODEL_HEIGHT) < 0.05 and absf(mbox.position.y) < 0.05, "%s : modèle fourni à la hauteur et aux pieds au sol" % id)
+			t.ok(Figure._find_player(fig) != null and Figure._find_player(fig).current_animation == Figure.MODEL_IDLE, "%s : modèle fourni en animation de repos" % id)
+			continue
 		t.ok(fig != null and _meshes(fig).size() >= 4, "%s : figure construite (corps, tête, bras, pieds…)" % id)
 		var box: AABB = _aabb(fig, Transform3D.IDENTITY)
 		t.ok(box.size.y > 0.5 and box.size.y < 3.0 and absf(box.get_center().x) < 0.6, "%s : taille et centrage raisonnables" % id)

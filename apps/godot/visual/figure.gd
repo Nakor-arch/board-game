@@ -79,7 +79,79 @@ static func _cyl(top: float, bottom: float, h: float) -> CylinderMesh:
 	return c
 
 
+## Modèle 3D fourni (`assets/models/<id>.glb`), sinon null : la figurine est alors construite en formes simples (`build`).
+const MODEL_ROOT := "res://assets/models/"
+const MODEL_HEIGHT := 1.7   # hauteur affichée d'un modèle fourni, quelle que soit son échelle d'origine
+const MODEL_IDLE := "Idle_7"
+
+
+static func model(card_id: String) -> Node3D:
+	var path: String = "%s%s.glb" % [MODEL_ROOT, card_id]
+	if not ResourceLoader.exists(path):
+		return null
+	var scene: PackedScene = load(path)
+	if scene == null:
+		return null
+	var inst: Node3D = scene.instantiate()
+	var box: AABB = _bounds(inst)
+	var root := Node3D.new()
+	var fig := Node3D.new()
+	root.add_child(fig)
+	fig.add_child(inst)
+	var k: float = MODEL_HEIGHT / maxf(box.size.y, 0.001)
+	inst.scale = Vector3.ONE * k
+	inst.position = Vector3(-(box.position.x + box.size.x / 2.0) * k, -box.position.y * k, -(box.position.z + box.size.z / 2.0) * k)
+	_soften(inst)
+	var ap: AnimationPlayer = _find_player(inst)
+	if ap != null and ap.has_animation(MODEL_IDLE):
+		var a: Animation = ap.get_animation(MODEL_IDLE)
+		a.loop_mode = Animation.LOOP_LINEAR
+		ap.play(MODEL_IDLE)
+	return root
+
+
+## Le glTF est métallique par défaut : sans reflets d'environnement il apparaît noir sur la table. On le ramène à un métal mat.
+static func _soften(n: Node) -> void:
+	if n is MeshInstance3D and n.mesh != null:
+		for i in n.mesh.get_surface_count():
+			var m: Material = n.mesh.surface_get_material(i)
+			if m is StandardMaterial3D:
+				var c: StandardMaterial3D = m.duplicate()
+				c.metallic = 0.0
+				c.roughness = 1.0
+				n.set_surface_override_material(i, c)
+	for c in n.get_children():
+		_soften(c)
+
+
+static func _bounds(n: Node) -> AABB:
+	var box := AABB()
+	var first := true
+	var stack: Array = [n]
+	while not stack.is_empty():
+		var x: Node = stack.pop_back()
+		if x is MeshInstance3D and x.mesh != null:
+			var b: AABB = (x as MeshInstance3D).global_transform * (x as MeshInstance3D).get_aabb() if x.is_inside_tree() else (x as MeshInstance3D).get_aabb()
+			box = b if first else box.merge(b)
+			first = false
+		stack.append_array(x.get_children())
+	return box
+
+
+static func _find_player(n: Node) -> AnimationPlayer:
+	if n is AnimationPlayer:
+		return n
+	for c in n.get_children():
+		var r: AnimationPlayer = _find_player(c)
+		if r != null:
+			return r
+	return null
+
+
 static func build(card_id: String) -> Node3D:
+	var provided: Node3D = model(card_id)
+	if provided != null:
+		return provided
 	var card: Dictionary = Cards.CARDS.get(card_id, {})
 	var r: Dictionary = Recipes.for_card(card_id)
 	var people: Variant = card.get("peopleId")

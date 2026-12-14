@@ -31,3 +31,11 @@ L'interface Godot charge les illustrations depuis `apps/godot/assets/art/<genre>
 - Le gabarit est posé sous le texte et l'illustration : fenêtre d'illustration vide au centre, bandeau de titre en haut avec la gemme de coût à droite, bandeau de type, zone de texte clair, deux emplacements en bas à droite (rond = attaque, écu = vie). Les zones sont les fractions de `CardView.FRAME` : à réajuster si un nouveau gabarit a une autre disposition.
 - L'illustration d'une carte est `assets/art/cards/<id>.webp` (paysage, d'environ 1,45 : 1 ; elle est recadrée au centre pour remplir la fenêtre). Sentinelle et le gabarit neutre sont les premiers fournis ; les originaux haute définition restent dans `art-source/` (non versionné).
 - Pas encore au gabarit : les mini-cartes de la table, les cartes de peuple (draft et accueil), le dos des cartes.
+
+## Modèles 3D des figurines
+
+- Un modèle fourni se dépose dans `apps/godot/assets/models/<id de la carte>.glb` : il remplace la figurine en formes simples de cette carte (`Figure.model`). Premier fourni : `sentinelle.glb`.
+- Le modèle est mis à l'échelle à 1,7 unité de haut, posé sur le socle et tourné vers le centre de la table ; il doit regarder vers +Z dans le fichier. L'animation `Idle_7` (en boucle) est jouée si elle existe.
+- Poids : des textures 4096² pèsent 46 Mo (export web et mobile). Réduire les textures à 1024² (5,8 Mo pour la Sentinelle) ; l'original reste dans `art-source/` (non versionné).
+- Le métal glTF est ramené à un matériau mat (sans reflets d'environnement il apparaît noir sur la table).
+
