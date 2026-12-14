@@ -23,10 +23,6 @@ static func run(t) -> void:
 			t.ok(Sectors.slots(sec.pos, n, 0).is_empty(), "%d joueurs %s : plateau vide, aucun emplacement" % [n, sec.pos])
 			var sl: Array = Sectors.slots(sec.pos, n, 5)
 			t.ok(sl.size() == 5, "%d joueurs %s : 5 emplacements" % [n, sec.pos])
-			var rows := {}
-			for p in sl:
-				rows[snappedf(p.y, 0.01)] = true
-			t.ok(rows.size() == ceili(5.0 / Sectors.per_row(sec.pos, n)), "%d joueurs %s : rangées prévues" % [n, sec.pos])
 
 	var count: int = 0
 	for key in v.particles:

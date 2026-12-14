@@ -69,20 +69,33 @@ static func run(t) -> void:
 
 
 static func _pure(t) -> void:
-	var diameter: float = 500.0
+	var half: float = Sectors.surface_half()
+	var grid: Array = Sectors.grid()
+	t.ok(grid.size() >= 40 and grid.size() <= 90, "grille hexagonale : %d cases sur le dessus" % grid.size())
+	var inside := true
+	for c in grid:
+		inside = inside and absf(c.x) + Sectors.HEX_W / 2.0 <= half + 0.1 and absf(c.y) + Sectors.HEX_W / sqrt(3.0) <= half + 0.1
+	t.ok(inside, "grille : toutes les cases sont entièrement sur le dessus carré")
+	var spaced := true
+	for c in grid:   # chaque case a ses six voisines à la largeur d'une case (celles qui existent)
+		for d in [Vector2(Sectors.HEX_W, 0), Vector2(Sectors.HEX_W / 2.0, Sectors.HEX_ROW)]:
+			var want: Vector2 = c + d
+			if grid.any(func(o: Vector2) -> bool: return o.distance_to(want) < 0.01) == false and absf(want.x) + Sectors.HEX_W / 2.0 <= half and absf(want.y) + 35.0 <= half:
+				spaced = false
+	t.ok(spaced, "grille : cases jointives (pavage hexagonal régulier)")
 	for n in [2, 3, 4]:
-		var rects := {}
+		var taken := {}
 		for sec in Sectors.for_players(n):
-			for count in range(0, 6):
-				var r: Rect2 = Sectors.board_rect(sec.pos, n, Vector2.ZERO, diameter * 1.0469, count)
-				t.ok(r.size.x >= 0.0 and (count == 0 or r.size.x > 0.0), "%d joueurs %s : plateau de %d dimensionné" % [n, sec.pos, count])
-				if count == 5:   # surface des cartes (sans le débord des disques de créature, qui est un cercle étroit)
-					rects[sec.pos] = Rect2(r.position + Vector2(0, Sectors.OVERHANG), r.size - Vector2(0, Sectors.OVERHANG))
-		var rs: float = diameter * 1.0469 * 900.0 / 2048.0
-		for pos in rects:
-			var r: Rect2 = rects[pos]
-			for corner in [r.position, r.end, Vector2(r.position.x, r.end.y), Vector2(r.end.x, r.position.y)]:
-				t.ok(corner.length() <= rs, "%d joueurs %s : plateau plein dans la table" % [n, pos])
+			var cs: Array = Sectors.cells(sec.pos, n)
+			t.ok(cs.size() >= 5, "%d joueurs %s : au moins 5 cases (%d)" % [n, sec.pos, cs.size()])
+			t.ok(Sectors.slots(sec.pos, n, 5).size() == 5 and Sectors.slots(sec.pos, n, 0).is_empty(), "%d joueurs %s : slots = premières cases" % [n, sec.pos])
+			var all_in := true
+			for c in cs:
+				all_in = all_in and _in_wedge(fposmod(rad_to_deg(atan2(c.x, -c.y)), 360.0), sec)
+				var key: String = "%.1f,%.1f" % [c.x, c.y]
+				t.ok(not taken.has(key), "%d joueurs : la case %s n'est qu'à un joueur" % [n, key])
+				taken[key] = sec.pos
+			t.ok(all_in, "%d joueurs %s : cases dans son secteur" % [n, sec.pos])
 
 
 static func _layout(t, n: int) -> void:
@@ -95,7 +108,7 @@ static func _layout(t, n: int) -> void:
 	var zone: Rect2 = Rect2(Vector2.ZERO, tv.area.size)
 	var box: Rect2 = sc.rim_box
 	t.ok(zone.encloses(box) and box.size.x >= 700.0, "%d joueurs : la table est entièrement dans sa zone et large (%s)" % [n, str(box)])
-	t.ok(box.size.x / box.size.y > 1.6, "%d joueurs : la table est vue de côté (ellipse %s)" % [n, str(box.size)])
+	t.ok(box.size.x / box.size.y > 1.6, "%d joueurs : la table est vue de côté (carré en perspective %s)" % [n, str(box.size)])
 	# la main et les commandes sont sous la table
 	var hand: Rect2 = g.hand_box.get_global_rect()
 	t.ok(hand.position.y >= tv.area.end.y - 1.0 + g.world.global_position.y, "%d joueurs : la main est sous la zone de la table" % n)
@@ -104,7 +117,7 @@ static func _layout(t, n: int) -> void:
 	var opp: Array = GameScreen.positions_for(n - 1)
 	for i in opp.size():
 		pos_of["ai%d" % i] = opp[i]
-	var surface: float = sc.RIM_W * 900.0 / 978.0
+	var surface: float = sc.RIM_W * 900.0 / 978.0   # demi-côté du dessus
 	var origin: Vector2 = tv.area.position + g.world.global_position
 	var rects: Array = []
 	for p in g.session.view.players:
@@ -112,7 +125,7 @@ static func _layout(t, n: int) -> void:
 		for s in secs:
 			if s.pos == pos_of[p.id]:
 				sec = s
-		var zs := {}
+		var cells_used := {}
 		for m in p.board:
 			var node = g.minion_node(m.uid)
 			var vr: Rect2 = node.get_global_transform() * Rect2(Vector2.ZERO, node.size)
@@ -121,16 +134,19 @@ static func _layout(t, n: int) -> void:
 			t.ok(zone.encloses(local), "%d joueurs : serviteur %d dans la zone de la table %s" % [n, m.uid, str(local)])
 			var foot: Vector2 = Vector2(local.get_center().x, local.position.y + node.FOOT * node.scale.y)
 			var w: Vector3 = sc.plane_point(foot)
-			t.ok(Vector2(w.x, w.z).length() <= surface, "%d joueurs : serviteur %d posé sur le dessus de la table" % [n, m.uid])
+			t.ok(absf(w.x) <= surface and absf(w.z) <= surface, "%d joueurs : serviteur %d posé sur le dessus de la table" % [n, m.uid])
 			t.ok(_in_wedge(fposmod(rad_to_deg(atan2(w.x, -w.z)), 360.0), sec), "%d joueurs : serviteur %d dans le secteur de %s" % [n, m.uid, p.id])
-			zs[snappedf(w.z, 1.0)] = true
+			var cell: Vector2 = Sectors.slots(pos_of[p.id], n, 5).filter(func(c: Vector2) -> bool: return (sc.ref_to_world(c) - w).length() < 8.0)[0] if not Sectors.slots(pos_of[p.id], n, 5).filter(func(c: Vector2) -> bool: return (sc.ref_to_world(c) - w).length() < 8.0).is_empty() else Vector2(-999, -999)
+			cells_used["%.0f,%.0f" % [cell.x, cell.y]] = true
+			t.ok(cell.x > -900, "%d joueurs : serviteur %d au centre d'une case de son joueur" % [n, m.uid])
 			t.ok(node.rest_scale.x > 0.3 and node.rest_scale.x < 2.5, "%d joueurs : échelle de perspective du serviteur %d (%.2f)" % [n, m.uid, node.rest_scale.x])
-		t.ok(zs.size() == ceili(p.board.size() / float(Sectors.per_row(pos_of[p.id], n))), "%d joueurs : plateau de %s sur le bon nombre de rangées (%d)" % [n, p.id, zs.size()])
-	# les nœuds de serviteurs ne se chevauchent pas
+		t.ok(cells_used.size() == p.board.size(), "%d joueurs : chaque serviteur de %s sur sa propre case (%d)" % [n, p.id, cells_used.size()])
+	# les figurines sont sur des cases différentes : leurs pieds sont distincts à l'écran (les nœuds se recouvrent : vue de côté)
 	for i in rects.size():
 		for j in range(i + 1, rects.size()):
-			var inter: Rect2 = rects[i][0].intersection(rects[j][0])
-			t.ok(inter.size.x * inter.size.y < 200.0, "%d joueurs : serviteurs %d et %d sans chevauchement marqué (%.0f)" % [n, rects[i][1], rects[j][1], inter.size.x * inter.size.y])
+			var fi: Vector2 = Vector2(rects[i][0].get_center().x, rects[i][0].end.y)
+			var fj: Vector2 = Vector2(rects[j][0].get_center().x, rects[j][0].end.y)
+			t.ok(fi.distance_to(fj) > 12.0, "%d joueurs : serviteurs %d et %d sur des cases distinctes (%.0f px)" % [n, rects[i][1], rects[j][1], fi.distance_to(fj)])
 	# avatars autour de la table
 	for pos in opp:
 		var seat: Rect2 = g.zones[pos].seat.get_global_rect()

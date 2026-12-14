@@ -42,7 +42,8 @@ var step_labels: Dictionary = {}
 var timer_label: Label
 var hint_label: Label
 var hand_box: Control   # la main en éventail : les cartes sont placées à la main (`_fan_hand`)
-var hand_hover: Control = null   # carte survolée : mise en avant
+var hand_hover: Control = null
+var cell_of: Dictionary = {}   # position -> {uid: indice de case} : un serviteur garde sa case tant qu'il est en jeu   # carte survolée : mise en avant
 
 ## Éventail : écart d'angle entre deux cartes (degrés, plafonné pour toute la main), chute des cartes des bords, mise en avant au survol.
 const FAN_STEP := 4.5
@@ -347,11 +348,12 @@ func _layout_table() -> void:
 		board.position = Vector2.ZERO
 		board.size = table_zone.size
 		var minions: Array = boards[pos][1].get("board", [])
-		_place_minions(board, minions.map(func(m) -> int: return m.uid), Sectors.slots(pos, n, minions.size()), sc)
+		var uids: Array = minions.map(func(m) -> int: return m.uid)
+		_place_minions(board, uids, _cells_for(pos, n, uids), sc)
 		if pos == "mine":
 			continue
 		var seat: Control = zones[pos].seat
-		var mid: Vector2 = sc.project(sc.ref_to_world(Sectors.board_rect(pos, n, Vector2.ZERO, Sectors.REF_CANVAS, 1).get_center()))
+		var mid: Vector2 = sc.project(sc.ref_to_world(Sectors.anchor(pos, n)))
 		var sz: Vector2 = seat.get_combined_minimum_size()
 		seat.size = sz
 		var box: Rect2 = sc.rim_box
@@ -363,6 +365,29 @@ func _layout_table() -> void:
 				seat.position = Vector2(maxf(0.0, box.position.x - sz.x - 6.0), y)
 			_:
 				seat.position = Vector2(minf(table_zone.size.x - sz.x, box.end.x + 6.0), y)
+
+
+## Case de chaque serviteur (dans l'ordre de `uids`) : une fois posé, un serviteur ne change plus de case ; une nouvelle
+## recrue prend la première case libre de la zone du joueur.
+func _cells_for(pos: String, n: int, uids: Array) -> Array:
+	var all: Array = Sectors.cells(pos, n)
+	var mine: Dictionary = cell_of.get(pos, {})
+	for uid in mine.keys():
+		if not uids.has(uid):
+			mine.erase(uid)
+	var used: Dictionary = {}
+	for uid in mine:
+		used[mine[uid]] = true
+	for uid in uids:
+		if mine.has(uid):
+			continue
+		var i: int = 0
+		while used.has(i) and i < all.size() - 1:
+			i += 1
+		mine[uid] = i
+		used[i] = true
+	cell_of[pos] = mine
+	return uids.map(func(uid) -> Vector2: return all[mine[uid]] if mine[uid] < all.size() else Vector2.ZERO)
 
 
 ## Pose les nœuds de serviteurs d'un plateau sur leurs emplacements (pieds sur la table), à l'échelle de la perspective ;

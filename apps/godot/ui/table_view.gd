@@ -61,6 +61,13 @@ func _project_canvas(f: Vector2) -> Vector2:
 	return scene.project(Vector3((f.x - 0.5) * k, 0.0, (f.y - 0.5) * k))
 
 
+func _process(_delta: float) -> void:
+	if not is_visible_in_tree() or scene == null:
+		return
+	var m: Vector2 = clip.get_local_mouse_position()
+	scene.set_hover(m if Rect2(Vector2.ZERO, clip.size).has_point(m) else null)
+
+
 ## Un secteur change de main : éclat qui retombe sur la nouvelle couleur.
 func _flash(pos: String) -> void:
 	var tw: Tween = create_tween()

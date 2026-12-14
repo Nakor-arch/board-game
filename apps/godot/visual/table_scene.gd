@@ -16,7 +16,7 @@ const TILT_DEG := 60.0          # inclinaison de la caméra par rapport à la ve
 const DIST_RATIO := 2.6         # distance de la caméra au centre de la table, en rayons du bord : la force de la perspective
 const RIM_W := 1000.0           # rayon du bord de la table dans le monde
 const REF_RIM := 238.0          # rayon du bord dans la mise en page de référence (`Sectors`)
-const NODE_K := 2.3             # unités du monde par pixel d'un nœud de serviteur (au pied de son emplacement)
+const NODE_K := 3.2             # unités du monde par pixel d'un nœud de serviteur (au pied de son emplacement)
 const FIGURE_SCALE := 34.0 * NODE_K   # unités du monde par unité de figurine (≈ 1,6 unité de haut)
 const CANVAS := 2048.0          # unités « toile » du dessus (voir Sectors.TABLE)
 const TOP_THICKNESS := 70.0     # épaisseur du plateau, en unités toile
@@ -96,15 +96,11 @@ func _std(c: Color, rough: float, metal: float = 0.0) -> StandardMaterial3D:
 func _build_table() -> void:
 	var rim_outer: float = float(Sectors.TABLE.rim_outer)
 	var surf: float = float(Sectors.TABLE.surface)
-	# dessus : le bois marqueté de l'illustration, projeté à plat ; les secteurs de peuple s'y teintent
+	# dessus : le bois marqueté de l'illustration, projeté à plat ; la grille hexagonale et les secteurs de peuple s'y dessinent
 	var top := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = surf
-	cyl.bottom_radius = surf
-	cyl.height = TOP_THICKNESS
-	cyl.radial_segments = 96
-	cyl.rings = 1
-	top.mesh = cyl
+	var box := BoxMesh.new()
+	box.size = Vector3(surf * 2.0, TOP_THICKNESS, surf * 2.0)
+	top.mesh = box
 	top.position = Vector3(0, -TOP_THICKNESS / 2.0, 0)
 	top_material = ShaderMaterial.new()
 	top_material.shader = SECTOR_SHADER
@@ -113,26 +109,24 @@ func _build_table() -> void:
 		top_material.set_shader_parameter("wood", wood)
 	top.material_override = top_material
 	table.add_child(top)
-	# bord : un tore de bois sombre qui dépasse un peu du dessus
-	var rim := MeshInstance3D.new()
-	var tor := TorusMesh.new()
-	tor.inner_radius = surf - 6.0
-	tor.outer_radius = rim_outer
-	tor.rings = 96
-	tor.ring_segments = 16
-	rim.mesh = tor
-	rim.scale = Vector3(1, 0.85, 1)
-	rim.position = Vector3(0, -6.0, 0)
-	rim.material_override = _std(Color("#6a4528"), 0.42)
-	table.add_child(rim)
+	# bord : quatre barres de bois sombre qui dépassent un peu du dessus
+	var band: float = rim_outer - surf
+	var rim_mat: StandardMaterial3D = _std(Color("#6a4528"), 0.42)
+	var ry: float = 8.0 - 56.0 / 2.0   # le haut de la barre dépasse de 8 unités du dessus
+	for side in [[Vector3(rim_outer * 2.0, 56.0, band), Vector3(0, ry, surf + band / 2.0)], [Vector3(rim_outer * 2.0, 56.0, band), Vector3(0, ry, -(surf + band / 2.0))],
+			[Vector3(band, 56.0, surf * 2.0), Vector3(surf + band / 2.0, ry, 0)], [Vector3(band, 56.0, surf * 2.0), Vector3(-(surf + band / 2.0), ry, 0)]]:
+		var bar := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = side[0]
+		bar.mesh = bm
+		bar.position = side[1]
+		bar.material_override = rim_mat
+		table.add_child(bar)
 	# tranche du plateau, jupe et pied
 	var apron := MeshInstance3D.new()
-	var ac := CylinderMesh.new()
-	ac.top_radius = rim_outer - 4.0
-	ac.bottom_radius = rim_outer - 4.0
-	ac.height = TOP_THICKNESS + 40.0
-	ac.radial_segments = 96
-	apron.mesh = ac
+	var ab := BoxMesh.new()
+	ab.size = Vector3((rim_outer - 4.0) * 2.0, TOP_THICKNESS + 40.0, (rim_outer - 4.0) * 2.0)
+	apron.mesh = ab
 	apron.position = Vector3(0, -(TOP_THICKNESS + 40.0) / 2.0 - 6.0, 0)
 	apron.material_override = _std(Color("#4b2f1a"), 0.5)
 	table.add_child(apron)
@@ -200,11 +194,14 @@ func screen_scale_at(world: Vector3) -> float:
 	return focal_px() / -rel.z
 
 
-func _rim_points(height: float) -> Array:
+func _rim_points(height: float) -> Array:   # contour carré du bord, 16 points par côté
 	var pts: Array = []
-	for i in 72:
-		var a: float = TAU * i / 72.0
-		pts.append(Vector3(sin(a) * RIM_W, height, cos(a) * RIM_W))
+	for i in 16:
+		var t: float = -RIM_W + 2.0 * RIM_W * i / 16.0
+		pts.append(Vector3(t, height, RIM_W))
+		pts.append(Vector3(RIM_W, height, -t))
+		pts.append(Vector3(-t, height, -RIM_W))
+		pts.append(Vector3(-RIM_W, height, t))
 	return pts
 
 
@@ -270,10 +267,23 @@ func set_sectors(entries: Array) -> void:
 	_push_sectors()
 
 
+## Case survolée : `px` = pixel de la vue ; null = aucune. La case s'éclaircit sur le dessus.
+func set_hover(px: Variant) -> void:
+	if px == null:
+		top_material.set_shader_parameter("hover_on", 0.0)
+		return
+	var w: Vector3 = plane_point(px)
+	var k: float = RIM_W / float(Sectors.TABLE.rim_outer)
+	var half: float = float(Sectors.TABLE.surface) * k
+	top_material.set_shader_parameter("hover", Vector2(w.x, w.z) / k)
+	top_material.set_shader_parameter("hover_on", 1.0 if absf(w.x) <= half and absf(w.z) <= half else 0.0)
+
+
 func _push_sectors() -> void:
 	top_material.set_shader_parameter("sec", _sec)
 	top_material.set_shader_parameter("col", _col)
 	top_material.set_shader_parameter("radius", float(Sectors.TABLE.surface) / float(Sectors.TABLE.canvas))
+	top_material.set_shader_parameter("hex_w", Sectors.HEX_W * float(Sectors.TABLE.rim_outer) / REF_RIM)   # largeur d'une case, en unités de la toile
 
 
 # --- figurines ------------------------------------------------------------------------------

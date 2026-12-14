@@ -72,6 +72,26 @@ static func _widgets(g) -> Array:
 	return out
 
 
+## Serviteur à moi le plus à gauche (ou le plus haut) : ses voisins ne le recouvrent pas de ce côté (les serviteurs se jouxtent sur la grille).
+## Distance, hors d'un côté d'un serviteur de `extent` pixels, encore dans la zone élargie à la taille minimale tactile (0 si déjà assez grand).
+static func _grown(extent: float) -> float:
+	return maxf(0.0, (Platform.min_target() - extent) / 2.0 - 1.0)
+
+
+static func _edge_node(g, side: String) -> Control:
+	var best: Control = null
+	var best_v: float = INF
+	for c in g.my_board.get_children():
+		if not (c is Control) or c.is_queued_for_deletion():
+			continue
+		var vr: Rect2 = c.get_global_transform() * Rect2(Vector2.ZERO, c.size)
+		var v: float = vr.position.x if side == "left" else vr.position.y
+		if v < best_v:
+			best_v = v
+			best = c
+	return best
+
+
 static func _outside(widgets: Array, area: Rect2) -> Array:
 	var bad: Array = []
 	for w in widgets:
@@ -157,14 +177,15 @@ static func _assist_screen(t) -> void:
 	g.bind(sess)
 	for _i in 3:
 		await t.tree.process_frame
-	var m: Control = g.minion_node(101)
-	var left := Vector2(m.global_position.x - 7.0, m.global_position.y + m.size.y / 2.0)
+	var m: Control = _edge_node(g, "left")
+	var vr0: Rect2 = m.get_global_transform() * Rect2(Vector2.ZERO, m.size)
+	var left := Vector2(vr0.position.x - _grown(vr0.size.x), vr0.get_center().y)   # juste dans la zone élargie
 	var e := InputEventMouseButton.new()
 	e.button_index = MOUSE_BUTTON_LEFT
 	e.pressed = true
 	e.position = left
 	g._gui_input(e)
-	t.ok(sess.mode.kind == "attack" and sess.mode.uid == 101, "appui à côté d'un serviteur prêt : il est sélectionné")
+	t.ok(sess.mode.kind == "attack" and sess.mode.uid == m.uid, "appui à côté d'un serviteur prêt : il est sélectionné")
 	sess.cancel()
 	var far := Vector2(m.global_position.x - 7.0, m.global_position.y - 300.0)
 	e.position = far
@@ -205,7 +226,7 @@ static func _gestures(t) -> void:
 	g.bind(sess)
 	for _i in 3:
 		await t.tree.process_frame
-	var m = g.minion_node(101)
+	var m = _edge_node(g, "left")
 	var inside := Vector2(m.size.x / 2.0, m.size.y / 2.0)
 	# souris : le clic part à l'appui
 	m.gui_input.emit(_ev(inside, true, false))
@@ -225,11 +246,12 @@ static func _gestures(t) -> void:
 	m.gui_input.emit(_ev(inside, false, true))
 	t.ok(sess.mode.kind == "idle", "tactile : un relâchement sans appui sur ce contrôle ne déclenche rien")
 	# aide au toucher : près du serviteur, appui puis relâchement
-	var near: Vector2 = Vector2(m.global_position.x - 7.0, m.global_position.y + m.size.y / 2.0)
+	var vr1: Rect2 = m.get_global_transform() * Rect2(Vector2.ZERO, m.size)
+	var near: Vector2 = Vector2(vr1.position.x - _grown(vr1.size.x), vr1.get_center().y)
 	g._gui_input(_ev(near, true, true))
 	t.ok(sess.mode.kind == "idle", "aide au toucher : rien à l'appui")
 	g._gui_input(_ev(near, false, true))
-	t.ok(sess.mode.kind == "attack" and sess.mode.uid == 101, "aide au toucher : serviteur visé au relâchement")
+	t.ok(sess.mode.kind == "attack" and sess.mode.uid == m.uid, "aide au toucher : serviteur visé au relâchement")
 	sess.cancel()
 	g._gui_input(_ev(near, true, true))
 	g._gui_input(_ev(near + Vector2(80, 0), false, true))
@@ -334,12 +356,12 @@ static func _routing(t) -> void:
 	g.bind(sess)
 	for _i in 4:
 		await t.tree.process_frame
-	var m = g.minion_node(101)
+	var m = _edge_node(g, "top")
 	var vr: Rect2 = m.get_global_transform() * Rect2(Vector2.ZERO, m.size)
 	var top: Vector2 = Vector2(vr.get_center().x, vr.position.y)
 	# juste au-dessus du serviteur (zone centrale de la table), dans la zone élargie à 82
-	_tap_via_gui(sv, top + Vector2(0, -6))
-	t.ok(sess.mode.kind == "attack" and sess.mode.uid == 101, "routage réel : appui à 6 unités au-dessus d'un serviteur (zone centrale) le vise")
+	_tap_via_gui(sv, top + Vector2(0, -_grown(vr.size.y)))
+	t.ok(sess.mode.kind == "attack" and sess.mode.uid == m.uid, "routage réel : appui à 6 unités au-dessus d'un serviteur (zone centrale) le vise")
 	sess.cancel()
 	# à côté d'une cible, dans le haut de l'écran : le bouton « Journal » doit s'ouvrir par l'aide (bascule)
 	var jb: Button = g.log_button
