@@ -339,6 +339,9 @@ func _make_figure(it: Dictionary) -> Dictionary:
 func _place(f: Dictionary) -> void:
 	var holder: Node3D = f.holder
 	holder.position = plane_point(f.foot)
+	var p := Vector2(holder.position.x, holder.position.z)
+	if p.length() > 1.0:   # la figurine regarde le centre de la table (sa face est +z)
+		f.figure.rotation.y = atan2(-p.x, -p.y)
 	holder.scale = Vector3.ONE * (FIGURE_SCALE * maxf(float(f.scale), 0.01))
 
 

@@ -189,6 +189,9 @@ static func _figures(t) -> void:
 	var vr: Rect2 = m.get_global_transform() * Rect2(Vector2.ZERO, m.size)
 	var want: Vector2 = Vector2(vr.get_center().x, vr.position.y + m.FOOT * m.scale.y) - g.world.global_position - g.table_view.area.position
 	t.ok(back.distance_to(want) < 1.0, "la figurine est posée au pied de son emplacement (%s ≈ %s)" % [back, want])
+	var hp: Vector3 = f.holder.position
+	var face: Vector3 = Basis(Vector3.UP, f.figure.rotation.y) * Vector3(0, 0, 1)
+	t.ok(Vector2(face.x, face.z).dot(-Vector2(hp.x, hp.z).normalized()) > 0.999, "la figurine regarde le centre de la table")
 	t.ok(f.ring_kind == "ready" and f.ring.visible, "mon serviteur prêt : anneau vert")
 	t.ok(sc.figures[110].ring_kind == "" and not sc.figures[110].ring.visible, "serviteur adverse : pas d'anneau")
 	r[1].click_minion(100)
