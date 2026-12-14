@@ -175,6 +175,14 @@ static func _game(t) -> void:
 	var g2 = r2[0]
 	var bolt = g2.hand_box.get_child(1)
 	t.ok(bolt.name_label.text == "Éclair" and bolt.cost_label.text.contains("2") and bolt.text_label.text.contains("3 dégâts"), "carte : coût, nom, texte")
+	t.ok(bolt.framed.visible and not bolt.plain.visible and bolt.f_name.text == "Éclair" and bolt.f_cost.text == "2", "carte neutre : gabarit illustré, titre et coût")
+	t.ok(not bolt.f_attack.visible, "sort : pas de force/vie")
+	var hand_sent: Node = null
+	for ch in g2.hand_box.get_children():
+		if ch.name_label.text == "Sentinelle":
+			hand_sent = ch
+	if hand_sent != null:
+		t.ok(hand_sent.f_art.visible and hand_sent.f_attack.text == "1" and hand_sent.f_health.text == "3", "Sentinelle : illustration fournie et force/vie dans les emplacements")
 	var sent = g2.my_board.get_child(1)
 	t.ok(sent.stats_label.text == "1/3" and sent.tooltip_text.contains("1/3"), "serviteur : stats et infobulle")
 	t.ok(g2.zones.top.seat.hero.medallion.hp_label.text == "30" and g2.zones.top.seat.hero.medallion.mana_label.text == "6/6", "médaillon adverse : vie et mana")

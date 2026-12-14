@@ -11,7 +11,7 @@ const Peoples = preload("res://engine/peoples.gd")
 
 signal clicked(index: int)
 
-const SIZE := Vector2(100, 142)
+const SIZE := Vector2(118, 158)
 const INK := Color("#1d1710")
 
 var index: int = -1
@@ -25,6 +25,29 @@ var art_image: TextureRect
 var art_glyph: Label
 var art_star: Control        # étoile des sorts (sans illustration)
 var gem: Panel
+var plain: Control           # habillage de secours (sans gabarit de cadre pour cette famille)
+var framed: Control          # habillage avec le gabarit illustré de la famille (`assets/art/frames/<famille>.webp`)
+var f_frame: TextureRect
+var f_art: TextureRect
+var f_name: Label
+var f_cost: Label
+var f_type: Label
+var f_text: Label
+var f_attack: Label
+var f_health: Label
+var f_outline: Panel
+var f_family: String = ""
+
+## Zones du gabarit (fractions de la carte : gauche, haut, largeur, hauteur), mesurées sur `frames/neutre.webp`.
+const FRAME := {
+	"title": Rect2(0.095, 0.074, 0.67, 0.08),
+	"gem": Rect2(0.79, 0.05, 0.13, 0.098),
+	"art": Rect2(0.112, 0.152, 0.776, 0.392),
+	"type": Rect2(0.105, 0.572, 0.79, 0.062),
+	"text": Rect2(0.115, 0.648, 0.77, 0.255),
+	"attack": Rect2(0.715, 0.885, 0.1, 0.075),
+	"health": Rect2(0.83, 0.885, 0.1, 0.075),
+}
 
 
 func _init() -> void:
@@ -134,9 +157,83 @@ func _init() -> void:
 	ps.content_margin_bottom = 0
 	stats_label.add_theme_stylebox_override("normal", ps)
 	overlay.add_child(stats_label)
+	plain = Control.new()
+	plain.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(plain)
+	for k in [v, overlay]:
+		remove_child(k)
+		plain.add_child(k)
+	_build_framed()
 	gui_input.connect(func(e: InputEvent) -> void:
 		if Click.tap(self, e):
 			clicked.emit(index))
+
+
+func _place(c: Control, r: Rect2) -> void:
+	c.anchor_left = r.position.x
+	c.anchor_top = r.position.y
+	c.anchor_right = r.position.x + r.size.x
+	c.anchor_bottom = r.position.y + r.size.y
+	c.offset_left = 0.0
+	c.offset_top = 0.0
+	c.offset_right = 0.0
+	c.offset_bottom = 0.0
+
+
+func _fl(size: int, color: Color, align: int = HORIZONTAL_ALIGNMENT_LEFT) -> Label:
+	var l := Theme_.label("", size, color)
+	l.horizontal_alignment = align
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
+
+
+func _build_framed() -> void:
+	framed = Control.new()
+	framed.set_anchors_preset(Control.PRESET_FULL_RECT)
+	framed.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	framed.visible = false
+	add_child(framed)
+	f_art = TextureRect.new()   # sous le cadre : la fenêtre du gabarit est pleine, l'illustration est posée dessus (voir `_place`)
+	f_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	f_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	f_art.clip_contents = true
+	f_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	f_frame = TextureRect.new()
+	f_frame.set_anchors_preset(Control.PRESET_FULL_RECT)
+	f_frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	f_frame.stretch_mode = TextureRect.STRETCH_SCALE
+	f_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	framed.add_child(f_frame)
+	_place(f_art, FRAME.art)
+	framed.add_child(f_art)
+	f_name = _fl(10, Color("#1d1710"))
+	f_name.add_theme_constant_override("outline_size", 0)
+	_place(f_name, FRAME.title)
+	framed.add_child(f_name)
+	f_cost = _fl(13, Color("#1d1710"), HORIZONTAL_ALIGNMENT_CENTER)
+	_place(f_cost, FRAME.gem)
+	framed.add_child(f_cost)
+	f_type = _fl(8, Color("#1d1710"))
+	_place(f_type, FRAME.type)
+	framed.add_child(f_type)
+	f_text = _fl(9, INK)
+	f_text.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	f_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	f_text.add_theme_constant_override("line_spacing", -2)
+	f_text.clip_text = true
+	_place(f_text, FRAME.text)
+	framed.add_child(f_text)
+	f_attack = _fl(12, Color("#1d1710"), HORIZONTAL_ALIGNMENT_CENTER)
+	_place(f_attack, FRAME.attack)
+	framed.add_child(f_attack)
+	f_health = _fl(12, Color("#1d1710"), HORIZONTAL_ALIGNMENT_CENTER)
+	_place(f_health, FRAME.health)
+	framed.add_child(f_health)
+	f_outline = Panel.new()   # liseré d'état (jouable, cible de défausse) par-dessus le gabarit
+	f_outline.set_anchors_preset(Control.PRESET_FULL_RECT)
+	f_outline.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	framed.add_child(f_outline)
 
 
 func _draw_star() -> void:
@@ -177,6 +274,39 @@ func update(card_id: String, i: int, playable: bool, reason: Variant, discardabl
 	s.content_margin_bottom = 4
 	add_theme_stylebox_override("panel", s)
 	modulate = Color(1, 1, 1, 1.0 if (playable or discardable) else 0.78)
+	_update_framed(c, tex, playable, discardable)
+
+
+## Le gabarit illustré de la famille (neutre pour l'instant) remplace l'habillage de secours quand il existe.
+func _update_framed(c: Dictionary, art_tex: Texture2D, playable: bool, discardable: bool) -> void:
+	var fam: String = c.get("peopleId") if c.get("peopleId") != null else "neutre"
+	var tex: Texture2D = Art.texture("frames", fam)
+	framed.visible = tex != null
+	plain.visible = tex == null
+	f_family = fam if tex != null else ""
+	if tex == null:
+		return
+	f_frame.texture = tex
+	f_art.texture = art_tex
+	f_art.visible = art_tex != null
+	f_name.text = c.name
+	f_cost.text = str(c.cost)
+	f_type.text = type_label.text
+	f_text.text = text_label.text
+	var minion: bool = c.type == "minion"
+	f_attack.visible = minion
+	f_health.visible = minion
+	if minion:
+		f_attack.text = str(c.attack)
+		f_health.text = str(c.health)
+	var line: Color = Theme_.TARGET if discardable else (Theme_.GOOD if playable else Color(0, 0, 0, 0))
+	var os := StyleBoxFlat.new()
+	os.bg_color = Color(0, 0, 0, 0)
+	os.border_color = line
+	os.set_border_width_all(4 if line.a > 0.0 else 0)
+	os.set_corner_radius_all(8)
+	f_outline.add_theme_stylebox_override("panel", os)
+	add_theme_stylebox_override("panel", StyleBoxEmpty.new())   # le gabarit fait le cadre
 
 
 static func _people_name(people_id: Variant) -> String:
