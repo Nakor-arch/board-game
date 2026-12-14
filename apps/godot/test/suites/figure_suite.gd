@@ -77,7 +77,8 @@ static func _recipes(t) -> void:
 		if Figure.model(id) != null:   # modèle 3D fourni : contrôles propres ci-dessous
 			var mbox: AABB = _aabb(fig)
 			t.ok(absf(mbox.size.y - Figure.MODEL_HEIGHT) < 0.05 and absf(mbox.position.y) < 0.05, "%s : modèle fourni à la hauteur et aux pieds au sol" % id)
-			t.ok(Figure._find_player(fig) != null and Figure._find_player(fig).current_animation == Figure.MODEL_IDLE, "%s : modèle fourni en animation de repos" % id)
+			var pl: AnimationPlayer = Figure._find_player(fig)   # un modèle sans animation reste figé (pas de squelette)
+			t.ok(pl == null or not pl.has_animation(Figure.MODEL_IDLE) or pl.current_animation == Figure.MODEL_IDLE, "%s : modèle fourni en animation de repos si elle existe" % id)
 			continue
 		t.ok(fig != null and _meshes(fig).size() >= 4, "%s : figure construite (corps, tête, bras, pieds…)" % id)
 		var box: AABB = _aabb(fig, Transform3D.IDENTITY)
