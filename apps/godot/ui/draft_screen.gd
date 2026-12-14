@@ -4,9 +4,7 @@ extends CenterContainer
 const Theme_ = preload("res://ui/theme.gd")
 const Platform = preload("res://ui/platform.gd")
 const Peoples = preload("res://engine/peoples.gd")
-const HeroPowers = preload("res://engine/hero_powers.gd")
-const Decks = preload("res://engine/decks.gd")
-const Cards = preload("res://engine/cards.gd")
+const PeopleCard = preload("res://ui/people_card.gd")
 
 var session
 var _box: VBoxContainer
@@ -55,22 +53,7 @@ func refresh() -> void:
 
 
 func _choice(id: String) -> Button:
-	var ident: Dictionary = Peoples.IDENTITY[id]
-	var power: Dictionary = HeroPowers.HERO_POWERS[id]
-	var own: PackedStringArray = []
-	for c in Decks.PEOPLE_DECKS[id]:
-		if Cards.CARDS[c].peopleId == id and not own.has(Cards.CARDS[c].name):
-			own.append(Cards.CARDS[c].name)
-	var b := Button.new()
-	b.name = "choose-" + id
-	b.custom_minimum_size = Vector2(280, 210)
-	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	b.clip_text = false
-	b.text = "%s\n%s\n\nPouvoir : %s — %s\n\nCartes : %s" % [ident.name, ident.theme, power.name, power.description, ", ".join(own)]
-	b.add_theme_color_override("font_color", Theme_.TEXT)
-	b.add_theme_stylebox_override("normal", Theme_.box(Theme_.PANEL, Theme_.people_color(id), 3))
-	b.add_theme_stylebox_override("hover", Theme_.box(Theme_.PANEL_LIGHT, Theme_.people_color(id), 4))
+	var b := PeopleCard.new(id)
 	b.pressed.connect(func(): session.choose_people(id))
 	return b
 
