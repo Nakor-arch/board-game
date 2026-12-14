@@ -176,7 +176,7 @@ static func _game(t) -> void:
 	var bolt = g2.hand_box.get_child(1)
 	t.ok(bolt.name_label.text == "Éclair" and bolt.cost_label.text.contains("2") and bolt.text_label.text.contains("3 dégâts"), "carte : coût, nom, texte")
 	var sent = g2.my_board.get_child(1)
-	t.ok(sent.stats_label.text == "1/3" and sent.tag_label.text.contains("Prov."), "serviteur : stats et Provocation")
+	t.ok(sent.stats_label.text == "1/3" and sent.tooltip_text.contains("1/3"), "serviteur : stats et infobulle")
 	t.ok(g2.zones.top.seat.hero.medallion.hp_label.text == "30" and g2.zones.top.seat.hero.medallion.mana_label.text == "6/6", "médaillon adverse : vie et mana")
 	t.ok(g2.power_button.text == "Pousse (2)" or g2.power_button.text.ends_with("(2)"), "bouton de pouvoir : " + g2.power_button.text)
 	t.ok(g2.step_button.text == "Passer au combat" and not g2.step_button.disabled, "bouton d'étape")
@@ -272,7 +272,7 @@ static func _interactions(t) -> void:
 	g = r[0]
 	s = r[1]
 	_click(g.my_board.get_child(0))
-	t.ok(s.mode.kind == "attack" and g.my_board.get_child(0).get_theme_stylebox("panel").border_color == Color("#facc15"), "attaquant sélectionné en jaune")
+	t.ok(s.mode.kind == "attack" and g.my_board.get_child(0).ring == "selected", "attaquant sélectionné (anneau jaune)")
 	_click(g.zones.top.board.get_child(1))
 	t.ok(s.mode.kind == "idle" and s.controller.state.players[0].board[0].attacked, "attaque lancée")
 	s.dispose()
@@ -401,24 +401,27 @@ static func _table(t) -> void:
 		t.ok(tv.sector_nodes.size() == n, "%d joueurs : %d secteurs" % [n, tv.sector_nodes.size()])
 		t.ok(tv.sector_nodes.has("mine"), "mon secteur présent")
 		var want: Array = Sectors.for_players(n)
-		for sec in want:
-			var m: ShaderMaterial = tv.sector_nodes[sec.pos].material
-			t.ok(m.get_shader_parameter("angle_start") == float(sec.start) and m.get_shader_parameter("angle_width") == float(sec.width), "%d joueurs : angles du secteur %s" % [n, sec.pos])
+		var arr: PackedVector4Array = tv.scene.top_material.get_shader_parameter("sec")
+		for i in want.size():
+			t.ok(arr[i].x == float(want[i].start) and arr[i].y == float(want[i].width) and arr[i].w == 1.0, "%d joueurs : angles du secteur %s" % [n, want[i].pos])
+		t.ok(arr.size() == 4 and (n == 4 or arr[3].w == 0.0), "%d joueurs : les secteurs inutilisés sont éteints" % n)
 		var zone: Rect2 = tv.area
 		t.ok(absf(zone.size.y - g.table_zone.size.y) < 1.0, "la zone de la table est la zone entre l'en-tête et la main")
-		var expect: float = Sectors.disc_diameter(Vector2(zone.size.x, zone.size.y - Sectors.TOP_STRIP))
+		var expect: float = Sectors.disc_diameter(Vector2(zone.size.x, zone.size.y - Sectors.TOP_STRIP - tv.SIDE))
 		t.ok(absf(tv.diameter - expect) < 0.5, "%d joueurs : diamètre %.1f ≈ %.1f" % [n, tv.diameter, expect])
 		t.ok(tv.mouse_filter == Control.MOUSE_FILTER_IGNORE and tv.disc.mouse_filter == Control.MOUSE_FILTER_IGNORE, "la table ne reçoit aucun clic")
 		r[1].dispose()
 		g.queue_free()
 	# peuple de chaque secteur : mes couleurs ; sans texture de peuple, teinte
 	var r2: Array = await _screen(t, _fab(2))
-	var m2: ShaderMaterial = r2[0].table_view.sector_nodes["mine"].material
-	t.ok(r2[0].table_view.shadow.size.x > r2[0].table_view.disc.size.x * 1.4 and r2[0].table_view.shadow.modulate.a < 0.9, "ombre : 1,45 × le disque, opacité 0,85")
+	var tv2 = r2[0].table_view
+	t.ok(tv2.scene is SubViewportContainer and tv2.scene.vp.get_node_or_null("Floor") != null, "la table est une scène 3D avec son sol")
 	t.ok(r2[0].table_view.clip.clip_contents and r2[0].table_view.clip.size == r2[0].table_view.area.size, "table coupée à sa zone")
-	t.ok(not m2.get_shader_parameter("use_tex") and m2.get_shader_parameter("tint") == Color("#15803d"), "sans texture : teinte du peuple")
-	t.ok(r2[0].table_view.sector_nodes["top"].get_meta("people") == "orques", "secteur du haut = peuple adverse")
-	t.ok(Art.texture("table", "surface") != null and Art.texture("table", "rim") != null and Art.texture("table", "shadow") != null and Art.texture("table", "room") != null, "images de la table importées")
+	var col2: PackedVector4Array = tv2.scene.top_material.get_shader_parameter("col")
+	var mine_col: Color = Color("#15803d")
+	t.ok(absf(col2[0].x - mine_col.r) < 0.01 and absf(col2[0].y - mine_col.g) < 0.01, "secteur teinté de la couleur du peuple")
+	t.ok(r2[0].table_view.sector_nodes["top"].people == "orques", "secteur du haut = peuple adverse")
+	t.ok(Art.texture("table", "surface") != null and Art.texture("table", "room") != null, "images de la table importées")
 	t.ok(Art.texture("tables", "orques") == null, "pas de texture de peuple : substitut")
 	r2[1].dispose()
 	r2[0].queue_free()

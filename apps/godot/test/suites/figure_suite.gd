@@ -5,10 +5,6 @@ const Cards = preload("res://engine/cards.gd")
 const Recipes = preload("res://visual/figure_recipes.gd")
 const Figure = preload("res://visual/figure.gd")
 const Peoples = preload("res://engine/peoples.gd")
-const Cache = preload("res://visual/figure_cache.gd")
-const Baker = preload("res://visual/figure_baker.gd")
-const MinionView = preload("res://ui/minion_view.gd")
-const App = preload("res://ui/app.gd")
 const H = preload("res://test/helpers.gd")
 
 
@@ -47,7 +43,6 @@ static func _aabb(n: Node3D, xf: Transform3D = Transform3D.IDENTITY) -> AABB:
 
 
 static func run(t) -> void:
-	await _cache(t)
 	_recipes(t)
 
 
@@ -100,35 +95,3 @@ static func _recipes(t) -> void:
 	# deux peuples, deux accents différents
 	t.ok(Figure.accent("orques") != Figure.accent("nains"), "accents différents selon le peuple")
 	t.ok(Figure.accent(null) != Figure.accent("orques"), "neutre distinct")
-
-
-static func _cache(t) -> void:
-	Cache.clear()
-	var holder := Control.new()
-	t.tree.root.add_child(holder)
-	var mv = MinionView.new()
-	holder.add_child(mv)
-	var m: Dictionary = H.mk(7, "soldat")
-	mv.update(m, true, false, false)
-	t.ok(not mv.creature_art.visible and mv.creature_glyph.visible, "sans image : l'initiale du serviteur")
-	var img := Image.create(8, 8, false, Image.FORMAT_RGBA8)
-	img.fill(Color.RED)
-	Cache.put("soldat", ImageTexture.create_from_image(img))
-	mv.update(m, true, false, false)
-	t.ok(mv.creature_art.visible and not mv.creature_glyph.visible, "image rendue en cache : le personnage s'affiche")
-	# sans affichage (tests, serveurs) le rendu ne fait rien et signale la fin
-	var baker = Baker.new()
-	holder.add_child(baker)
-	var done := [false]
-	baker.finished.connect(func() -> void: done[0] = true)
-	baker.bake(["recrue"])
-	t.ok(done[0] and not Cache.has("recrue") and baker.baked == 0, "headless : aucun rendu, fin signalée")
-	# l'application lance le rendu de tous les serviteurs au démarrage
-	var app = App.new()
-	t.tree.root.add_child(app)
-	await t.tree.process_frame
-	t.ok(app.baker != null and app.baker.get_parent() == app, "l'application possède le rendeur de personnages")
-	app.queue_free()
-	holder.queue_free()
-	Cache.clear()
-	await t.tree.process_frame

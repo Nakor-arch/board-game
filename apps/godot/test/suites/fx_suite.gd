@@ -162,11 +162,14 @@ static func _cards(t) -> void:
 	var m: Control = g.minion_node(g.session.view.players[0].board[-1].uid)
 	t.ok(m != null and m.scale.x < 1.0 and m.self_modulate.a < 1.0, "serviteur nouveau : petit et transparent au départ")
 	t.ok(m.get_child(0).modulate.a < 1.0, "le contenu du serviteur (nom, stats) apparaît aussi en fondu")
-	t.ok(m.creature.scale.x < 0.2 and m.creature.modulate.a < 0.5, "la créature démarre minuscule et éblouissante")
+	await t.tree.process_frame
+	t.ok(g.table_view.scene.figures.has(m.uid) and g.table_view.scene.figures[m.uid].alpha < 0.5, "la figurine 3D apparaît sur la table, encore transparente")
 	await _adv(t, g.fx, 0.25)
 	t.ok(m.scale.x > 0.6 and m.self_modulate.a > 0.0, "matérialisation en cours")
 	await _adv(t, g.fx, 1.0)
-	t.ok(m.creature.scale.is_equal_approx(Vector2.ONE) and m.creature.modulate.is_equal_approx(Color.WHITE), "la créature est posée à sa taille, sans éclat")
+	await t.tree.process_frame
+	var fig: Dictionary = g.table_view.scene.figures[m.uid]
+	t.ok(is_equal_approx(fig.holder.scale.x, g.table_view.scene.FIGURE_SCALE) and is_equal_approx(fig.alpha, m.modulate.a), "la figurine est posée à sa taille, sans transparence de matérialisation (%s %s %s)" % [fig.holder.scale.x, fig.alpha, m.modulate.a])
 	t.ok(m.scale == Vector2.ONE and is_equal_approx(m.self_modulate.a, 1.0), "matérialisation terminée")
 	t.ok(g.fx.temps.is_empty(), "aucune carte affichée pour un serviteur")
 	await _done(t, r)

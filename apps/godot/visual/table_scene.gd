@@ -1,0 +1,330 @@
+## Scène 3D de la table : plateau en bois (dessus, bord, épaisseur, pied), parquet, lumière et ombres,
+## secteurs de peuple (shader sur le dessus) et figurines des serviteurs posées sur la table.
+##
+## Unité du monde : le pixel d'écran, mesuré sur le plan de la table au centre. La caméra est en perspective étroite ;
+## la table est étirée en profondeur de 1/cos(inclinaison) pour paraître ronde : la mise en page 2D (`Sectors`) reste juste.
+## La projection écran ↔ table est calculée ici, sans passer par la caméra : elle est testable sans rendu.
+extends SubViewportContainer
+
+const Art = preload("res://ui/art.gd")
+const Figure = preload("res://visual/figure.gd")
+const Sectors = preload("res://visual/sectors.gd")
+const SECTOR_SHADER = preload("res://visual/table_top.gdshader")
+
+const TILT_DEG := 40.0          # inclinaison de la caméra par rapport à la verticale
+const FOV_DEG := 4.0            # perspective très étroite : la table reste ronde à l'écran malgré la profondeur (≈ 2 % d'écart)
+const FIGURE_SCALE := 34.0      # pixels par unité de figurine (≈ 1,6 unité de haut)
+const CANVAS := 2048.0          # unités « toile » du dessus (voir Sectors.TABLE)
+const TOP_THICKNESS := 70.0     # épaisseur du plateau, en unités toile
+const FLOOR_DEPTH := 900.0
+const MAX_SECTORS := 4
+
+var vp: SubViewport
+var cam: Camera3D
+var table: Node3D
+var top_material: ShaderMaterial
+var sun: DirectionalLight3D
+var tilt_deg: float = TILT_DEG
+var view_size: Vector2 = Vector2(1280, 720)
+var center_px: Vector2 = Vector2(640, 360)   # où le centre de la table apparaît (pixels de la vue)
+var visible_d: float = 476.0                 # diamètre visible du bord (pixels)
+var figures: Dictionary = {}                 # uid -> {holder, figure, ring, base, card_id, alpha}
+var _sec: PackedVector4Array = PackedVector4Array()
+var _col: PackedVector4Array = PackedVector4Array()
+
+
+func _init() -> void:
+	stretch = true
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vp = SubViewport.new()
+	vp.msaa_3d = Viewport.MSAA_2X
+	vp.handle_input_locally = false
+	vp.gui_disable_input = true
+	add_child(vp)
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color("#17110c")
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("#a89a88")
+	env.ambient_light_energy = 0.5
+	var we := WorldEnvironment.new()
+	we.environment = env
+	vp.add_child(we)
+	sun = DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-52.0, -28.0, 0.0)   # de haut, de la gauche et de l'avant
+	sun.light_color = Color("#fff1da")
+	sun.light_energy = 0.9
+	sun.shadow_enabled = true
+	sun.shadow_bias = 0.04
+	sun.shadow_normal_bias = 1.0
+	sun.directional_shadow_max_distance = 12000.0
+	vp.add_child(sun)
+	cam = Camera3D.new()
+	cam.projection = Camera3D.PROJECTION_PERSPECTIVE
+	cam.keep_aspect = Camera3D.KEEP_HEIGHT
+	cam.fov = FOV_DEG
+	cam.near = 500.0
+	cam.far = 40000.0
+	vp.add_child(cam)
+	cam.current = true
+	table = Node3D.new()
+	vp.add_child(table)
+	_build_table()
+	_build_floor()
+	_sec.resize(MAX_SECTORS)
+	_col.resize(MAX_SECTORS)
+	_push_sectors()
+	set_view(view_size, center_px, visible_d)
+
+
+# --- construction ----------------------------------------------------------------------------
+
+func _std(c: Color, rough: float, metal: float = 0.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.roughness = rough
+	m.metallic = metal
+	return m
+
+
+func _build_table() -> void:
+	var rim_outer: float = float(Sectors.TABLE.rim_outer)
+	var surf: float = float(Sectors.TABLE.surface)
+	# dessus : le bois marqueté de l'illustration, projeté à plat ; les secteurs de peuple s'y teintent
+	var top := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = surf
+	cyl.bottom_radius = surf
+	cyl.height = TOP_THICKNESS
+	cyl.radial_segments = 96
+	cyl.rings = 1
+	top.mesh = cyl
+	top.position = Vector3(0, -TOP_THICKNESS / 2.0, 0)
+	top_material = ShaderMaterial.new()
+	top_material.shader = SECTOR_SHADER
+	var wood: Texture2D = Art.texture("table", "surface")
+	if wood != null:
+		top_material.set_shader_parameter("wood", wood)
+	top.material_override = top_material
+	table.add_child(top)
+	# bord : un tore de bois sombre qui dépasse un peu du dessus
+	var rim := MeshInstance3D.new()
+	var tor := TorusMesh.new()
+	tor.inner_radius = surf - 6.0
+	tor.outer_radius = rim_outer
+	tor.rings = 96
+	tor.ring_segments = 16
+	rim.mesh = tor
+	rim.scale = Vector3(1, 0.85, 1)
+	rim.position = Vector3(0, -6.0, 0)
+	rim.material_override = _std(Color("#6a4528"), 0.42)
+	table.add_child(rim)
+	# tranche du plateau, jupe et pied
+	var apron := MeshInstance3D.new()
+	var ac := CylinderMesh.new()
+	ac.top_radius = rim_outer - 4.0
+	ac.bottom_radius = rim_outer - 4.0
+	ac.height = TOP_THICKNESS + 40.0
+	ac.radial_segments = 96
+	apron.mesh = ac
+	apron.position = Vector3(0, -(TOP_THICKNESS + 40.0) / 2.0 - 6.0, 0)
+	apron.material_override = _std(Color("#4b2f1a"), 0.5)
+	table.add_child(apron)
+	var foot := MeshInstance3D.new()
+	var fc := CylinderMesh.new()
+	fc.top_radius = 150.0
+	fc.bottom_radius = 260.0
+	fc.height = FLOOR_DEPTH - TOP_THICKNESS
+	foot.mesh = fc
+	foot.position = Vector3(0, -(TOP_THICKNESS + 40.0) - (FLOOR_DEPTH - TOP_THICKNESS) / 2.0, 0)
+	foot.material_override = _std(Color("#3d2616"), 0.6)
+	table.add_child(foot)
+
+
+func _build_floor() -> void:
+	var floor_mesh := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(16000, 16000)
+	floor_mesh.mesh = plane
+	floor_mesh.position = Vector3(0, -FLOOR_DEPTH * 0.23, 0)   # en pixels : le plateau est à l'échelle `k`, le sol ne l'est pas
+	var m := StandardMaterial3D.new()
+	var room: Texture2D = Art.texture("table", "room")
+	if room != null:
+		m.albedo_texture = room
+		m.uv1_scale = Vector3(8, 8, 1)
+		m.albedo_color = Color(0.7, 0.66, 0.62)
+	else:
+		m.albedo_color = Color("#2a1d14")
+	m.roughness = 0.8
+	floor_mesh.material_override = m
+	floor_mesh.name = "Floor"
+	vp.add_child(floor_mesh)
+
+
+# --- caméra et projection ---------------------------------------------------------------------
+
+func focal_px() -> float:
+	return (view_size.y / 2.0) / tan(deg_to_rad(FOV_DEG) / 2.0)
+
+
+## Axes de la caméra dans le monde : x = droite, y = haut de l'écran, z = vers l'arrière de la caméra.
+func cam_basis() -> Basis:
+	var t: float = deg_to_rad(tilt_deg)
+	return Basis(Vector3(1, 0, 0), Vector3(0, sin(t), -cos(t)), Vector3(0, cos(t), sin(t)))
+
+
+func cam_position() -> Vector3:
+	var b: Basis = cam_basis()
+	var dist: float = focal_px()   # 1 pixel par unité au centre de la table
+	var off: Vector2 = center_px - view_size / 2.0
+	return b.z * dist - b.x * off.x + b.y * off.y
+
+
+## `size` : taille de la vue en pixels ; `center` : où apparaît le centre de la table ; `diameter` : diamètre visible du bord.
+func set_view(size_px: Vector2, center: Vector2, diameter: float) -> void:
+	view_size = Vector2(maxf(size_px.x, 1.0), maxf(size_px.y, 1.0))
+	center_px = center
+	visible_d = maxf(diameter, 1.0)
+	var k: float = visible_d / (2.0 * float(Sectors.TABLE.rim_outer))
+	table.scale = Vector3(k, k, k / cos(deg_to_rad(tilt_deg)))
+	var floor_mesh: Node = vp.get_node_or_null("Floor")
+	if floor_mesh != null:
+		floor_mesh.position.y = -FLOOR_DEPTH * k
+	cam.fov = FOV_DEG
+	cam.transform = Transform3D(cam_basis(), cam_position())
+	for uid in figures:
+		_place(figures[uid])
+
+
+## Point du plan horizontal y = `height` que l'on voit au pixel `px` (repère de la vue).
+func plane_point(px: Vector2, height: float = 0.0) -> Vector3:
+	var f: float = focal_px()
+	var dir: Vector3 = cam_basis() * Vector3((px.x - view_size.x / 2.0) / f, -(px.y - view_size.y / 2.0) / f, -1.0)
+	var o: Vector3 = cam_position()
+	return o + dir * ((height - o.y) / dir.y)
+
+
+## Pixel de la vue où l'on voit le point `world`.
+func project(world: Vector3) -> Vector2:
+	var rel: Vector3 = cam_basis().transposed() * (world - cam_position())
+	var f: float = focal_px()
+	return Vector2(view_size.x / 2.0 + f * rel.x / -rel.z, view_size.y / 2.0 - f * rel.y / -rel.z)
+
+
+# --- secteurs -------------------------------------------------------------------------------
+
+## entries : [{start, width, color, flash}] (au plus 4) ; une entrée absente laisse le bois nu.
+func set_sectors(entries: Array) -> void:
+	for i in MAX_SECTORS:
+		if i < entries.size():
+			var e: Dictionary = entries[i]
+			_sec[i] = Vector4(float(e.start), float(e.width), float(e.get("flash", 0.0)), 1.0)
+			var c: Color = e.color
+			_col[i] = Vector4(c.r, c.g, c.b, 1.0)
+		else:
+			_sec[i] = Vector4(0, 0, 0, 0)
+			_col[i] = Vector4(1, 1, 1, 1)
+	_push_sectors()
+
+
+func _push_sectors() -> void:
+	top_material.set_shader_parameter("sec", _sec)
+	top_material.set_shader_parameter("col", _col)
+	top_material.set_shader_parameter("radius", float(Sectors.TABLE.surface) / float(Sectors.TABLE.canvas))
+
+
+# --- figurines ------------------------------------------------------------------------------
+
+## items : [{uid, card_id, people, foot (pixel de la vue), scale, alpha, ring}] — l'état courant des serviteurs visibles.
+## Les figurines absentes de la liste disparaissent (elles se réduisent en un instant).
+func sync_minions(items: Array) -> void:
+	var seen: Dictionary = {}
+	for it in items:
+		seen[it.uid] = true
+		var f: Dictionary = figures.get(it.uid, {})
+		if f.is_empty() or f.card_id != it.card_id:
+			if not f.is_empty():
+				f.holder.free()
+			f = _make_figure(it)
+			figures[it.uid] = f
+		f.foot = it.foot
+		f.scale = float(it.scale)
+		_place(f)
+		_style(f, float(it.alpha), str(it.get("ring", "")))
+	for uid in figures.keys():
+		if not seen.has(uid):
+			var f2: Dictionary = figures[uid]
+			figures.erase(uid)
+			_fade_out(f2.holder)
+
+
+func _make_figure(it: Dictionary) -> Dictionary:
+	var holder := Node3D.new()
+	var fig: Node3D = Figure.build(it.card_id)
+	holder.add_child(fig)
+	var accent: Color = Figure.accent(it.get("people"))
+	var base := MeshInstance3D.new()
+	var bc := CylinderMesh.new()
+	bc.top_radius = 0.46
+	bc.bottom_radius = 0.5
+	bc.height = 0.1
+	bc.radial_segments = 24
+	base.mesh = bc
+	base.position.y = 0.05
+	var owner_color: Color = Figure.accent(it.get("owner_people")) if it.get("owner_people") != null else accent
+	base.material_override = _std(owner_color.darkened(0.15), 0.5)
+	holder.add_child(base)
+	var ring := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.52
+	tm.outer_radius = 0.62
+	tm.rings = 24
+	tm.ring_segments = 6
+	ring.mesh = tm
+	ring.scale = Vector3(1, 0.3, 1)
+	ring.position.y = 0.06
+	var rm := StandardMaterial3D.new()
+	rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ring.material_override = rm
+	ring.visible = false
+	holder.add_child(ring)
+	fig.position.y = 0.1
+	vp.add_child(holder)
+	return {"holder": holder, "figure": fig, "base": base, "ring": ring, "card_id": it.card_id, "foot": it.foot, "scale": 1.0, "alpha": 1.0, "ring_kind": ""}
+
+
+func _place(f: Dictionary) -> void:
+	var holder: Node3D = f.holder
+	holder.position = plane_point(f.foot)
+	holder.scale = Vector3.ONE * (FIGURE_SCALE * maxf(float(f.scale), 0.01))
+
+
+const RING_COLORS := {"ready": Color("#4ade80"), "selected": Color("#fbbf24"), "target": Color("#f87171")}
+
+
+func _style(f: Dictionary, alpha: float, ring: String) -> void:
+	if ring != f.ring_kind:
+		f.ring_kind = ring
+		var r: MeshInstance3D = f.ring
+		r.visible = RING_COLORS.has(ring)
+		if r.visible:
+			r.material_override.albedo_color = RING_COLORS[ring]
+	var a: float = clampf(alpha, 0.0, 1.0)
+	if absf(a - float(f.alpha)) > 0.02:
+		f.alpha = a
+		_set_transparency(f.holder, 1.0 - a)
+
+
+static func _set_transparency(n: Node, tr: float) -> void:
+	if n is GeometryInstance3D:
+		n.transparency = tr
+	for c in n.get_children():
+		_set_transparency(c, tr)
+
+
+func _fade_out(holder: Node3D) -> void:
+	if not is_instance_valid(holder):
+		return
+	var tw: Tween = holder.create_tween()
+	tw.tween_property(holder, "scale", Vector3.ONE * 0.01, 0.25).set_ease(Tween.EASE_IN)
+	tw.tween_callback(holder.queue_free)

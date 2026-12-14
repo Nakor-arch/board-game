@@ -230,9 +230,38 @@ func _make_zone(pos: String) -> Dictionary:
 
 func _process(delta: float) -> void:
 	tip.tick(delta)
+	_follow_minions()
 	if tip.shown:
 		tip.reset_size()
 		tip.global_position = Vector2(power_button.global_position.x + power_button.size.x - tip.size.x, power_button.global_position.y - tip.size.y - 6)
+
+
+## Les figurines 3D se posent là où sont les serviteurs (qui bougent : élan, matérialisation).
+func _follow_minions() -> void:
+	if session == null or table_view == null or not is_visible_in_tree():
+		return
+	var items: Array = []
+	var boards: Array = [my_board]
+	for z in zones.values():
+		if z.board.visible:
+			boards.append(z.board)
+	for b in boards:
+		for n in b.get_children():
+			if n is MinionView and n.card_id != "" and not n.is_queued_for_deletion():
+				items.append(_figure_item(n))
+	table_view.scene.sync_minions(items)
+
+
+## Où et comment dessiner la figurine d'un serviteur : au pied de son emplacement (repère de la zone de la table).
+func _figure_item(n: MinionView) -> Dictionary:
+	var sc: float = n.scale.x
+	var pivot: Vector2 = n.pivot_offset
+	var center: Vector2 = n.global_position + pivot + (n.size / 2.0 - pivot) * sc
+	var top: float = center.y - n.size.y * sc / 2.0
+	var body: CanvasItem = n.get_child(0) if n.get_child_count() > 0 else null
+	var alpha: float = n.modulate.a * n.self_modulate.a * (body.modulate.a if body != null else 1.0)
+	var foot: Vector2 = Vector2(center.x, top + MinionView.FOOT * sc) - world.global_position - table_view.area.position
+	return {"uid": n.uid, "card_id": n.card_id, "people": n.people_id, "owner_people": n.owner_people, "foot": foot, "scale": sc, "alpha": alpha, "ring": n.ring}
 
 
 ## Marges du contenu : marges de base + zone sûre de l'appareil (encoche, barre de gestes). Le décor reste plein écran.
@@ -477,6 +506,7 @@ func _sync_board(box: Container, p: Dictionary, ready: Array, mode: Dictionary) 
 			return n,
 		func(n, m):
 			n.custom_minimum_size = Sectors.minion_size(session.view.players.size())
+			n.owner_people = p.get("peopleId")
 			var is_mine: bool = p.id == session.view.me
 			n.update(m, is_mine and ready.has(m.uid), mode.kind == "attack" and mode.uid == m.uid, session.is_target({"kind": "minion", "uid": m.uid})))
 

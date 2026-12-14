@@ -8,6 +8,7 @@ const Controller = preload("res://game/controller.gd")
 const GameScreen = preload("res://ui/game_screen.gd")
 const H = preload("res://test/helpers.gd")
 const Territory = preload("res://visual/territory.gd")
+const TableScene = preload("res://visual/table_scene.gd")
 
 const PEOPLES := ["sylvains", "orques", "nains", "marchands"]
 
@@ -59,6 +60,8 @@ static func _dist_to_rect(p: Vector2, r: Rect2) -> float:
 static func run(t) -> void:
 	_pure(t)
 	_territory(t)
+	_scene_math(t)
+	await _figures(t)
 	await _conquest(t)
 	await _conquest_render(t)
 	for n in [2, 3, 4]:
@@ -96,7 +99,7 @@ static func _layout(t, n: int) -> void:
 	var surface: float = tv.diameter * 900.0 / 2048.0
 	var screen_rect := Rect2(Vector2.ZERO, Vector2(1280, 720))
 	t.ok(screen_rect.encloses(Rect2(center - Vector2(rim, rim), Vector2(rim, rim) * 2.0)), "%d joueurs : la table est entièrement à l'écran" % n)
-	t.ok(rim * 2.0 >= 470.0, "%d joueurs : table d'au moins 470 de diamètre (%.0f)" % [n, rim * 2.0])
+	t.ok(rim * 2.0 >= 455.0, "%d joueurs : table d'au moins 455 de diamètre (%.0f)" % [n, rim * 2.0])
 	# la main et les commandes sont sous la table
 	var hand: Rect2 = g.hand_box.get_global_rect()
 	t.ok(hand.position.y >= center.y + rim - 1.0, "%d joueurs : la main est en dehors de la table" % n)
@@ -115,12 +118,10 @@ static func _layout(t, n: int) -> void:
 		for m in p.board:
 			var node: Control = g.minion_node(m.uid)
 			var rect: Rect2 = node.get_global_rect()
-			all.append([rect, node.creature.get_global_rect(), m.uid])   # carte et disque de créature
-			for corner in [rect.position, rect.end, Vector2(rect.position.x, rect.end.y), Vector2(rect.end.x, rect.position.y), node.creature.get_global_rect().position, node.creature.get_global_rect().end]:
-				t.ok(corner.distance_to(center) <= surface + 0.5, "%d joueurs : serviteur %d posé sur la table" % [n, m.uid])
+			all.append([rect, rect, m.uid])
+			for corner in [rect.position, rect.end, Vector2(rect.position.x, rect.end.y), Vector2(rect.end.x, rect.position.y)]:
+				t.ok(corner.distance_to(center) <= surface + 0.5, "%d joueurs : serviteur %d posé sur la table (%.1f > %.1f)" % [n, m.uid, corner.distance_to(center), surface])
 			t.ok(_in_wedge(_angle(rect.get_center(), center), sec), "%d joueurs : serviteur %d dans le secteur de %s" % [n, m.uid, p.id])
-	var tagged = g.minion_node(101)
-	t.ok(tagged.tag_label.text == "Prov." or tagged.tag_label.text.length() <= 6, "étiquette de serviteur courte (%s)" % tagged.tag_label.text)
 	# chaque plateau a bien le nombre de rangées prévu (les cartes ne sont pas plus larges que leur place)
 	for p in g.session.view.players:
 		var rows := {}
@@ -144,6 +145,60 @@ static func _layout(t, n: int) -> void:
 	t.ok(_dist_to_rect(center, mine) >= rim, "%d joueurs : mon avatar en dehors de la table" % n)
 	r[1].dispose()
 	r[2].queue_free()
+	await t.tree.process_frame
+
+
+## Projection écran ↔ table, sans rendu : le centre tombe où on le demande, la table paraît ronde, les allers-retours sont exacts.
+static func _scene_math(t) -> void:
+	var sc = TableScene.new()
+	var vs := Vector2(1280, 560)
+	var center := Vector2(640, 300)
+	sc.set_view(vs, center, 460.0)
+	t.ok(sc.project(Vector3.ZERO).distance_to(center) < 0.01, "le centre de la table est au pixel demandé")
+	t.ok(sc.plane_point(center).length() < 0.01, "le pixel du centre vise le centre de la table")
+	for px in [Vector2(100, 50), Vector2(900, 480), Vector2(640, 20), Vector2(1200, 540)]:
+		t.ok(sc.project(sc.plane_point(px)).distance_to(px) < 0.01, "aller-retour exact au pixel %s" % px)
+	# le bord de la table (rayon 978/2048 de la toile, étiré en profondeur) paraît rond : mêmes rayons à l'écran, à 6 % près
+	var k: float = 460.0 / (2.0 * float(Sectors.TABLE.rim_outer))
+	var depth: float = 1.0 / cos(deg_to_rad(sc.tilt_deg))
+	var radii: Array = []
+	for a in [0.0, 90.0, 180.0, 270.0]:
+		var d := Vector3(sin(deg_to_rad(a)), 0.0, -cos(deg_to_rad(a)))
+		var w := Vector3(d.x * 978.0 * k, 0.0, d.z * 978.0 * k * depth)
+		radii.append(sc.project(w).distance_to(center))
+	var mn: float = radii.min()
+	var mx: float = radii.max()
+	t.ok(mx / mn < 1.06 and absf(radii[1] - 230.0) < 4.0, "la table paraît ronde, de 460 de diamètre (rayons %s)" % str(radii))
+	sc.free()
+
+
+## Les figurines suivent les serviteurs : une par serviteur, au pied de son emplacement, avec l'anneau de son état.
+static func _figures(t) -> void:
+	var st: Dictionary = _state(3, 3)
+	st.phase = "combat"
+	var r: Array = await _screen(t, st)
+	var g = r[0]
+	var sc = g.table_view.scene
+	t.ok(sc.figures.size() == 9, "une figurine par serviteur (%d)" % sc.figures.size())
+	var m = g.minion_node(100)
+	var f: Dictionary = sc.figures[100]
+	var back: Vector2 = sc.project(f.holder.position)
+	var want: Vector2 = Vector2(m.global_position.x + m.size.x / 2.0, m.global_position.y + m.FOOT) - g.world.global_position - g.table_view.area.position
+	t.ok(back.distance_to(want) < 0.5, "la figurine est posée au pied de son emplacement (%s ≈ %s)" % [back, want])
+	t.ok(f.ring_kind == "ready" and f.ring.visible, "mon serviteur prêt : anneau vert")
+	t.ok(sc.figures[110].ring_kind == "" and not sc.figures[110].ring.visible, "serviteur adverse : pas d'anneau")
+	r[1].click_minion(100)
+	await t.tree.process_frame
+	t.ok(sc.figures[100].ring_kind == "selected", "attaquant sélectionné : anneau jaune")
+	# un serviteur qui meurt : sa figurine disparaît
+	g.session.view.players[1].board.pop_front()
+	g.refresh()
+	await t.tree.process_frame
+	await t.tree.process_frame
+	t.ok(not sc.figures.has(110), "serviteur disparu : sa figurine n'est plus suivie")
+	# redimensionnement : les figurines se replacent avec la table
+	r[1].dispose()
+	r[0].queue_free()
 	await t.tree.process_frame
 
 
@@ -201,7 +256,7 @@ static func _conquest_render(t) -> void:
 	var sess = r[1]
 	var tv = g.table_view
 	# 3 joueurs : moi en bas ("mine"), ai0 à gauche, ai1 à droite
-	t.ok(tv.sector_nodes.left.get_meta("people") == PEOPLES[1] and tv.sector_nodes.right.get_meta("people") == PEOPLES[2], "avant : chaque secteur a la couleur de son peuple")
+	t.ok(tv.sector_nodes.left.people == PEOPLES[1] and tv.sector_nodes.right.people == PEOPLES[2], "avant : chaque secteur a la couleur de son peuple")
 	sess.click_minion(100)
 	sess.click_hero("ai0")
 	var guard: int = 0
@@ -211,11 +266,11 @@ static func _conquest_render(t) -> void:
 	for _i in 3:
 		await t.tree.process_frame
 	t.ok(not sess.view.players[1].alive, "ai0 est éliminé")
-	t.ok(tv.sector_nodes.left.get_meta("people") == PEOPLES[0], "le secteur d'ai0 prend la couleur du peuple du vainqueur")
-	t.ok(tv.sector_nodes.mine.get_meta("people") == PEOPLES[0] and tv.sector_nodes.right.get_meta("people") == PEOPLES[2], "les autres secteurs ne changent pas")
-	t.ok(tv.sector_nodes.left.modulate.r > 1.2, "éclat visible au changement de couleur")
+	t.ok(tv.sector_nodes.left.people == PEOPLES[0], "le secteur d'ai0 prend la couleur du peuple du vainqueur")
+	t.ok(tv.sector_nodes.mine.people == PEOPLES[0] and tv.sector_nodes.right.people == PEOPLES[2], "les autres secteurs ne changent pas")
+	t.ok(tv.sector_nodes.left.flash > 0.2, "éclat visible au changement de couleur")
 	await t.tree.create_timer(1.4).timeout
-	t.ok(tv.sector_nodes.left.modulate.is_equal_approx(Color.WHITE), "l'éclat retombe")
+	t.ok(tv.sector_nodes.left.flash < 0.01, "l'éclat retombe")
 	# secteur vacant (propriétaire inconnu) : plus de teinte ni d'ambiance
 	sess.sector_owner["ai1"] = ""
 	g.refresh()

@@ -6,7 +6,6 @@ const Session = preload("res://game/session.gd")
 const SetupScreen = preload("res://ui/setup_screen.gd")
 const DraftScreen = preload("res://ui/draft_screen.gd")
 const Platform = preload("res://ui/platform.gd")
-const FigureBaker = preload("res://visual/figure_baker.gd")
 
 var session: Session = null
 var screen: Control = null
@@ -29,13 +28,7 @@ func _init() -> void:
 	add_child(bg)
 
 
-var baker: Node   # rend les personnages 3D des serviteurs une fois, au démarrage (sans effet en --headless)
-
-
 func _ready() -> void:
-	baker = FigureBaker.new()
-	add_child(baker)
-	baker.bake(FigureBaker.all_minions())
 	get_tree().quit_on_go_back = false   # le bouton Retour d'Android passe par `_notification`
 	_fit_window()
 	get_window().size_changed.connect(_fit_window)

@@ -26,7 +26,7 @@ static func disc_diameter(area: Vector2) -> float:
 
 ## Taille d'un serviteur posé sur la table (plus petit à 3 et 4 joueurs, où les secteurs sont plus étroits).
 static func minion_size(n: int) -> Vector2:
-	return Vector2(64, 70) if n <= 2 else Vector2(52, 67)
+	return Vector2(64, 70) if n <= 2 else Vector2(50, 67)
 
 
 ## Bande, en haut de la zone de la table, où l'avatar du joueur d'en face peut mordre sur le bord de la table (pas sur le dessus).
