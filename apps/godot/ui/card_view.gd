@@ -37,6 +37,7 @@ var f_text: Label
 var f_attack: Label
 var f_health: Label
 var f_outline: Panel
+var f_badge: TextureRect   # Provocation / Charge, posé sur le coin de l'illustration
 
 
 
@@ -213,6 +214,12 @@ func _build_framed() -> void:
 	framed.add_child(f_attack)
 	f_health = _fl(12, Color("#1d1710"), HORIZONTAL_ALIGNMENT_CENTER)
 	framed.add_child(f_health)
+	f_badge = TextureRect.new()
+	f_badge.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	f_badge.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	f_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	f_badge.visible = false
+	framed.add_child(f_badge)
 	f_outline = Panel.new()   # liseré d'état (jouable, cible de défausse) par-dessus le gabarit
 	f_outline.set_anchors_preset(Control.PRESET_FULL_RECT)
 	f_outline.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -280,6 +287,11 @@ func _update_framed(c: Dictionary, art_tex: Texture2D, playable: bool, discardab
 	f_cost.add_theme_color_override("font_color", Color("#1d1710") if lay.stat_ink == Frames.DARK else Color("#f3dfa2"))
 	f_attack.add_theme_color_override("font_color", lay.stat_ink)
 	f_health.add_theme_color_override("font_color", lay.stat_ink)
+	var kws: Array = Cards.CARDS[c.id].get("keywords", []) if minion else []
+	var btex: Texture2D = Art.texture("badges", "provocation" if "taunt" in kws else ("charge" if "charge" in kws else ""))
+	f_badge.visible = btex != null
+	f_badge.texture = btex
+	_place(f_badge, Rect2(lay.art.position.x - 0.03, lay.art.position.y + lay.art.size.y - 0.2, 0.27, 0.21))
 	f_art.texture = art_tex
 	f_art.visible = art_tex != null
 	f_name.text = c.name

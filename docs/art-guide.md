@@ -39,3 +39,8 @@ L'interface Godot charge les illustrations depuis `apps/godot/assets/art/<genre>
 - Poids : des textures 4096² pèsent 46 Mo (export web et mobile). Réduire les textures à 1024² (5,8 Mo pour la Sentinelle) ; l'original reste dans `art-source/` (non versionné).
 - Le métal glTF est ramené à un matériau mat (sans reflets d'environnement il apparaît noir sur la table).
 
+## Socles et badges de mots-clés
+
+- Socle d'un serviteur sur la table : `assets/art/plates/<famille>.webp` (une par famille, ~480 × 140, coins arrondis transparents). Force dans le rond de gauche, nom dans le bandeau, vie dans l'écu de droite ; zones dans `MinionView` (`P_ATTACK`, `P_NAME`, `P_HEALTH`). Ils sont découpés dans la planche des cadres (`art-source/liste-socle.jpeg`).
+- Badges Provocation et Charge : `assets/art/badges/provocation.webp` et `charge.webp` (256², fond transparent), posés sur le serviteur invoqué (coin haut gauche du socle) et sur la carte (coin bas gauche de l'illustration).
+
