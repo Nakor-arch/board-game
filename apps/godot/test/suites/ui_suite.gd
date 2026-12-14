@@ -7,6 +7,7 @@ const DraftScreen = preload("res://ui/draft_screen.gd")
 const App = preload("res://ui/app.gd")
 const Session = preload("res://game/session.gd")
 const Sectors = preload("res://visual/sectors.gd")
+const TableScene = preload("res://visual/table_scene.gd")
 const Controller = preload("res://game/controller.gd")
 const GameScreen = preload("res://ui/game_screen.gd")
 const TableView = preload("res://ui/table_view.gd")
@@ -424,7 +425,7 @@ static func _table(t) -> void:
 		var want: Array = Sectors.for_players(n)
 		var arr: PackedVector4Array = tv.scene.top_material.get_shader_parameter("sec")
 		for i in want.size():
-			t.ok(arr[i].x == float(want[i].start) and arr[i].y == float(want[i].width) and arr[i].w == 1.0, "%d joueurs : angles du secteur %s" % [n, want[i].pos])
+			t.ok(arr[i].x == float(want[i].start) and arr[i].y == float(want[i].width) and arr[i].w >= 1.0 and arr[i].w <= float(TableScene.TILE_ROWS.size()), "%d joueurs : angles du secteur %s (actif, rangée de tuiles valide)" % [n, want[i].pos])
 		t.ok(arr.size() == 4 and (n == 4 or arr[3].w == 0.0), "%d joueurs : les secteurs inutilisés sont éteints" % n)
 		var zone: Rect2 = tv.area
 		t.ok(absf(zone.size.y - g.table_zone.size.y) < 1.0, "la zone de la table est la zone entre l'en-tête et la main")

@@ -22,6 +22,7 @@ const CANVAS := 2048.0          # unités « toile » du dessus (voir Sectors.TA
 const TOP_THICKNESS := 70.0     # épaisseur du plateau, en unités toile
 const FLOOR_DEPTH := 900.0
 const MAX_SECTORS := 4
+const TILE_ROWS := ["sylvains", "fermiers", "nains", "nomades", "marchands", "orques"]   # rangées de la planche de tuiles (`table/hex_tiles`)
 
 var vp: SubViewport
 var cam: Camera3D
@@ -107,6 +108,11 @@ func _build_table() -> void:
 	var wood: Texture2D = Art.texture("table", "surface")
 	if wood != null:
 		top_material.set_shader_parameter("wood", wood)
+	var tiles: Texture2D = Art.texture("table", "hex_tiles")
+	if tiles != null:
+		top_material.set_shader_parameter("tiles", tiles)
+		top_material.set_shader_parameter("tile_rows", float(TILE_ROWS.size()))
+		top_material.set_shader_parameter("use_tiles", 1.0)
 	top.material_override = top_material
 	table.add_child(top)
 	# bord : quatre barres de bois sombre qui dépassent un peu du dessus
@@ -253,12 +259,12 @@ func project(world: Vector3) -> Vector2:
 
 # --- secteurs -------------------------------------------------------------------------------
 
-## entries : [{start, width, color, flash}] (au plus 4) ; une entrée absente laisse le bois nu.
+## entries : [{start, width, color, flash, people}] (au plus 4 ; `people` choisit la tuile des cases) ; une entrée absente laisse le bois nu.
 func set_sectors(entries: Array) -> void:
 	for i in MAX_SECTORS:
 		if i < entries.size():
 			var e: Dictionary = entries[i]
-			_sec[i] = Vector4(float(e.start), float(e.width), float(e.get("flash", 0.0)), 1.0)
+			_sec[i] = Vector4(float(e.start), float(e.width), float(e.get("flash", 0.0)), 1.0 + float(maxi(0, TILE_ROWS.find(str(e.get("people", ""))))))
 			var c: Color = e.color
 			_col[i] = Vector4(c.r, c.g, c.b, 1.0)
 		else:

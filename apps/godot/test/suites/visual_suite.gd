@@ -7,6 +7,8 @@ const Particles = preload("res://visual/particles.gd")
 const Diff = preload("res://visual/diff.gd")
 const View = preload("res://engine/view.gd")
 const Peoples = preload("res://engine/peoples.gd")
+const TableScene = preload("res://visual/table_scene.gd")
+const Art = preload("res://ui/art.gd")
 
 
 static func _near(a: float, b: float) -> bool:
@@ -18,6 +20,10 @@ static func run(t) -> void:
 	for n in ["2", "3", "4"]:
 		t.eq(Sectors.for_players(int(n)), v.sectors[n], "secteurs à %s joueurs" % n)
 	t.eq(Sectors.for_players(1).size(), 2, "1 joueur : comme 2")
+	# tuiles des cases : une rangée par peuple, 4 colonnes (base, 2 variantes, rare), dans l'ordre des peuples
+	t.eq(TableScene.TILE_ROWS, Peoples.IDS, "planche de tuiles : une rangée par peuple, dans l'ordre des peuples")
+	var atlas: Texture2D = Art.texture("table", "hex_tiles")
+	t.ok(atlas != null and atlas.get_width() == 4 * 256 and atlas.get_height() == Peoples.IDS.size() * 256, "planche de tuiles : 4 colonnes × une rangée par peuple, 256 px par tuile")
 	for n in [2, 3, 4]:
 		for sec in Sectors.for_players(n):
 			t.ok(Sectors.slots(sec.pos, n, 0).is_empty(), "%d joueurs %s : plateau vide, aucun emplacement" % [n, sec.pos])

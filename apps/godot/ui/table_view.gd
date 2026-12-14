@@ -87,7 +87,7 @@ func _push() -> void:
 		var e: Dictionary = sector_nodes.get(sec.pos, {})
 		if e.is_empty():
 			continue
-		out.append({"start": sec.start, "width": sec.width, "color": Theme_.people_color(e.people), "flash": e.flash})
+		out.append({"start": sec.start, "width": sec.width, "color": Theme_.people_color(e.people), "flash": e.flash, "people": e.people})
 	scene.set_sectors(out)
 
 

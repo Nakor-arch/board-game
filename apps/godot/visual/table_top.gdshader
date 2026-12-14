@@ -1,8 +1,13 @@
 // Dessus de la table carrée en 3D : bois marqueté, grille hexagonale, secteurs de peuple teintés.
-// Angles en degrés, 0° = haut de l'écran (−z), sens horaire. Au plus 4 secteurs : (début, largeur, éclat, actif) et (r, g, b, _).
+// Angles en degrés, 0° = haut de l'écran (−z), sens horaire. Au plus 4 secteurs : (début, largeur, éclat, 0 = inactif sinon 1 + rangée de tuiles du peuple) et (r, g, b, _).
+// Les cases d'un secteur reçoivent la tuile de leur peuple (planche `tiles` : 4 colonnes = base, variante 1, variante 2, rare ; une rangée par peuple).
 shader_type spatial;
 
 uniform sampler2D wood : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D tiles : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform float tile_rows = 6.0;
+uniform float use_tiles = 0.0;
+uniform float hole = 0.072;      // rayon du centre sans tuile, en fraction de la toile
 uniform vec4 sec[4];
 uniform vec4 col[4];
 uniform float radius = 0.4395;   // demi-côté du dessus en fraction de la toile
@@ -42,9 +47,33 @@ void fragment() {
 			glow += col[i].rgb * sec[i].z * inside;
 		}
 	}
+	// tuile du peuple : chaque case dont le centre est dans un secteur reçoit sa tuile (variante tirée de la case)
+	vec2 cq = pos_t / hex_w;
+	vec2 cc = hex_centre(cq);
+	vec2 cp = cc * hex_w / 2048.0;
+	float ca = mod(degrees(atan(cp.x, -cp.y)) + 360.0, 360.0);
+	float on_table = step(max(abs(cp.x), abs(cp.y)), radius) * step(hole, length(cp));
+	vec3 tile = vec3(0.0);
+	float tile_w = 0.0;
+	vec3 tile_tint = vec3(1.0);
+	for (int i = 0; i < 4; i++) {
+		if (sec[i].w > 0.5) {
+			float t = mod(ca - sec[i].x + 360.0, 360.0);
+			if (t < sec[i].y && on_table > 0.5 && use_tiles > 0.5) {
+				float h = fract(sin(dot(cc, vec2(12.9898, 78.233))) * 43758.5453);
+				float col_i = h < 0.58 ? 0.0 : (h < 0.78 ? 1.0 : (h < 0.94 ? 2.0 : 3.0));
+				vec2 u = clamp(vec2(0.5) + (cq - cc) / 1.16, 0.0, 1.0);
+				u = 0.02 + 0.96 * u;
+				vec2 auv = vec2((col_i + u.x) / 4.0, (sec[i].w - 1.0 + u.y) / tile_rows);
+				tile = texture(tiles, auv).rgb;
+				tile_w = 1.0;
+				tile_tint = mix(vec3(1.0), col[i].rgb, 0.18);
+			}
+		}
+	}
 	// bois : le centre de l'illustration (le soleil de marqueterie), recadré sur le carré du dessus
 	vec2 uv_w = vec2(0.5) + (pos_t / 900.0) * 0.30;
-	vec3 base = texture(wood, uv_w).rgb * tint;
+	vec3 base = mix(texture(wood, uv_w).rgb * tint, tile * tile_tint, tile_w);
 	// grille : un trait sombre sur le bord de chaque case, la case survolée s'éclaircit
 	vec2 q = pos_t / hex_w;
 	vec2 c = hex_centre(q);
