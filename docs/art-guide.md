@@ -44,3 +44,8 @@ L'interface Godot charge les illustrations depuis `apps/godot/assets/art/<genre>
 - Socle d'un serviteur sur la table : `assets/art/plates/<famille>.webp` (une par famille, ~480 × 140, coins arrondis transparents). Force dans le rond de gauche, nom dans le bandeau, vie dans l'écu de droite ; zones dans `MinionView` (`P_ATTACK`, `P_NAME`, `P_HEALTH`). Ils sont découpés dans la planche des cadres (`art-source/liste-socle.jpeg`).
 - Badges Provocation et Charge : `assets/art/badges/provocation.webp` et `charge.webp` (256², fond transparent), posés sur le serviteur invoqué (coin haut gauche du socle) et sur la carte (coin bas gauche de l'illustration).
 
+## Pastilles de coût, force et vie
+
+- `assets/art/badges/{mana,force,vie}_<famille>.webp` (256², fond transparent), 21 images découpées dans la planche `art-source/pastille_mana_sante.png` : mana en haut à droite de la carte, force en bas à gauche, vie en bas à droite, avec le chiffre en blanc cerclé de sombre (`CardView`). Les sorts n'ont que le mana. Elles couvrent les gemmes et emplacements dessinés dans les gabarits de cadres ; sans les trois images d'une famille, l'ancien rendu reste.
+- Sur la table, le socle du serviteur (`plates/`) porte déjà force et vie : pas de pastille.
+

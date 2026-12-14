@@ -37,6 +37,9 @@ var f_text: Label
 var f_attack: Label
 var f_health: Label
 var f_outline: Panel
+var f_pm: TextureRect   # pastilles de la famille : mana (haut droite), force (bas gauche), vie (bas droite)
+var f_pa: TextureRect
+var f_ph: TextureRect
 var f_badge: TextureRect   # Provocation / Charge, posé sur le coin de l'illustration
 
 
@@ -160,6 +163,23 @@ func _init() -> void:
 			clicked.emit(index))
 
 
+func _pastille() -> TextureRect:
+	var t := TextureRect.new()
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	t.visible = false
+	framed.add_child(t)
+	return t
+
+
+func _on_pastille(l: Label) -> void:   # chiffre blanc cerclé de sombre, posé sur la pastille
+	l.add_theme_color_override("font_color", Color("#ffffff"))
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	l.add_theme_constant_override("outline_size", 4)
+	l.add_theme_font_size_override("font_size", 13)
+
+
 func _place(c: Control, r: Rect2) -> void:
 	c.anchor_left = r.position.x
 	c.anchor_top = r.position.y
@@ -197,6 +217,9 @@ func _build_framed() -> void:
 	f_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	framed.add_child(f_frame)
 	framed.add_child(f_art)
+	f_pm = _pastille()
+	f_pa = _pastille()
+	f_ph = _pastille()
 	f_name = _fl(10, Color("#1d1710"))
 	f_name.add_theme_constant_override("outline_size", 0)
 	framed.add_child(f_name)
@@ -284,9 +307,33 @@ func _update_framed(c: Dictionary, art_tex: Texture2D, playable: bool, discardab
 	_place(f_text, lay.text)
 	f_name.add_theme_color_override("font_color", lay.ink)
 	f_type.add_theme_color_override("font_color", lay.ink)
+	var fam: String = c.get("peopleId") if c.get("peopleId") != null else "neutre"
+	var tm: Texture2D = Art.texture("badges", "mana_" + fam)
+	var ta: Texture2D = Art.texture("badges", "force_" + fam)
+	var tv: Texture2D = Art.texture("badges", "vie_" + fam)
+	var pastilles: bool = tm != null and ta != null and tv != null
+	f_pm.visible = pastilles
+	f_pa.visible = pastilles and minion
+	f_ph.visible = pastilles and minion
 	f_cost.add_theme_color_override("font_color", Color("#1d1710") if lay.stat_ink == Frames.DARK else Color("#f3dfa2"))
+	var mr := Rect2(0.76, 0.03, 0.2, 0.15)    # ronds de 24 px environ sur la carte de la main
+	var ar := Rect2(0.03, 0.815, 0.22, 0.165)
+	var hr := Rect2(0.69, 0.80, 0.29, 0.19)   # plus large : couvre l'emplacement dessiné dans le gabarit
+	if pastilles:
+		f_pm.texture = tm
+		f_pa.texture = ta
+		f_ph.texture = tv
+		_place(f_pm, mr)
+		_place(f_pa, ar)
+		_place(f_ph, hr)
+		_place(f_cost, mr)
+		for l in [f_cost, f_attack, f_health]:
+			_on_pastille(l)
 	f_attack.add_theme_color_override("font_color", lay.stat_ink)
 	f_health.add_theme_color_override("font_color", lay.stat_ink)
+	if pastilles:
+		for l in [f_cost, f_attack, f_health]:
+			_on_pastille(l)
 	var kws: Array = Cards.CARDS[c.id].get("keywords", []) if minion else []
 	var btex: Texture2D = Art.texture("badges", "provocation" if "taunt" in kws else ("charge" if "charge" in kws else ""))
 	f_badge.visible = btex != null
@@ -299,6 +346,8 @@ func _update_framed(c: Dictionary, art_tex: Texture2D, playable: bool, discardab
 	f_type.text = type_label.text
 	f_text.text = text_label.text
 	var slots: Array = lay.stats if minion else []
+	if pastilles:
+		slots = [ar, hr]   # force à gauche, vie à droite : toujours deux pastilles
 	f_attack.visible = minion and slots.size() >= 1
 	f_health.visible = minion and slots.size() == 2
 	if f_attack.visible:
