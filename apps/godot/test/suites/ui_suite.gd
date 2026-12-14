@@ -184,7 +184,7 @@ static func _game(t) -> void:
 	if hand_sent != null:
 		t.ok(hand_sent.f_art.visible and hand_sent.f_attack.text == "1" and hand_sent.f_health.text == "3", "Sentinelle : illustration fournie et force/vie dans les emplacements")
 	var sent = g2.my_board.get_child(1)
-	t.ok(sent.stats_label.text == "1/3" and sent.tooltip_text.contains("1/3"), "serviteur : stats et infobulle")
+	t.ok(sent.stats_label.text == "1/3" and sent.tooltip_text.contains("Points de vie : 3 / 3") and sent.tooltip_text.contains("Attaque : 1"), "serviteur : stats et infobulle")
 	t.ok(g2.zones.top.seat.hero.medallion.hp_label.text == "30" and g2.zones.top.seat.hero.medallion.mana_label.text == "6/6", "médaillon adverse : vie et mana")
 	t.ok(g2.power_button.text == "Pousse (2)" or g2.power_button.text.ends_with("(2)"), "bouton de pouvoir : " + g2.power_button.text)
 	t.ok(g2.step_button.text == "Passer au combat" and not g2.step_button.disabled, "bouton d'étape")

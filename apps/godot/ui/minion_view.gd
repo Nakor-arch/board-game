@@ -23,18 +23,12 @@ var exhausted: bool = false
 var stats_label: Label
 var name_label: Label
 var plate: PanelContainer
-var art_plate: Control        # socle illustré de la famille (`assets/art/plates/<famille>.webp`) : force dans le rond, nom dans le bandeau, vie dans l'écu
+var art_plate: Control        # pastille de vie de la famille (`assets/art/badges/vie_<famille>.webp`) sous la figurine
 var plate_tex: TextureRect
-var p_name: Label
-var p_attack: Label
 var p_health: Label
 var badge: TextureRect        # Provocation / Charge (`assets/art/badges/`)
 var plain_box: VBoxContainer
-const PLATE_BLEED := 6.0      # le socle dépasse de chaque côté de l'emplacement
-## Zones du socle (fractions) : rond de force, bandeau du nom, écu de vie.
-const P_ATTACK := Rect2(0.035, 0.14, 0.19, 0.76)
-const P_NAME := Rect2(0.255, 0.30, 0.49, 0.44)
-const P_HEALTH := Rect2(0.775, 0.10, 0.19, 0.82)
+const PASTILLE := 30.0      # diamètre de la pastille de vie sous la figurine
 var rest_scale: Vector2 = Vector2.ONE   # échelle au repos : la perspective rapetisse les serviteurs du fond de la table
 
 
@@ -67,33 +61,37 @@ func _init() -> void:
 	stats_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stats_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pv.add_child(stats_label)
-	art_plate = Control.new()   # sans taille minimale : l'emplacement garde sa largeur, le socle déborde
-	art_plate.custom_minimum_size = Vector2(0, 22)
+	art_plate = Control.new()   # sans taille minimale : l'emplacement garde sa largeur
+	art_plate.custom_minimum_size = Vector2(0, PASTILLE)
 	art_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	art_plate.visible = false
 	plate.add_child(art_plate)
 	var inner := Control.new()
-	inner.set_anchors_preset(Control.PRESET_FULL_RECT)
-	inner.offset_left = -PLATE_BLEED
-	inner.offset_right = PLATE_BLEED
+	inner.set_anchors_preset(Control.PRESET_CENTER_TOP)   # pastille centrée sous la figurine
 	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	art_plate.add_child(inner)
 	plate_tex = TextureRect.new()
-	plate_tex.set_anchors_preset(Control.PRESET_FULL_RECT)
+	plate_tex.position = Vector2(-PASTILLE / 2.0, 0)
+	plate_tex.size = Vector2(PASTILLE, PASTILLE)
 	plate_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	plate_tex.stretch_mode = TextureRect.STRETCH_SCALE
+	plate_tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	plate_tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	inner.add_child(plate_tex)
-	p_attack = _plate_label(inner, P_ATTACK, 11, HORIZONTAL_ALIGNMENT_CENTER)
-	p_health = _plate_label(inner, P_HEALTH, 11, HORIZONTAL_ALIGNMENT_CENTER)
-	p_name = _plate_label(inner, P_NAME, 8, HORIZONTAL_ALIGNMENT_CENTER)
-	p_name.clip_text = true
+	p_health = Theme_.label("", 14)
+	p_health.position = plate_tex.position
+	p_health.size = plate_tex.size
+	p_health.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	p_health.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	p_health.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p_health.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	p_health.add_theme_constant_override("outline_size", 4)
+	inner.add_child(p_health)
 	badge = TextureRect.new()
 	badge.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	badge.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	badge.custom_minimum_size = Vector2.ZERO
 	badge.size = Vector2(28, 28)
-	badge.position = Vector2(-8, -24)
+	badge.position = Vector2(-PASTILLE / 2.0 - 22, 0)   # à gauche de la pastille
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	badge.visible = false
 	inner.add_child(badge)
@@ -103,28 +101,13 @@ func _init() -> void:
 			clicked.emit(uid))
 
 
-func _plate_label(parent: Control, r: Rect2, size: int, align: int) -> Label:
-	var l := Theme_.label("", size)
-	l.horizontal_alignment = align
-	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
-	l.add_theme_constant_override("outline_size", 3)
-	l.anchor_left = r.position.x
-	l.anchor_top = r.position.y
-	l.anchor_right = r.position.x + r.size.x
-	l.anchor_bottom = r.position.y + r.size.y
-	parent.add_child(l)
-	return l
-
-
 func update(m: Dictionary, ready: bool, selected: bool, target: bool) -> void:
 	uid = m.uid
 	card_id = m.cardId
 	var card: Dictionary = Cards.CARDS[m.cardId]
 	people_id = card.get("peopleId")
 	var attack: int = m.attack + m.bonusAttack
-	tooltip_text = "%s %d/%d" % [card.name, attack, m.health]
+	tooltip_text = "%s\nAttaque : %d\nPoints de vie : %d / %d" % [card.name, attack, m.health, m.get("maxHealth", m.health)]
 	stats_label.text = "%d/%d" % [attack, m.health]
 	exhausted = m.exhausted
 	name_label.text = card.name
@@ -136,15 +119,13 @@ func update(m: Dictionary, ready: bool, selected: bool, target: bool) -> void:
 	ps.content_margin_bottom = 1
 	plate.add_theme_stylebox_override("panel", ps)
 	var fam: String = people_id if people_id != null else "neutre"
-	var ptex: Texture2D = Art.texture("plates", fam)
+	var ptex: Texture2D = Art.texture("badges", "vie_" + fam)
 	art_plate.visible = ptex != null
 	plain_box.visible = ptex == null
 	if ptex != null:
 		plate.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 		plate_tex.texture = ptex
-		p_attack.text = str(attack)
 		p_health.text = str(m.health)
-		p_name.text = card.name
 	var kws: Array = card.get("keywords", [])
 	var btex: Texture2D = Art.texture("badges", "provocation" if "taunt" in kws else ("charge" if "charge" in kws else ""))
 	badge.visible = ptex != null and btex != null
