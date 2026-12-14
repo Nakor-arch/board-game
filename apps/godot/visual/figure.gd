@@ -103,10 +103,11 @@ static func model(card_id: String) -> Node3D:
 	inst.position = Vector3(-(box.position.x + box.size.x / 2.0) * k, -box.position.y * k, -(box.position.z + box.size.z / 2.0) * k)
 	_soften(inst)
 	var ap: AnimationPlayer = _find_player(inst)
-	if ap != null and ap.has_animation(MODEL_IDLE):
-		var a: Animation = ap.get_animation(MODEL_IDLE)
-		a.loop_mode = Animation.LOOP_LINEAR
-		ap.play(MODEL_IDLE)
+	if ap != null:
+		var idle: String = _idle_name(ap)
+		if idle != "":
+			ap.get_animation(idle).loop_mode = Animation.LOOP_LINEAR
+			ap.play(idle)
 	return root
 
 
@@ -122,6 +123,16 @@ static func _soften(n: Node) -> void:
 				n.set_surface_override_material(i, c)
 	for c in n.get_children():
 		_soften(c)
+
+
+## Animation de repos d'un modèle : « Idle_7 » si elle existe, sinon la première dont le nom commence par « Idle ».
+static func _idle_name(ap: AnimationPlayer) -> String:
+	if ap.has_animation(MODEL_IDLE):
+		return MODEL_IDLE
+	for n in ap.get_animation_list():
+		if String(n).begins_with("Idle"):
+			return String(n)
+	return ""
 
 
 static func _bounds(n: Node) -> AABB:

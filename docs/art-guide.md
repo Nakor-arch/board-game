@@ -48,5 +48,5 @@ L'interface Godot charge les illustrations depuis `apps/godot/assets/art/<genre>
 
 - `assets/art/badges/{mana,force,vie}_<famille>.webp` (256², fond transparent), 21 images découpées dans la planche `art-source/pastille_mana_sante.png` : mana en haut à droite de la carte, force en bas à gauche, vie en bas à droite, avec le chiffre en blanc cerclé de sombre (`CardView`). Les sorts n'ont que le mana. Elles couvrent les gemmes et emplacements dessinés dans les gabarits de cadres ; sans les trois images d'une famille, l'ancien rendu reste.
 - Sur la table, seule la pastille de vie est affichée sous le serviteur.
-- Un modèle sans squelette ni animation (la Recrue) s'affiche figé dans la pose du fichier : un modèle en pose en T garde les bras écartés sur la table. Fournir une pose de repos (bras le long du corps) ou un modèle animé avec `Idle_7`.
+- Un modèle sans squelette ni animation reste figé dans la pose du fichier (une pose en T garde les bras écartés sur la table) : fournir un modèle animé. L'animation de repos est « Idle_7 » ou, à défaut, la première dont le nom commence par « Idle ».
 
