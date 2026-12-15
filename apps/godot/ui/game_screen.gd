@@ -542,7 +542,7 @@ func refresh() -> void:
 	my_deck.text = "Deck : %d\n%s" % [me.deckSize, Stats.line(view, me)]
 	for ph in step_labels:
 		step_labels[ph].add_theme_color_override("font_color", Theme_.TEXT if view.phase == ph else Theme_.MUTED)
-	timer_label.visible = my_turn
+	timer_label.visible = my_turn and session.TIMER_ENABLED
 	timer_label.text = "%d s" % session.seconds_left
 	timer_label.add_theme_color_override("font_color", Theme_.ERROR if session.seconds_left <= 3 else Theme_.SELECT)
 	hint_label.text = "Choisissez la carte à défausser." if mode.kind == "powerDiscard" else ""

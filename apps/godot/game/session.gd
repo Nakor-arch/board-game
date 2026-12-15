@@ -19,6 +19,8 @@ signal frame_shown(frame: Dictionary, previous_view: Dictionary, view: Dictionar
 signal frame_started(frame: Dictionary, view: Dictionary)
 
 const HUMAN := "human"
+## Chrono du joueur désactivé le temps de tester les règles du mode territoire (remettre à true pour le rétablir).
+const TIMER_ENABLED := false
 
 var controller: Controller
 var view: Dictionary                 # vue affichée, décalée par le rejeu
@@ -185,7 +187,7 @@ func _sync_timer() -> void:
 		return
 	_step_key = key
 	_stop_timer()
-	if Interaction.is_my_turn(view) and (view.phase == "play" or view.phase == "combat"):
+	if TIMER_ENABLED and Interaction.is_my_turn(view) and (view.phase == "play" or view.phase == "combat"):
 		_timer = TurnTimer.new(Config.STEP_SECONDS[view.phase])
 		_timer.ticked.connect(func(n: int) -> void:
 			seconds_left = n
