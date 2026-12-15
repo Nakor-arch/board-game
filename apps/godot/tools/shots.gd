@@ -14,7 +14,7 @@ const Interaction = preload("res://game/interaction.gd")
 
 ## Partie jouée par l'IA (tous les joueurs) jusqu'à la manche `rounds`, puis rendue au joueur humain au début de son étape de jeu.
 func _state(n: int, scenario: String) -> Dictionary:
-	var peoples: Array = ["sylvains", "orques", "nains", "marchands"]
+	var peoples: Array = ["fermiers", "sylvains", "nains", "marchands"]
 	var s: Dictionary = H.mk_state(n, peoples.slice(0, n))
 	var guard: int = 0
 	while not s.finished and guard < 2000 and not (s.round >= 6 and s.current == 0 and s.phase == "play"):
