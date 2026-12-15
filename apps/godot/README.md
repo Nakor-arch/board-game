@@ -28,7 +28,7 @@ Le jeu se joue désormais sur un **plateau de cases hexagonales** (≈ 50 cases,
 
 - Chaque joueur a une **capitale** (30 PV) sur son secteur ; on pose une créature sur une case neutre voisine de son territoire pour la **terraformer** (convertie au début du tour suivant si la créature vit ; une nouvelle terraformation par tour) ou sur une de ses cases terraformées.
 - Les créatures avancent d'**une case** par tour (étape de combat) et attaquent **au contact** ; elles contre-attaquent, pas les capitales. Entrer sur une case neutre ou ennemie vide lance sa terraformation.
-- **Provocation** : les cases voisines d'une créature à Provocation sont interdites aux créatures ennemies (pas d'entrée, pas de terraformation).
+- **Provocation** : tant qu'un joueur a une créature à Provocation, un **mur** protège tout son territoire (cases terraformées, en terraformation, capitale) : aucune créature ennemie n'y entre ni n'y terraforme. Toute attaque contre ce joueur (sa capitale ou ses créatures) doit viser une de ses Provocations, même éloignée, pour qui touche son territoire ou ses créatures ; l'attaquant choisit parmi elles. Provocation morte : le mur tombe. Les sorts et cris de guerre l'ignorent.
 - Une case isolée (toutes ses voisines terraformées) prend la couleur du peuple qui l'entoure ; entre deux peuples, elle devient neutre.
 - **Nourriture** (10) : une créature en occupe 1 (coût 1 à 3) ou 2 (coût 4 et plus) tant qu'elle vit.
 - **Paliers de territoire** : 4 cases (+1/+1 aux créatures de peuple), 7 (+2/+2, nourriture 2 → 1), 10 (aucun effet pour l'instant).

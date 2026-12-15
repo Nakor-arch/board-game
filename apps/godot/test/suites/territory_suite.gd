@@ -109,7 +109,7 @@ static func _placement(t) -> void:
 	# pas de case : indice hors plateau ou absent
 	var r8: Dictionary = Actions.apply_action(s, {"type": "playCard", "player": "p0", "handIndex": 0})
 	t.ok(not r8.ok, "une créature se pose toujours sur une case")
-	# barrage de Provocation adverse : les voisines de la créature sont interdites (pose et invocation)
+	# mur de Provocation : tout le territoire d'un joueur qui a une Provocation est interdit aux créatures ennemies
 	var s4: Dictionary = _play_state()
 	var guard_cell: int = -1
 	for c in Board.neighbors(nb[0]):
@@ -118,13 +118,21 @@ static func _placement(t) -> void:
 			break
 	_put_enemy(s4, guard_cell, true)
 	var banned: Dictionary = Territory.barrage(s4, "p0")
-	t.ok(banned.has(nb[0]) and not banned.has(guard_cell), "le barrage couvre les voisines de la Provocation, pas sa propre case")
-	var r9: Dictionary = _play(s4, 0, nb[0])
-	t.ok(not r9.ok and r9.error.contains("barrage"), "pose dans la zone de barrage refusée")
-	t.ok(Territory.summon_cell(s4, s4.players[0], cap) != nb[0], "une invocation ne se pose pas dans la zone de barrage")
+	var all_enemy: bool = true
+	for i in s4.cells.size():
+		if s4.cells[i].owner == "p1" and not banned.has(i):
+			all_enemy = false
+	t.ok(all_enemy and banned.has(guard_cell) and banned.has(s4.players[1].capital) and not banned.has(nb[0]), "le mur couvre tout le territoire adverse (capitale et case de la Provocation), pas les cases neutres")
+	var r9: Dictionary = _play(s4, 0, guard_cell)
+	t.ok(not r9.ok, "pose sur le territoire protégé refusée")
 	var s5: Dictionary = _play_state()
 	_put_enemy(s5, guard_cell, false)
-	t.ok(Territory.barrage(s5, "p0").is_empty(), "une créature sans Provocation ne forme pas de barrage")
+	t.ok(Territory.barrage(s5, "p0").is_empty(), "sans Provocation, pas de mur")
+	var s5b: Dictionary = _play_state()
+	_put_enemy(s5b, guard_cell, true)
+	s5b.players[1].board[0].health = 0
+	Effects.remove_dead(s5b)
+	t.ok(Territory.barrage(s5b, "p0").is_empty(), "la Provocation morte, le mur tombe")
 	# invocation : le Rejeton du pouvoir des Sylvains va sur une case libre terraformée la plus proche de la capitale
 	var s6: Dictionary = _play_state()
 	s6.players[0].peopleId = "sylvains"
@@ -319,16 +327,18 @@ static func _moves(t) -> void:
 	var s6: Dictionary = s.duplicate(true)
 	s6.players[0].board[0].exhausted = true
 	t.ok(not _move_to(s6, m.uid, targets[0]).ok, "un serviteur épuisé ne bouge pas")
-	# barrage : une Provocation ennemie voisine de la cible l'interdit
+	# mur : une case vide du territoire d'un joueur à Provocation est interdite ; sans Provocation, on peut la prendre
 	var s7: Dictionary = s.duplicate(true)
-	var sentinel_cell: int = -1
-	for n in Board.neighbors(targets[0]):
-		if n != home and s7.cells[n].kind == "neutral" and not Board.adjacent(n, home):
-			sentinel_cell = n
+	s7.cells[targets[0]].kind = "terraformed"
+	s7.cells[targets[0]].owner = "p1"
+	var far_cell: int = -1
+	for n in Board.neighbors(s7.players[1].capital):
+		if s7.cells[n].kind == "neutral" and s7.cells[n].uid == 0:
+			far_cell = n
 			break
-	_put_enemy(s7, sentinel_cell, true)
+	_put_enemy(s7, far_cell, true)
 	var k: Dictionary = _move_to(s7, m.uid, targets[0])
-	t.ok(not k.ok and k.error.contains("barrage"), "barrage : la case voisine d'une Provocation ennemie est interdite")
+	t.ok(not k.ok and k.error.contains("barrage"), "mur : on n'entre pas sur une case vide d'un territoire protégé par une Provocation")
 	# Charge : une créature à Charge posée ce tour peut bouger au combat
 	var s8: Dictionary = _play_state()
 	s8.players[0].hand = ["cavalier"]
@@ -375,14 +385,36 @@ static func _attacks(t) -> void:
 	_put_enemy(s2, far, false)
 	var b: Dictionary = _hit(s2, m.uid, {"kind": "minion", "uid": s2.players[1].board[0].uid})
 	t.ok(not b.ok and b.error.contains("contact"), "cible non adjacente refusée")
-	# plus de cible obligatoire : la Provocation n'oblige à rien, ses voisines sont interdites d'entrée
+	# Provocation : seules ses Provocations sont des cibles, même éloignées, pour qui touche le territoire ; l'attaquant choisit
 	var s3: Dictionary = s.duplicate(true)
-	_put_enemy(s3, nbs[0], true)
-	var enemy2: Dictionary = Effects.summon_minion(s3, s3.players[1], "recrue", nbs[1])
-	s3.cells[nbs[1]].kind = "terraformed"
-	s3.cells[nbs[1]].owner = "p1"
-	var c: Dictionary = _hit(s3, m.uid, {"kind": "minion", "uid": enemy2.uid})
-	t.ok(c.ok, "une Provocation voisine n'oblige pas à la viser")
+	_own(s3, nbs[1], "terraformed", "p1")
+	var guard: Dictionary = Effects.summon_minion(s3, s3.players[1], "sentinelle", nbs[1])
+	guard.exhausted = false
+	var back: int = -1
+	for c in s3.cells.size():
+		if s3.cells[c].kind == "neutral" and s3.cells[c].uid == 0 and Board.distance(c, home) >= 3:
+			back = c
+			break
+	_own(s3, back, "terraformed", "p1")
+	var guard2: Dictionary = Effects.summon_minion(s3, s3.players[1], "rempart", back)
+	var plain: Dictionary = Effects.summon_minion(s3, s3.players[1], "recrue", nbs[0])
+	_own(s3, nbs[0], "terraformed", "p1")
+	var c1: Dictionary = _hit(s3, m.uid, {"kind": "minion", "uid": plain.uid})
+	t.ok(not c1.ok and c1.error.contains("Provocation"), "une créature voisine mais non protectrice ne se frappe pas tant qu'une Provocation protège")
+	var c2: Dictionary = _hit(s3, m.uid, {"kind": "hero", "player": "p1"})
+	t.ok(not c2.ok, "la capitale est protégée par la Provocation")
+	var c3: Dictionary = _hit(s3, m.uid, {"kind": "minion", "uid": guard2.uid})
+	t.ok(c3.ok, "on peut frapper une Provocation même éloignée (le territoire est touché) : %s" % c3.get("error", ""))
+	var c4: Dictionary = _hit(s3, m.uid, {"kind": "minion", "uid": guard.uid})
+	t.ok(c4.ok, "l'attaquant choisit parmi les Provocations")
+	t.ok(c4.state.players[0].board.is_empty() or c4.state.players[0].board[0].health < 3, "la Provocation contre-attaque")
+	var s3b: Dictionary = s3.duplicate(true)
+	s3b.players[1].board = s3b.players[1].board.filter(func(x): return not x.keywords.has("taunt"))
+	t.ok(_hit(s3b, m.uid, {"kind": "minion", "uid": plain.uid}).ok, "sans Provocation, on retrouve le contact simple")
+	# loin du territoire : rien n'est atteignable
+	var s3c: Dictionary = s3.duplicate(true)
+	s3c.players[0].board[0].cell = _far_from(s3c, "p1")
+	t.ok(not _hit(s3c, m.uid, {"kind": "minion", "uid": guard2.uid}).ok, "trop loin du territoire : pas d'attaque à distance")
 	# capitale au contact : dégâts sans contre-attaque, armure d'abord
 	var s4: Dictionary = s.duplicate(true)
 	var cap1: int = s4.players[1].capital
@@ -819,3 +851,19 @@ static func _mechanics(t) -> void:
 	barn2.health = -5   # même avec l'aura de palier ajoutée par remove_dead
 	Effects.remove_dead(e)
 	t.ok(not e.players[0].alive, "joueur éliminé : pas de râle d'agonie qui le ressuscite")
+
+
+static func _far_from(s: Dictionary, pid: String) -> int:
+	var best: int = 0
+	var best_d: int = -1
+	for i in s.cells.size():
+		if s.cells[i].uid != 0:
+			continue
+		var d: int = 99
+		for j in s.cells.size():
+			if s.cells[j].owner == pid or s.cells[j].uid != 0:
+				d = mini(d, Board.distance(i, j))
+		if d > best_d:
+			best_d = d
+			best = i
+	return best

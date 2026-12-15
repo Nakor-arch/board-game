@@ -30,17 +30,51 @@ static func count(state: Dictionary, player_id: String) -> int:
 	return n
 
 
-## Cases interdites au joueur : voisines d'une créature adverse avec Provocation (barrage). {case: true}
+## Cases interdites au joueur : tout le territoire (cases terraformées, en terraformation, capitale) d'un adversaire qui a une
+## créature à Provocation en jeu — un mur que les créatures ennemies ne franchissent pas. {case: true}
 static func barrage(state: Dictionary, player_id: String) -> Dictionary:
-	var out: Dictionary = {}
+	var protected: Dictionary = {}
 	for p in state.players:
-		if p.id == player_id or not p.alive:
-			continue
-		for m in p.board:
-			if m.keywords.has("taunt") and m.get("cell", -1) >= 0:
-				for nb in Board.neighbors(m.cell):
-					out[nb] = true
+		if p.id != player_id and p.alive and not taunts(p).is_empty():
+			protected[p.id] = true
+	var out: Dictionary = {}
+	if protected.is_empty():
+		return out
+	for i in state.cells.size():
+		if protected.has(state.cells[i].owner):
+			out[i] = true
 	return out
+
+
+## Créatures à Provocation du joueur.
+static func taunts(player: Dictionary) -> Array:
+	return player.board.filter(func(m): return m.keywords.has("taunt") and m.get("cell", -1) >= 0)
+
+
+## Le serviteur en `cell` touche-t-il quelque chose de `owner` : une de ses cases, sa capitale ou une de ses créatures ?
+static func touches(state: Dictionary, cell: int, owner: Dictionary) -> bool:
+	for nb in Board.neighbors(cell):
+		if state.cells[nb].owner == owner.id:
+			return true
+	for m in owner.board:
+		if Board.adjacent(cell, m.get("cell", -1)):
+			return true
+	return false
+
+
+## null si un serviteur en `cell` peut frapper `target` ({kind, uid | player}) de `owner`, sinon la raison du refus.
+## Sans Provocation : au contact de la cible. Avec Provocation : seules ses Provocations sont des cibles (même éloignées), pour qui
+## touche son territoire ou ses créatures ; l'attaquant choisit parmi elles.
+static func can_hit(state: Dictionary, cell: int, owner: Dictionary, target_minion: Variant) -> Variant:
+	var guards: Array = taunts(owner)
+	if guards.is_empty():
+		var at: int = owner.capital if target_minion == null else target_minion.cell
+		return null if Board.adjacent(cell, at) else "Cette cible est trop loin : on attaque au contact."
+	if not touches(state, cell, owner):
+		return "Cette cible est trop loin : on attaque au contact."
+	if target_minion == null or not target_minion.keywords.has("taunt"):
+		return "Une Provocation protège ce joueur : il faut la viser."
+	return null
 
 
 static func _touches_territory(state: Dictionary, player_id: String, cell: int) -> bool:
@@ -61,7 +95,7 @@ static func can_place(state: Dictionary, player: Dictionary, cell: Variant) -> V
 	if c.uid != 0:
 		return "Cette case est déjà occupée."
 	if barrage(state, player.id).has(cell):
-		return "Un barrage de Provocation ennemie interdit cette case."
+		return "Un barrage de Provocation protège ce territoire."
 	if c.owner == player.id:
 		return null
 	if c.owner != "":
@@ -172,7 +206,7 @@ static func move(state: Dictionary, player: Dictionary, m: Dictionary, cell: Var
 	if dest.uid != 0:
 		return "Cette case est occupée : attaquez son occupant."
 	if barrage(state, player.id).has(cell):
-		return "Un barrage de Provocation ennemie interdit cette case."
+		return "Un barrage de Provocation protège ce territoire."
 	var src: Dictionary = state.cells[m.cell]
 	src.uid = 0
 	if src.kind == "terraforming":

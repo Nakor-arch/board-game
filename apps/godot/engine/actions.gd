@@ -95,9 +95,9 @@ static func _attack(state: Dictionary, p: Dictionary, a: Dictionary) -> Variant:
 		return "Cible introuvable."
 	if defender_owner.id == p.id:
 		return "Vous ne pouvez pas attaquer vos propres unités."
-	var target_cell: int = defender_minion.cell if defender_minion != null else defender_owner.capital
-	if not Board.adjacent(m.cell, target_cell):
-		return "Cette cible est trop loin : on attaque au contact."
+	var blocked: Variant = Territory.can_hit(state, m.cell, defender_owner, defender_minion)
+	if blocked != null:
+		return blocked
 	if defender_minion != null:
 		defender_minion.health -= power
 		m.health -= defender_minion.attack + defender_minion.bonusAttack

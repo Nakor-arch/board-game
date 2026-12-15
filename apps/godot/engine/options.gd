@@ -16,21 +16,22 @@ static func check_action(view: Dictionary, action: Dictionary) -> Variant:
 ## Cibles légales pour un serviteur de view.me : les créatures adverses et les capitales au contact (cases voisines).
 static func attack_targets(view: Dictionary, attacker_uid: int) -> Array:
 	var out: Array = []
+	var state: Dictionary = FromView.state_from_view(view)
 	var at: int = -1
-	for p in view.players:
+	for p in state.players:
 		if p.id == view.me:
 			for m in p.board:
 				if m.uid == attacker_uid:
 					at = m.cell
 	if at < 0:
 		return out
-	for p in view.players:
+	for p in state.players:
 		if p.id == view.me or not p.alive:
 			continue
-		if Board.adjacent(at, p.capital):
+		if Territory.can_hit(state, at, p, null) == null:
 			out.append({"kind": "hero", "player": p.id})
 		for m in p.board:
-			if Board.adjacent(at, m.cell):
+			if Territory.can_hit(state, at, p, m) == null:
 				out.append({"kind": "minion", "uid": m.uid})
 	return out
 
