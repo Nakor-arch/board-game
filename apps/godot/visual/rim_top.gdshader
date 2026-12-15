@@ -1,34 +1,54 @@
-// Bord de la table : le dessus de chaque barre reçoit la bande de bordure du peuple de ce côté (planche `strips`, une rangée par
-// peuple puis le neutre) ; les flancs restent en bois sombre. La bande se répète le long de la barre, son bord extérieur en haut.
+// Bord de la table : chaque barre porte la bande de bordure du peuple de ce côté (planche `strips`, une rangée par peuple puis le neutre) :
+// sur le dessus, sur la face extérieure et sur la face intérieure. Aux deux bouts des barres du haut et du bas, le dessus reçoit la pièce d'angle
+// (planche `corners`, orientée coin extérieur en haut à gauche). Les bouts des barres restent en bois sombre.
 shader_type spatial;
 
 uniform sampler2D strips : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D corners : source_color, filter_linear_mipmap, repeat_disable;
 uniform float rows = 7.0;
-uniform float row = 6.0;         // rangée de la planche pour la première moitié de la barre (coordonnée négative le long de la barre)
+uniform float row = 6.0;         // rangée pour la première moitié de la barre (coordonnée négative le long de la barre)
 uniform float row2 = 6.0;        // rangée pour la seconde moitié
 uniform float along_x = 1.0;     // 1 : barre le long de x (haut / bas), 0 : le long de z (côtés)
 uniform float outward = 1.0;     // sens du bord extérieur sur l'axe de l'épaisseur (+1 / −1)
 uniform float band = 78.0;       // épaisseur de la barre
-uniform float module = 416.0;    // longueur d'une répétition de la bande
+uniform float height = 56.0;     // hauteur de la barre
+uniform float module = 416.0;    // longueur d'une répétition de la bande sur le dessus
+uniform float inner_len = 0.0;   // demi-longueur hors angles (> 0 : la barre a des pièces d'angle à ses bouts)
 uniform float use_strips = 0.0;
 uniform vec4 side_color : source_color = vec4(0.415, 0.27, 0.157, 1.0);
 
-varying vec2 sp;
-varying float is_top;
+varying vec3 lp;
+varying vec3 ln;
 
 void vertex() {
-	sp = along_x > 0.5 ? VERTEX.xz : VERTEX.zx;
-	is_top = step(0.9, NORMAL.y);
+	lp = VERTEX;
+	ln = NORMAL;
 }
 
 void fragment() {
 	vec3 c = side_color.rgb;
-	if (is_top > 0.5 && use_strips > 0.5) {
-		float u = fract(sp.x / module);
-		float v = clamp(0.5 - outward * sp.y / band, 0.0, 1.0);
-		float r = sp.x < 0.0 ? row : row2;
-		vec2 uv = vec2(u, (r + 0.03 + 0.94 * v) / rows);
-		c = texture(strips, uv).rgb;
+	float s = along_x > 0.5 ? lp.x : lp.z;       // le long de la barre
+	float d = along_x > 0.5 ? lp.z : lp.x;       // dans l'épaisseur
+	float r = s < 0.0 ? row : row2;
+	if (use_strips > 0.5) {
+		if (ln.y > 0.9) {
+			if (inner_len > 0.0 && abs(s) > inner_len) {
+				float cu = clamp((inner_len + band - abs(s)) / band, 0.0, 1.0);
+				float cv = clamp(0.5 - outward * d / band, 0.0, 1.0);
+				c = texture(corners, vec2(0.02 + 0.96 * cu, (r + 0.02 + 0.96 * cv) / rows)).rgb;
+			} else {
+				float v = clamp(0.5 - outward * d / band, 0.0, 1.0);
+				c = texture(strips, vec2(fract(s / module), (r + 0.03 + 0.94 * v) / rows)).rgb;
+			}
+		} else if (abs(ln.y) < 0.1) {
+			// faces latérales : seulement celles qui longent la barre (normale perpendiculaire à son axe)
+			float across = along_x > 0.5 ? abs(ln.z) : abs(ln.x);
+			if (across > 0.9) {
+				float v = clamp(0.5 - lp.y / height, 0.0, 1.0);
+				float mod_f = height * 1024.0 / 192.0;
+				c = texture(strips, vec2(fract(s / mod_f), (r + 0.03 + 0.94 * v) / rows)).rgb * 0.82;
+			}
+		}
 	}
 	ALBEDO = c;
 	ROUGHNESS = 0.55;

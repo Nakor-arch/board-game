@@ -121,6 +121,7 @@ func _build_table() -> void:
 	var band: float = rim_outer - surf
 	var ry: float = 8.0 - 56.0 / 2.0   # le haut de la barre dépasse de 8 unités du dessus
 	var strips: Texture2D = Art.texture("table", "border_strips")
+	var corner_art: Texture2D = Art.texture("table", "border_corners")
 	for side in [["mine", Vector3(rim_outer * 2.0, 56.0, band), Vector3(0, ry, surf + band / 2.0), 1.0, 1.0], ["top", Vector3(rim_outer * 2.0, 56.0, band), Vector3(0, ry, -(surf + band / 2.0)), 1.0, -1.0],
 			["right", Vector3(band, 56.0, surf * 2.0), Vector3(surf + band / 2.0, ry, 0), 0.0, 1.0], ["left", Vector3(band, 56.0, surf * 2.0), Vector3(-(surf + band / 2.0), ry, 0), 0.0, -1.0]]:
 		var bar := MeshInstance3D.new()
@@ -133,11 +134,15 @@ func _build_table() -> void:
 		mat.set_shader_parameter("along_x", side[3])
 		mat.set_shader_parameter("outward", side[4])
 		mat.set_shader_parameter("band", band)
+		mat.set_shader_parameter("height", 56.0)
+		mat.set_shader_parameter("inner_len", surf if side[3] > 0.5 else 0.0)   # les barres du haut et du bas portent les pièces d'angle
 		mat.set_shader_parameter("module", band * 1024.0 / 192.0)   # la bande garde ses proportions (1024 × 192)
 		mat.set_shader_parameter("rows", float(TILE_ROWS.size() + 1))
 		mat.set_shader_parameter("row", float(TILE_ROWS.size()))
 		if strips != null:
 			mat.set_shader_parameter("strips", strips)
+			if corner_art != null:
+				mat.set_shader_parameter("corners", corner_art)
 			mat.set_shader_parameter("use_strips", 1.0)
 		bar.material_override = mat
 		rim_materials[side[0]] = mat
