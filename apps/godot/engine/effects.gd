@@ -91,7 +91,10 @@ static func remove_dead(state: Dictionary) -> void:
 			p.alive = false
 			p.hand = []
 			p.deck = []
+			for m in p.board:
+				Territory.release(state, m)
 			p.board = []
+			Territory.abandon(state, p.id)
 			state.log.append("%s est éliminé." % p.name)
 	check_end(state)
 

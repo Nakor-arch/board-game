@@ -25,6 +25,7 @@ static func run(t) -> void:
 	_turn_start(t)
 	_moves(t)
 	_attacks(t)
+	_endgame(t)
 
 
 ## Partie à 2 en étape de jeu : le joueur p0 a 10 de mana et trois Soldats en main.
@@ -396,3 +397,56 @@ static func _attacks(t) -> void:
 	var view: Dictionary = View.view_for(s1, "p0")
 	var opts: Array = Options.attack_targets(view, m.uid)
 	t.ok(opts.size() == 1 and opts[0].kind == "minion" and opts[0].uid == foe.uid, "options : la seule cible légale est la créature au contact")
+
+
+static func _endgame(t) -> void:
+	# capitale à 0 PV : éliminé, créatures disparues, cases neutres, dernier en vie gagne
+	var r: Array = _combat_state()
+	var s: Dictionary = r[0]
+	var cap1: int = s.players[1].capital
+	var spot: int = _free_neighbors(s, cap1)[0]
+	_own(s, spot, "terraformed", "p1")
+	var guard: Dictionary = Effects.summon_minion(s, s.players[1], "recrue", spot)
+	_own(s, Board.neighbors(spot)[0] if s.cells[Board.neighbors(spot)[0]].kind == "neutral" else _free_neighbors(s, cap1)[1], "terraformed", "p1")
+	var raid_cell: int = -1
+	for n in Board.neighbors(cap1):
+		if n != spot and s.cells[n].kind == "neutral" and s.cells[n].uid == 0:
+			raid_cell = n
+			break
+	_own(s, raid_cell, "terraformed", "p0")
+	var raider: Dictionary = Effects.summon_minion(s, s.players[0], "geant", raid_cell)
+	raider.exhausted = false
+	s.players[1].hp = 5
+	var f: Dictionary = _hit(s, raider.uid, {"kind": "hero", "player": "p1"})
+	t.ok(f.ok and not f.state.players[1].alive, "capitale à 0 PV : le joueur est éliminé")
+	t.ok(f.state.players[1].board.is_empty(), "ses créatures disparaissent")
+	var left: int = 0
+	for c in f.state.cells:
+		if c.owner == "p1":
+			left += 1
+	t.ok(left == 0 and f.state.cells[cap1].kind == "neutral", "ses cases, capitale comprise, deviennent neutres")
+	t.ok(f.state.cells[spot].uid == 0, "la case de sa créature est libérée")
+	t.ok(f.state.finished and f.state.winner == "p0", "dernier joueur en vie : victoire")
+	# à 3 joueurs, la partie continue après une élimination
+	var s3: Dictionary = _new(3)
+	s3.phase = "combat"
+	s3.current = 0
+	s3.players[2].hp = 0
+	Effects.remove_dead(s3)
+	t.ok(not s3.finished and not s3.players[2].alive, "à 3 joueurs, l'élimination d'un seul ne termine pas la partie")
+	# limite de tours : le plus grand territoire gagne, à égalité les PV de capitale
+	var lim: Dictionary = _new(2)
+	lim.round = 20
+	lim.current = 1
+	lim.phase = "combat"
+	_own(lim, _free_neighbors(lim, lim.players[0].capital)[0], "terraformed", "p0")
+	var res: Dictionary = Actions.apply_action(lim, {"type": "nextStep", "player": "p1"})
+	t.ok(res.ok and res.state.finished and res.state.winner == "p0", "limite de tours : le plus grand territoire l'emporte")
+	var lim2: Dictionary = _new(2)
+	lim2.round = 20
+	lim2.current = 1
+	lim2.phase = "combat"
+	lim2.players[1].hp = 10
+	lim2.players[0].hp = 12
+	var res2: Dictionary = Actions.apply_action(lim2, {"type": "nextStep", "player": "p1"})
+	t.ok(res2.ok and res2.state.winner == "p0", "limite de tours : à égalité de territoire, les PV de capitale")

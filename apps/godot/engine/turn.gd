@@ -34,10 +34,12 @@ static func _finish_by_limit(state: Dictionary) -> void:
 				return i
 		return -1
 	alive = Util.stable_sort(alive, func(a, b):
+		var ta: int = Territory.count(state, a.id)
+		var tb: int = Territory.count(state, b.id)
+		if tb != ta:
+			return tb - ta
 		if b.hp != a.hp:
 			return b.hp - a.hp
-		if b.board.size() != a.board.size():
-			return b.board.size() - a.board.size()
 		return index_of.call(a) - index_of.call(b))
 	state.finished = true
 	state.winner = alive[0].id if alive.size() > 0 else null

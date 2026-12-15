@@ -203,3 +203,12 @@ static func release(state: Dictionary, m: Dictionary) -> void:
 		if c.kind == "terraforming":
 			c.kind = "neutral"
 			c.owner = ""
+
+
+## Un joueur est éliminé : toutes ses cases (capitale comprise) deviennent neutres, puis les cases isolées sont revues.
+static func abandon(state: Dictionary, player_id: String) -> void:
+	for c in state.cells:
+		if c.owner == player_id:
+			c.kind = "neutral"
+			c.owner = ""
+	settle_isolated(state)
