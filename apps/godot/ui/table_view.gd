@@ -57,8 +57,7 @@ func set_layout(zone: Rect2) -> void:
 
 ## Point de la toile (fraction 0..1 de son côté, centre 0,5) → pixel de la zone, sur la table inclinée.
 func _project_canvas(f: Vector2) -> Vector2:
-	var k: float = TableScene.RIM_W / float(Sectors.TABLE.rim_outer) * float(Sectors.TABLE.canvas)
-	return scene.project(Vector3((f.x - 0.5) * k, 0.0, (f.y - 0.5) * k))
+	return scene.project(scene.canvas_to_world(f))
 
 
 func _process(_delta: float) -> void:

@@ -1,8 +1,10 @@
-## Secteurs de la table carrée et grille hexagonale sur laquelle se posent les serviteurs. Angles en degrés, 0° = haut, sens horaire.
+## Secteurs de la table hexagonale et grille hexagonale sur laquelle se posent les serviteurs. Angles en degrés, 0° = haut, sens horaire.
 extends RefCounted
 
-## Toile 2048 px ; le bord extérieur de la table est à 978 du centre, le dessus à 900 (demi-côtés d'un carré).
-const TABLE := {"canvas": 2048, "rim_outer": 978, "surface": 900}
+## Toile 2048 px ; la table est un hexagone régulier (sommets à gauche et à droite) : le bord extérieur est à 1000 du centre, le dessus à 920 (rayons des sommets).
+const TABLE := {"canvas": 2048, "rim_outer": 1000, "surface": 920}
+## Plateau : un hexagone de cases de ce rayon (4 → 61 cases).
+const BOARD_RADIUS := 4
 
 
 ## Moi toujours en bas ; adversaires : 2 joueurs → haut ; 3 → gauche et droite ; 4 → gauche, haut, droite.
@@ -24,11 +26,10 @@ static func minion_size(_n: int) -> Vector2:
 
 ## Bande, en haut de la zone de la table, laissée à l'avatar du joueur d'en face (la table commence dessous).
 const TOP_STRIP := 72.0
-## Mise en page de référence : demi-côté du bord de la table = 238 (voir `TableScene.REF_RIM`) ; le dessus fait 900/978 de cela.
-const REF_CANVAS := 498.3
+## Mise en page de référence : rayon du bord de la table = 313 (voir `TableScene.REF_RIM`) ; le dessus fait 920/1000 de cela.
 ## Du haut d'un emplacement de serviteur jusqu'à ses pieds (pixels de référence du nœud).
 const FOOT := 30.0
-## Grille hexagonale (pointes en haut) : largeur d'une case, en pixels de référence ; environ 7 cases de large et 7 de haut sur le dessus.
+## Grille hexagonale (pointes en haut) : largeur d'une case, en pixels de référence ; le plateau fait 9 cases de large au plus.
 const HEX_W := 60.0
 const HEX_ROW := HEX_W * 0.8660254   # distance entre deux rangées
 ## Une case est écartée si elle touche presque la frontière de secteur ou le centre (aucun joueur n'y est chez lui).
@@ -36,24 +37,19 @@ const WEDGE_MARGIN := 5.0
 const CENTER_HOLE := 36.0
 
 
-## Demi-côté du dessus de la table, en pixels de référence.
+## Rayon (du centre à un sommet) du dessus de la table, en pixels de référence.
 static func surface_half() -> float:
-	return float(TABLE.surface) / float(TABLE.rim_outer) * 238.0
+	return float(TABLE.surface) / float(TABLE.rim_outer) * 313.0
 
 
-## Centres des cases de la grille dont le centre est sur le dessus (celles du bord peuvent être coupées) (pixels de référence, centre de la table en 0,0).
+## Centres des cases du plateau hexagonal (pixels de référence, centre de la table en 0,0), rangée par rangée.
 static func grid() -> Array:
 	var out: Array = []
-	var half: float = surface_half()
-	var jmax: int = int(floor(half / HEX_ROW))   # rangées dont le centre est sur le dessus : celles du bord sont coupées par la table
-	for j in range(-jmax, jmax + 1):
-		var off: float = HEX_W / 2.0 if (j % 2 != 0) else 0.0
-		var y: float = j * HEX_ROW
-		var imax: int = int(ceil(half / HEX_W)) + 1
-		for i in range(-imax, imax + 1):
-			var x: float = i * HEX_W + off
-			if absf(x) <= half + 0.01:
-				out.append(Vector2(x, y))
+	for j in range(-BOARD_RADIUS, BOARD_RADIUS + 1):
+		var n: int = 2 * BOARD_RADIUS + 1 - absi(j)
+		var x0: float = -(n - 1) * HEX_W / 2.0
+		for i in n:
+			out.append(Vector2(x0 + i * HEX_W, j * HEX_ROW))
 	return out
 
 

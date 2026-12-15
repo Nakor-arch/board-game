@@ -39,7 +39,7 @@ static func for_sector(people: String, sec: Dictionary, density: float = 1.0) ->
 		var r: Array = Rng.next_random(state[0])
 		state[0] = r[1]
 		return lo + r[0] * (hi - lo)
-	var radius: float = float(Sectors.TABLE.surface) / float(Sectors.TABLE.canvas) * 100.0
+	var radius: float = 900.0 / float(Sectors.TABLE.canvas) * 100.0   # étendue des particules (en % de la toile), indépendante de la forme de la table
 	var out: Array = []
 	for _i in n:
 		var theta: float = (sec.start + rnd.call(0.1, 0.9) * sec.width) * PI / 180.0

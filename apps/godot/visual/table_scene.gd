@@ -2,8 +2,8 @@
 ## secteurs de peuple (shader sur le dessus) et figurines des serviteurs posées sur la table.
 ##
 ## Vue « assis à la table » : la caméra est basse (inclinée de `TILT_DEG` par rapport à la verticale), en perspective ;
-## la table est une ellipse, le joueur d'en face est au fond. Unité du monde : le bord de la table a pour rayon `RIM_W`.
-## La mise en page de `Sectors` (en « pixels de référence », table de 238 de rayon) se convertit par `ref_to_world`.
+## la table est un hexagone vu en perspective, le joueur d'en face est au fond ; on peut la faire tourner (`set_spin`). Unité du monde : le bord de la table a pour rayon `RIM_W`.
+## La mise en page de `Sectors` (en « pixels de référence », table de 313 de rayon) se convertit par `ref_to_world`.
 ## La projection écran ↔ table est calculée ici, sans passer par la caméra : elle est testable sans rendu.
 extends SubViewportContainer
 
@@ -18,8 +18,8 @@ const RIM_SHADER = preload("res://visual/rim_top.gdshader")
 const TILT_DEG := 60.0          # inclinaison de la caméra par rapport à la verticale (90° = à hauteur de table)
 const DIST_RATIO := 2.6         # distance de la caméra au centre de la table, en rayons du bord : la force de la perspective
 const RIM_W := 1000.0           # rayon du bord de la table dans le monde
-const REF_RIM := 238.0          # rayon du bord dans la mise en page de référence (`Sectors`)
-const NODE_K := 3.2             # unités du monde par pixel d'un nœud de serviteur (au pied de son emplacement)
+const REF_RIM := 313.0          # rayon du bord (centre → sommet de l'hexagone) dans la mise en page de référence (`Sectors`)
+const NODE_K := 2.6             # unités du monde par pixel d'un nœud de serviteur (au pied de son emplacement)
 const FIGURE_SCALE := 34.0 * NODE_K   # unités du monde par unité de figurine (≈ 1,6 unité de haut)
 const CANVAS := 2048.0          # unités « toile » du dessus (voir Sectors.TABLE)
 const TOP_THICKNESS := 70.0     # épaisseur du plateau, en unités toile
@@ -31,7 +31,8 @@ var vp: SubViewport
 var cam: Camera3D
 var table: Node3D
 var top_material: ShaderMaterial
-var rim_materials: Dictionary = {}   # côté ("mine", "top", "left", "right") -> matériau de la barre
+var rim_materials: Dictionary = {}   # côté (0..5, voir `edge_bearing`) -> matériau de la barre
+var spin_deg: float = 0.0                    # rotation de la table autour de la verticale (degrés)
 var sun: DirectionalLight3D
 var tilt_deg: float = TILT_DEG
 var view_size: Vector2 = Vector2(1280, 720)
@@ -99,15 +100,69 @@ func _std(c: Color, rough: float, metal: float = 0.0) -> StandardMaterial3D:
 	return m
 
 
+## Polyèdre convexe : `faces` = listes d'indices de points ; normales vers l'extérieur, faces horaires vues de l'extérieur.
+static func _poly(points: Array, faces: Array) -> ArrayMesh:
+	var centre := Vector3.ZERO
+	for p in points:
+		centre += p
+	centre /= float(points.size())
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for f in faces:
+		var p0: Vector3 = points[f[0]]
+		var n: Vector3 = (points[f[1]] - p0).cross(points[f[2]] - p0).normalized()
+		var mid := Vector3.ZERO
+		for i in f:
+			mid += points[i]
+		mid /= float(f.size())
+		if n.dot(mid - centre) < 0.0:
+			n = -n
+		for i in range(1, f.size() - 1):
+			var tri: Array = [points[f[0]], points[f[i]], points[f[i + 1]]]
+			if (tri[1] - tri[0]).cross(tri[2] - tri[0]).dot(n) > 0.0:
+				tri = [tri[0], tri[2], tri[1]]
+			for v in tri:
+				st.set_normal(n)
+				st.add_vertex(v)
+	return st.commit()
+
+
+## Prisme hexagonal régulier (sommets sur l'axe x), de rayon `radius`, de y0 à y1.
+static func hex_prism(radius: float, y0: float, y1: float) -> ArrayMesh:
+	var pts: Array = []
+	for y in [y0, y1]:
+		for k in 6:
+			var a: float = deg_to_rad(60.0 * k)
+			pts.append(Vector3(radius * cos(a), y, radius * sin(a)))
+	var faces: Array = [[0, 1, 2, 3, 4, 5], [6, 7, 8, 9, 10, 11]]
+	for k in 6:
+		faces.append([k, (k + 1) % 6, 6 + (k + 1) % 6, 6 + k])
+	return _poly(pts, faces)
+
+
+## Barre d'un côté du bord : trapèze (longueur intérieure `l_in`, extérieure `l_out`, épaisseur `band`, hauteur `h`), côté extérieur vers +z.
+static func rim_bar(l_in: float, l_out: float, band: float, h: float) -> ArrayMesh:
+	var pts: Array = []
+	for y in [-h / 2.0, h / 2.0]:
+		pts.append(Vector3(-l_in / 2.0, y, -band / 2.0))
+		pts.append(Vector3(l_in / 2.0, y, -band / 2.0))
+		pts.append(Vector3(l_out / 2.0, y, band / 2.0))
+		pts.append(Vector3(-l_out / 2.0, y, band / 2.0))
+	var faces: Array = [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]]
+	return _poly(pts, faces)
+
+
+## Cap (degrés, 0° = haut de l'écran, sens horaire, avant rotation de la table) du milieu du côté `k` de l'hexagone.
+static func edge_bearing(k: int) -> float:
+	return fposmod(120.0 + 60.0 * k, 360.0)
+
+
 func _build_table() -> void:
 	var rim_outer: float = float(Sectors.TABLE.rim_outer)
 	var surf: float = float(Sectors.TABLE.surface)
 	# dessus : le bois marqueté de l'illustration, projeté à plat ; la grille hexagonale et les secteurs de peuple s'y dessinent
 	var top := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(surf * 2.0, TOP_THICKNESS, surf * 2.0)
-	top.mesh = box
-	top.position = Vector3(0, -TOP_THICKNESS / 2.0, 0)
+	top.mesh = hex_prism(surf, -TOP_THICKNESS, 0.0)
 	top_material = ShaderMaterial.new()
 	top_material.shader = SECTOR_SHADER
 	var wood: Texture2D = Art.texture("table", "surface")
@@ -120,46 +175,40 @@ func _build_table() -> void:
 		top_material.set_shader_parameter("use_tiles", 1.0)
 	top.material_override = top_material
 	table.add_child(top)
-	# bord : quatre barres de bois sombre qui dépassent un peu du dessus
-	var band: float = rim_outer - surf
-	var ry: float = 8.0 - 56.0 / 2.0   # le haut de la barre dépasse de 8 unités du dessus
+	# bord : six barres de bois sombre (une par côté de l'hexagone) qui dépassent un peu du dessus
+	var h: float = 56.0
+	var ry: float = 8.0 - h / 2.0   # le haut de la barre dépasse de 8 unités du dessus
+	var a_in: float = surf * 0.8660254
+	var a_out: float = rim_outer * 0.8660254
+	var band: float = a_out - a_in
 	var strips: Texture2D = Art.texture("table", "border_strips")
-	var corner_art: Texture2D = Art.texture("table", "border_corners")
-	var pair_art: Texture2D = Art.texture("table", "border_pairs")
-	for side in [["mine", Vector3(rim_outer * 2.0, 56.0, band), Vector3(0, ry, surf + band / 2.0), 1.0, 1.0], ["top", Vector3(rim_outer * 2.0, 56.0, band), Vector3(0, ry, -(surf + band / 2.0)), 1.0, -1.0],
-			["right", Vector3(band, 56.0, surf * 2.0), Vector3(surf + band / 2.0, ry, 0), 0.0, 1.0], ["left", Vector3(band, 56.0, surf * 2.0), Vector3(-(surf + band / 2.0), ry, 0), 0.0, -1.0]]:
+	for k in 6:
+		var phi: float = deg_to_rad(30.0 + 60.0 * k)   # direction du milieu du côté dans le plan (x, z)
 		var bar := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = side[1]
-		bar.mesh = bm
-		bar.position = side[2]
+		bar.mesh = rim_bar(a_in * 1.1547005, a_out * 1.1547005, band, h)
+		var mid: float = (a_in + a_out) / 2.0
+		bar.position = Vector3(mid * cos(phi), ry, mid * sin(phi))
+		bar.rotation.y = PI / 2.0 - phi   # l'extérieur de la barre (+z local) regarde vers l'extérieur de la table
 		var mat := ShaderMaterial.new()
 		mat.shader = RIM_SHADER
-		mat.set_shader_parameter("along_x", side[3])
-		mat.set_shader_parameter("outward", side[4])
+		mat.set_shader_parameter("along_x", 1.0)
+		mat.set_shader_parameter("outward", 1.0)
 		mat.set_shader_parameter("band", band)
-		mat.set_shader_parameter("height", 56.0)
-		mat.set_shader_parameter("inner_len", surf if side[3] > 0.5 else 0.0)   # les barres du haut et du bas portent les pièces d'angle
+		mat.set_shader_parameter("height", h)
+		mat.set_shader_parameter("inner_len", 0.0)
 		mat.set_shader_parameter("module", band * 1024.0 / 192.0)   # la bande garde ses proportions (1024 × 192)
 		mat.set_shader_parameter("rows", float(TILE_ROWS.size() + 1))
 		mat.set_shader_parameter("row", float(TILE_ROWS.size()))
+		mat.set_shader_parameter("row2", float(TILE_ROWS.size()))
 		if strips != null:
 			mat.set_shader_parameter("strips", strips)
-			if pair_art != null:
-				mat.set_shader_parameter("pairs", pair_art)
-				mat.set_shader_parameter("use_pairs", 1.0)
-			if corner_art != null:
-				mat.set_shader_parameter("corners", corner_art)
 			mat.set_shader_parameter("use_strips", 1.0)
 		bar.material_override = mat
-		rim_materials[side[0]] = mat
+		rim_materials[k] = mat
 		table.add_child(bar)
 	# tranche du plateau, jupe et pied
 	var apron := MeshInstance3D.new()
-	var ab := BoxMesh.new()
-	ab.size = Vector3((rim_outer - 4.0) * 2.0, TOP_THICKNESS + 40.0, (rim_outer - 4.0) * 2.0)
-	apron.mesh = ab
-	apron.position = Vector3(0, -(TOP_THICKNESS + 40.0) / 2.0 - 6.0, 0)
+	apron.mesh = hex_prism(rim_outer - 4.0, -(TOP_THICKNESS + 40.0) - 6.0, -6.0)
 	apron.material_override = _std(Color("#4b2f1a"), 0.5)
 	table.add_child(apron)
 	var foot := MeshInstance3D.new()
@@ -214,10 +263,33 @@ func cam_position() -> Vector3:
 	return b.z * dist() - b.x * (off.x / s0) + b.y * (off.y / s0)
 
 
-## Convertit un point de la mise en page de référence (relatif au centre de la table, y vers le bas) en point du monde.
-static func ref_to_world(v: Vector2) -> Vector3:
+## Convertit un point de la mise en page de référence (relatif au centre de la table, y vers le bas) en point du monde (table tournée).
+func ref_to_world(v: Vector2) -> Vector3:
 	var u: float = RIM_W / REF_RIM
-	return Vector3(v.x * u, 0.0, v.y * u)
+	return Basis(Vector3.UP, deg_to_rad(spin_deg)) * Vector3(v.x * u, 0.0, v.y * u)
+
+
+## Inverse de `ref_to_world` : point du monde (sur la table) → pixels de référence.
+func world_to_ref(w: Vector3) -> Vector2:
+	var l: Vector3 = Basis(Vector3.UP, -deg_to_rad(spin_deg)) * w
+	var u: float = RIM_W / REF_RIM
+	return Vector2(l.x / u, l.z / u)
+
+
+## Point de la toile du dessus (fraction 0..1 de son côté, centre 0,5) → point du monde.
+func canvas_to_world(f: Vector2) -> Vector3:
+	var k: float = RIM_W / float(Sectors.TABLE.rim_outer) * CANVAS
+	return Basis(Vector3.UP, deg_to_rad(spin_deg)) * Vector3((f.x - 0.5) * k, 0.0, (f.y - 0.5) * k)
+
+
+## Tourne la table autour de la verticale (degrés) ; les figurines et héros suivent.
+func set_spin(deg: float) -> void:
+	spin_deg = fposmod(deg + 180.0, 360.0) - 180.0
+	table.rotation.y = deg_to_rad(spin_deg)
+	for id in heroes:
+		_place_hero(heroes[id])
+	for uid in figures:
+		_place(figures[uid])
 
 
 ## Pixels de la vue par unité du monde, à l'endroit du point `world` (la perspective rapetisse le fond de la table).
@@ -226,14 +298,16 @@ func screen_scale_at(world: Vector3) -> float:
 	return focal_px() / -rel.z
 
 
-func _rim_points(height: float) -> Array:   # contour carré du bord, 16 points par côté
+func _rim_points(height: float) -> Array:   # contour hexagonal du bord (sans rotation), 8 points par côté
 	var pts: Array = []
-	for i in 16:
-		var t: float = -RIM_W + 2.0 * RIM_W * i / 16.0
-		pts.append(Vector3(t, height, RIM_W))
-		pts.append(Vector3(RIM_W, height, -t))
-		pts.append(Vector3(-t, height, -RIM_W))
-		pts.append(Vector3(-RIM_W, height, t))
+	for k in 6:
+		var a0: float = deg_to_rad(60.0 * k)
+		var a1: float = deg_to_rad(60.0 * (k + 1))
+		var p0 := Vector3(cos(a0), 0.0, sin(a0)) * RIM_W
+		var p1 := Vector3(cos(a1), 0.0, sin(a1)) * RIM_W
+		for i in 8:
+			var p: Vector3 = p0.lerp(p1, i / 8.0)
+			pts.append(Vector3(p.x, height, p.z))
 	return pts
 
 
@@ -300,34 +374,21 @@ func set_sectors(entries: Array) -> void:
 	_push_borders(entries)
 
 
-## Chaque côté de la table prend la bande de bordure du peuple dont le secteur couvre son milieu ; si aucun ne le couvre (le milieu tombe
-## à la frontière de deux secteurs, ex. les côtés d'une partie à 2), chaque moitié du côté prend la bande du peuple dont le secteur la couvre
-## (le neutre s'il n'y en a pas). `rows_for_sides` : côté -> [rangée de la première moitié, rangée de la seconde].
+## Chaque côté de l'hexagone prend la bande de bordure du peuple dont le secteur couvre son milieu ; le neutre si aucun ne le couvre
+## (le milieu tombe à la frontière de deux secteurs). `rows_for_sides` : côté (0..5) -> rangée de la planche de bandes.
 func _push_borders(entries: Array) -> void:
 	var rows: Dictionary = rows_for_sides(entries)
 	for side in rows:
 		if rim_materials.has(side):
-			rim_materials[side].set_shader_parameter("row", float(rows[side][0]))
-			rim_materials[side].set_shader_parameter("row2", float(rows[side][1]))
-	# équerres d'angle : le bras vertical vient de la barre voisine (côté de l'écran : le fond avec la barre du haut, le devant avec la barre « mine »)
-	if rim_materials.has("top") and rim_materials.has("mine"):
-		rim_materials["top"].set_shader_parameter("corner_a_neg", float(rows["left"][0]))
-		rim_materials["top"].set_shader_parameter("corner_a_pos", float(rows["right"][0]))
-		rim_materials["mine"].set_shader_parameter("corner_a_neg", float(rows["left"][1]))
-		rim_materials["mine"].set_shader_parameter("corner_a_pos", float(rows["right"][1]))
+			rim_materials[side].set_shader_parameter("row", float(rows[side]))
+			rim_materials[side].set_shader_parameter("row2", float(rows[side]))
 
 
 static func rows_for_sides(entries: Array) -> Dictionary:
-	# milieu du côté et milieux de ses deux moitiés (la première = coordonnée négative le long de la barre : gauche, ou haut de l'écran)
-	var pts: Dictionary = {"top": [Vector2(0, -1), Vector2(-0.5, -1), Vector2(0.5, -1)], "mine": [Vector2(0, 1), Vector2(-0.5, 1), Vector2(0.5, 1)],
-			"left": [Vector2(-1, 0), Vector2(-1, -0.5), Vector2(-1, 0.5)], "right": [Vector2(1, 0), Vector2(1, -0.5), Vector2(1, 0.5)]}
 	var out: Dictionary = {}
-	for side in pts:
-		var whole: int = _row_at(entries, pts[side][0])
-		if whole < TILE_ROWS.size():
-			out[side] = [whole, whole]
-		else:
-			out[side] = [_row_at(entries, pts[side][1]), _row_at(entries, pts[side][2])]
+	for k in 6:
+		var b: float = deg_to_rad(edge_bearing(k))
+		out[k] = _row_at(entries, Vector2(sin(b), -cos(b)))
 	return out
 
 
@@ -348,9 +409,15 @@ func set_hover(px: Variant) -> void:
 		return
 	var w: Vector3 = plane_point(px)
 	var k: float = RIM_W / float(Sectors.TABLE.rim_outer)
-	var half: float = float(Sectors.TABLE.surface) * k
-	top_material.set_shader_parameter("hover", Vector2(w.x, w.z) / k)
-	top_material.set_shader_parameter("hover_on", 1.0 if absf(w.x) <= half and absf(w.z) <= half else 0.0)
+	var l: Vector3 = Basis(Vector3.UP, -deg_to_rad(spin_deg)) * w
+	var inside: bool = _hexd(Vector2(l.x, l.z)) <= float(Sectors.TABLE.surface) * k * 0.8660254
+	top_material.set_shader_parameter("hover", Vector2(l.x, l.z) / k)
+	top_material.set_shader_parameter("hover_on", 1.0 if inside else 0.0)
+
+
+## Distance hexagonale au centre : vaut l'apothème sur le bord de l'hexagone (sommets sur l'axe x).
+static func _hexd(p: Vector2) -> float:
+	return maxf(absf(p.y), absf(p.x) * 0.8660254 + absf(p.y) * 0.5)
 
 
 # --- cases du mode territoire ---------------------------------------------------------------
@@ -401,9 +468,7 @@ func set_pulse(t: float) -> void:
 
 ## Case de `Board` sous le pixel `px` de la vue, ou -1 s'il n'y en a pas.
 func cell_at(px: Vector2) -> int:
-	var w: Vector3 = plane_point(px)
-	var u: float = RIM_W / REF_RIM
-	var ref := Vector2(w.x / u, w.z / u)
+	var ref: Vector2 = world_to_ref(plane_point(px))
 	var best: int = -1
 	var best_d: float = Sectors.HEX_W * 0.58
 	for i in Board.count():
@@ -460,15 +525,20 @@ func set_heroes(items: Array) -> void:
 			vp.add_child(holder)
 			h = {"holder": holder, "people": it.people}
 			heroes[it.id] = h
-		var w: Vector3 = ref_to_world(it.ref)
-		h.holder.position = w
-		h.holder.scale = Vector3.ONE * FIGURE_SCALE
-		if Vector2(w.x, w.z).length() > 1.0:   # il regarde le centre de la table
-			h.holder.rotation.y = atan2(-w.x, -w.z)
+		h.ref = it.ref
+		_place_hero(h)
 	for id in heroes.keys():
 		if not seen.has(id):
 			heroes[id].holder.free()
 			heroes.erase(id)
+
+
+func _place_hero(h: Dictionary) -> void:
+	var w: Vector3 = ref_to_world(h.ref)
+	h.holder.position = w
+	h.holder.scale = Vector3.ONE * FIGURE_SCALE
+	if Vector2(w.x, w.z).length() > 1.0:   # il regarde le centre de la table
+		h.holder.rotation.y = atan2(-w.x, -w.z)
 
 
 func _make_figure(it: Dictionary) -> Dictionary:

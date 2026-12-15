@@ -33,6 +33,8 @@ var session
 var head_label: Label
 var error_label: Label
 var log_button: Button
+var recenter_button: Button
+var _spin_drag: Dictionary = {}   # glisser pour tourner la table : {last (écran), start, active, touch}
 var log_panel: PanelContainer
 var log_label: Label
 var zones: Dictionary = {}      # position -> {root, seat, board}
@@ -104,6 +106,13 @@ func _init() -> void:
 	log_button.toggle_mode = true
 	log_button.toggled.connect(func(on: bool) -> void: log_panel.visible = on)
 	head.add_child(log_button)
+	recenter_button = Button.new()
+	recenter_button.text = "Recentrer"
+	recenter_button.tooltip_text = "Remet votre côté de la table en bas"
+	recenter_button.visible = false
+	recenter_button.pressed.connect(func() -> void: set_spin(0.0))
+	head.add_child(recenter_button)
+	head.move_child(recenter_button, log_button.get_index())
 
 	# zone de la table : la table ronde, entière, et sur elle les plateaux ; avatars autour (placés par `_layout_table`)
 	table_zone = Control.new()
@@ -337,6 +346,49 @@ func _notification(what: int) -> void:
 			apply_safe()
 
 
+## Tourne la table (degrés) et replace serviteurs, héros et avatars.
+func set_spin(deg: float) -> void:
+	var sc = table_view.scene
+	sc.set_spin(deg)
+	recenter_button.visible = absf(sc.spin_deg) > 0.5
+	_layout_table()
+
+
+## Faire tourner la table : bouton droit ou du milieu enfoncé (souris), ou glissement d'un doigt (tactile) sur la zone de la table.
+## La table suit le pointeur : l'angle est celui du point de la table sous le pointeur, vu du centre.
+func _input(e: InputEvent) -> void:
+	if session == null or table_view == null or not is_visible_in_tree():
+		return
+	if e is InputEventMouseButton:
+		var rotating_button: bool = e.button_index == MOUSE_BUTTON_RIGHT or e.button_index == MOUSE_BUTTON_MIDDLE
+		var touch_drag: bool = e.button_index == MOUSE_BUTTON_LEFT and Click.is_touch_event(e)
+		if not (rotating_button or touch_drag):
+			return
+		if e.pressed:
+			if table_zone.get_global_rect().has_point(e.global_position):
+				_spin_drag = {"last": e.global_position, "start": e.global_position, "active": rotating_button, "touch": touch_drag}
+		else:
+			var was: bool = _spin_drag.get("active", false)
+			_spin_drag = {}
+			if was and rotating_button:
+				get_viewport().set_input_as_handled()
+	elif e is InputEventMouseMotion and not _spin_drag.is_empty():
+		var at: Vector2 = e.global_position
+		if not _spin_drag.active:
+			if at.distance_to(_spin_drag.start) < Click.MOVE_LIMIT:
+				return
+			_spin_drag.active = true
+			_spin_drag.last = at
+		var sc = table_view.scene
+		var origin: Vector2 = world.global_position + table_view.area.position
+		var a: Vector3 = sc.plane_point(_spin_drag.last - origin)
+		var b: Vector3 = sc.plane_point(at - origin)
+		_spin_drag.last = at
+		var turn: float = atan2(b.x, b.z) - atan2(a.x, a.z)   # angle du pointeur autour du centre, vu du dessus
+		set_spin(sc.spin_deg + rad_to_deg(turn))
+		get_viewport().set_input_as_handled()
+
+
 ## Place la table dans sa zone, puis les serviteurs sur la table (un secteur par joueur, en perspective) et les avatars autour.
 func _layout_table() -> void:
 	var r: Rect2 = table_zone.get_global_rect()
@@ -362,18 +414,19 @@ func _layout_table() -> void:
 		if pos == "mine":
 			continue
 		var seat: Control = zones[pos].seat
-		var mid: Vector2 = sc.project(sc.ref_to_world(Sectors.anchor(pos, n)))
+		var cap: int = int(boards[pos][1].get("capital", -1))
+		var mid: Vector2 = sc.project(sc.ref_to_world(Board.center(cap) if cap >= 0 else Sectors.anchor(pos, n)))   # l'avatar suit la capitale du joueur
 		var sz: Vector2 = seat.get_combined_minimum_size()
 		seat.size = sz
 		var box: Rect2 = sc.rim_box
+		var centre: Vector2 = box.get_center()
 		var y: float = clampf(mid.y - sz.y / 2.0, 0.0, maxf(0.0, table_zone.size.y - sz.y))
-		match pos:
-			"top":
-				seat.position = Vector2(box.get_center().x - sz.x / 2.0, 0.0)
-			"left":
-				seat.position = Vector2(maxf(0.0, box.position.x - sz.x - 6.0), y)
-			_:
-				seat.position = Vector2(minf(table_zone.size.x - sz.x, box.end.x + 6.0), y)
+		if mid.y < box.position.y + box.size.y * 0.4 and absf(mid.x - centre.x) < box.size.x * 0.28:   # au fond de la table : au-dessus
+			seat.position = Vector2(clampf(mid.x - sz.x / 2.0, 0.0, maxf(0.0, table_zone.size.x - sz.x)), 0.0)
+		elif mid.x < centre.x:
+			seat.position = Vector2(maxf(0.0, box.position.x - sz.x - 6.0), y)
+		else:
+			seat.position = Vector2(minf(table_zone.size.x - sz.x, box.end.x + 6.0), y)
 
 
 ## Pose les nœuds de serviteurs d'un plateau sur leurs emplacements (pieds sur la table), à l'échelle de la perspective ;

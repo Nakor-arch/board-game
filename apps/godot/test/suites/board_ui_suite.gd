@@ -57,7 +57,56 @@ static func run(t) -> void:
 	await _stats(t)
 	await _heroes(t)
 	await _under_figure(t)
+	await _spin(t)
 	_autoplay(t)
+
+
+static func _spin(t) -> void:
+	var r: Array = await _screen(t, _state())
+	var g = r[0]
+	var sc = g.table_view.scene
+	t.ok(Board.count() == 61, "plateau hexagonal de rayon 4 : 61 cases")
+	# toutes les cases sont sur le dessus hexagonal de la table
+	var inside: bool = true
+	for i in Board.count():
+		inside = inside and sc._hexd(Board.center(i)) <= sc.REF_RIM * 0.92 * 0.8660254
+	t.ok(inside, "toutes les cases sont sur le dessus hexagonal")
+	var rows: Dictionary = TableScene.rows_for_sides([])
+	t.ok(rows.size() == 6, "un bord par côté de l'hexagone")
+	# rotation : aller-retour référence <-> monde, case sous un pixel, recentrage
+	var cell: int = Board.count() - 3
+	var before: Vector2 = sc.project(sc.ref_to_world(Board.center(cell)))
+	g.set_spin(50.0)
+	t.ok(absf(sc.spin_deg - 50.0) < 0.01 and g.recenter_button.visible, "la table tourne et le bouton « Recentrer » apparaît")
+	var after: Vector2 = sc.project(sc.ref_to_world(Board.center(cell)))
+	t.ok(before.distance_to(after) > 20.0, "la case change de place à l'écran")
+	t.ok(sc.world_to_ref(sc.ref_to_world(Board.center(cell))).distance_to(Board.center(cell)) < 0.01, "monde ↔ référence : aller-retour")
+	t.ok(sc.cell_at(after) == cell, "la case sous le pointeur reste la bonne après rotation")
+	t.ok(g._cell_under(_screen_point(g, cell)) == cell, "clic sur la case après rotation")
+	g.set_spin(0.0)
+	t.ok(not g.recenter_button.visible and sc.project(sc.ref_to_world(Board.center(cell))).distance_to(before) < 0.5, "recentrer ramène la table")
+	# glisser avec le bouton droit : la table suit le pointeur
+	var o: Vector2 = g.world.global_position + g.table_view.area.position
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_RIGHT
+	press.pressed = true
+	press.global_position = o + after
+	g._input(press)
+	var move := InputEventMouseMotion.new()
+	move.global_position = o + before
+	g._input(move)
+	t.ok(absf(sc.spin_deg) > 5.0, "glisser avec le bouton droit fait tourner la table")
+	var rel := InputEventMouseButton.new()
+	rel.button_index = MOUSE_BUTTON_RIGHT
+	rel.pressed = false
+	g._input(rel)
+	var spun: float = sc.spin_deg
+	var move2 := InputEventMouseMotion.new()
+	move2.global_position = o + after
+	g._input(move2)
+	t.ok(sc.spin_deg == spun, "relâché : le mouvement ne tourne plus")
+	g.queue_free()
+	await _frames(t)
 
 
 static func _cells(t) -> void:

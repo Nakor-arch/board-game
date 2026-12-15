@@ -1,4 +1,4 @@
-// Dessus de la table carrée en 3D : bois marqueté, grille hexagonale, secteurs de peuple teintés.
+// Dessus de la table hexagonale en 3D : bois marqueté, grille hexagonale, secteurs de peuple teintés.
 // Angles en degrés, 0° = haut de l'écran (−z), sens horaire. Au plus 4 secteurs : (début, largeur, éclat, 0 = inactif sinon 1 + rangée de tuiles du peuple) et (r, g, b, _).
 // Les cases d'un secteur reçoivent la tuile de leur peuple (planche `tiles` : 4 colonnes = base, variante 1, variante 2, rare ; une rangée par peuple).
 shader_type spatial;
@@ -10,7 +10,7 @@ uniform float use_tiles = 0.0;
 uniform float hole = 0.072;      // rayon du centre sans tuile, en fraction de la toile
 uniform vec4 sec[4];
 uniform vec4 col[4];
-uniform float radius = 0.4395;   // demi-côté du dessus en fraction de la toile
+uniform float radius = 0.449;    // rayon (centre → sommet) du dessus hexagonal, en fraction de la toile
 uniform float strength = 0.5;
 uniform float hex_w = 200.0;     // largeur d'une case (unités de la toile de 2048)
 uniform vec2 hover = vec2(0.0);  // point survolé, en unités de la toile (centre de la table en 0,0)
@@ -32,6 +32,11 @@ void vertex() {
 	pos_t = VERTEX.xz;
 }
 
+// Distance hexagonale au centre (hexagone régulier à sommets à gauche et à droite) : vaut l'apothème sur le bord.
+float hexd(vec2 p) {
+	return max(abs(p.y), abs(p.x) * 0.8660254 + abs(p.y) * 0.5);
+}
+
 // Centre de la case hexagonale (pointes en haut) la plus proche de `q`, en largeurs de case.
 vec2 hex_centre(vec2 q) {
 	float r = 0.8660254;
@@ -50,7 +55,7 @@ void fragment() {
 		if (sec[i].w > 0.5) {
 			float t = mod(a - sec[i].x + 360.0, 360.0);
 			float edge = step(t, sec[i].y) * smoothstep(0.0, 8.0, t) * (1.0 - smoothstep(sec[i].y - 8.0, sec[i].y, t));
-			float inside = edge * centre * step(max(abs(p.x), abs(p.y)), radius);
+			float inside = edge * centre * step(hexd(p), radius * 0.8660254);
 			float k = use_cells > 0.5 ? 0.0 : 1.0;
 			tint *= mix(vec3(1.0), col[i].rgb, strength * inside * k);
 			glow += col[i].rgb * sec[i].z * inside * k;
@@ -61,7 +66,7 @@ void fragment() {
 	vec2 cc = hex_centre(cq);
 	vec2 cp = cc * hex_w / 2048.0;
 	float ca = mod(degrees(atan(cp.x, -cp.y)) + 360.0, 360.0);
-	float on_table = step(max(abs(cp.x), abs(cp.y)), radius) * step(hole, length(cp));
+	float on_table = step(hexd(cp), radius * 0.8660254) * step(hole, length(cp));
 	vec3 tile = vec3(0.0);
 	float tile_w = 0.0;
 	vec3 tile_tint = vec3(1.0);
@@ -103,7 +108,7 @@ void fragment() {
 			}
 		}
 	}
-	// bois : le centre de l'illustration (le soleil de marqueterie), recadré sur le carré du dessus
+	// bois : le centre de l'illustration (le soleil de marqueterie), recadré sur le dessus
 	vec2 uv_w = vec2(0.5) + (pos_t / 900.0) * 0.30;
 	vec3 base = mix(texture(wood, uv_w).rgb * tint, tile * tile_tint, tile_w);
 	// grille : un trait sombre sur le bord de chaque case, la case survolée s'éclaircit

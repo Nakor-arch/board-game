@@ -41,12 +41,14 @@ func _init() -> void:
 		root.size = Vector2i(int(wh[0]), int(wh[1]))
 		DisplayServer.window_set_size(root.size)
 		await process_frame
-	for spec in [[2, "play"], [3, "play"], [4, "play"], [4, "combat"], [3, "end"]]:
+	for spec in [[2, "play"], [3, "play"], [4, "play"], [4, "combat"], [3, "end"], [4, "spin"]]:
 		var st: Dictionary = _state(spec[0], spec[1])
 		var s := Session.new({}, Controller.new(st, "human"))
 		var g := GameScreen.new()
 		root.add_child(g)
 		g.bind(s)
+		if spec[1] == "spin":
+			g.set_spin(75.0)   # table tournée
 		if spec[1] == "play":
 			s.click_hand(0)   # cases de pose en surbrillance
 		elif spec[1] == "combat":
