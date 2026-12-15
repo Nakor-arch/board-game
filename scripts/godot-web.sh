@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Exporte HexFight (Godot) pour le web dans apps/web/public/hexfight/ (dossier ignoré par git).
+# Exporte HexFight (Godot) pour le web, en version allégée dans apps/web/public/hexfight/ (dossier ignoré par git).
 # L'export se fait dans un dossier temporaire : un export qui marchait n'est remplacé que si le nouveau est complet.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -18,15 +18,21 @@ fi
 
 OUT="apps/web/public/hexfight"
 TMP="$(mktemp -d)"
-trap 'rm -rf "$TMP"' EXIT
+PROJ="$(mktemp -d)"
+trap 'rm -rf "$TMP" "$PROJ"' EXIT
 
-if ! log="$(godot --headless --path apps/godot --import 2>&1)"; then
+# Version web allégée : on exporte une copie du projet dont les textures lourdes sont réduites (les sources restent intactes ;
+# le client lourd, scripts/godot-desktop.sh, exporte les ressources en pleine qualité).
+rsync -a --exclude .godot --exclude build --exclude test --exclude tools apps/godot/ "$PROJ/"
+python3 scripts/lighten-assets.py "$PROJ"
+
+if ! log="$(godot --headless --path "$PROJ" --import 2>&1)"; then
   echo "$log" >&2
   echo "Import des ressources en échec." >&2
   exit 1
 fi
 status=0
-log="$(godot --headless --path apps/godot --export-release "Web" "$TMP/index.html" 2>&1)" || status=$?
+log="$(godot --headless --path "$PROJ" --export-release "Web" "$TMP/index.html" 2>&1)" || status=$?
 missing=0
 for f in index.html index.js index.wasm index.pck; do
   [ -s "$TMP/$f" ] || missing=1

@@ -15,6 +15,7 @@
     "godot:test": "npm run godot:import && godot --headless --path apps/godot -s res://test/run.gd",
     "godot:golden": "vite-node scripts/gen-golden.ts",
     "godot:web": "bash scripts/godot-web.sh",
+    "godot:desktop": "bash scripts/godot-desktop.sh",
     "godot:android": "bash scripts/godot-android.sh",
     "godot:android:run": "bash scripts/godot-android.sh run",
     "godot:ios": "bash scripts/godot-ios.sh"
