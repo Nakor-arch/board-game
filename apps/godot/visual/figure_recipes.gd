@@ -24,21 +24,29 @@ const RECIPES := {
 	"rejeton": {"body": "round", "head": "leaf", "gear": "none", "scale": 0.7},
 	"dryade": {"body": "slim", "head": "leaf", "gear": "staff", "scale": 0.95},
 	"ent": {"body": "broad", "head": "leaf", "gear": "shield", "scale": 1.3},
+	"druide-ancien": {"body": "normal", "head": "leaf", "gear": "staff", "scale": 1.15},
 	# orques
 	"berserker": {"body": "broad", "head": "horns", "gear": "axe", "scale": 1.1, "lean": 0.3},
+	"brute": {"body": "normal", "head": "horns", "gear": "axe", "scale": 0.95},
 	"seigneur-orque": {"body": "broad", "head": "horns", "gear": "hammer", "scale": 1.35},
 	# fermiers
 	"epouvantail": {"body": "slim", "head": "straw", "gear": "shield", "scale": 1.0},
+	"taureau": {"body": "round", "head": "horns", "gear": "shield", "scale": 1.15},
 	"fermier-geant": {"body": "round", "head": "straw", "gear": "scythe", "scale": 1.35},
 	# nains
 	"forgeron": {"body": "round", "head": "helmet", "gear": "hammer", "scale": 0.9},
 	"garde-de-pierre": {"body": "broad", "head": "helmet", "gear": "shield", "scale": 1.0},
+	"mineur": {"body": "round", "head": "helmet", "gear": "hammer", "scale": 0.85},
+	"bastion": {"body": "broad", "head": "helmet", "gear": "shield", "scale": 1.3},
 	# nomades
 	"cavalier-des-dunes": {"body": "slim", "head": "hood", "gear": "lance", "scale": 0.95, "lean": 0.3},
+	"eclaireur-du-desert": {"body": "slim", "head": "hood", "gear": "bow", "scale": 0.85, "lean": 0.3},
 	"chamane": {"body": "slim", "head": "hat", "gear": "staff", "scale": 1.0},
 	# marchands
 	"colporteur": {"body": "normal", "head": "hat", "gear": "sack", "scale": 0.9},
 	"negociant": {"body": "round", "head": "hat", "gear": "sack", "scale": 1.05},
+	"garde-du-comptoir": {"body": "broad", "head": "hat", "gear": "shield", "scale": 1.05},
+	"mercenaire": {"body": "normal", "head": "helmet", "gear": "sword", "scale": 1.05, "lean": 0.25},
 }
 
 

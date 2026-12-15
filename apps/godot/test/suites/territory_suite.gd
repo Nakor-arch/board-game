@@ -30,6 +30,7 @@ static func run(t) -> void:
 	_moves(t)
 	_attacks(t)
 	_endgame(t)
+	_new_cards(t)
 	_food(t)
 	_tiers(t)
 	_scripted(t)
@@ -732,3 +733,38 @@ static func _ai(t) -> void:
 
 static func Peoples_ids(i: int) -> String:
 	return ["sylvains", "orques", "nains", "nomades"][i]
+
+
+# --- cartes ajoutées avec le mode territoire ---------------------------------------------------------------------------
+
+static func _new_cards(t) -> void:
+	var s: Dictionary = _play_state()
+	var p: Dictionary = s.players[0]
+	p.peopleId = "nains"
+	var cap: int = p.capital
+	var spot: int = _free_neighbors(s, cap)[0]
+	p.hand = ["bastion", "rune-de-pierre"]
+	p.mana = 10
+	var r: Dictionary = _play(s, 0, spot)
+	t.ok(r.ok and r.state.players[0].armor == 3 and r.state.players[0].board[0].health == 9 and "taunt" in r.state.players[0].board[0].keywords, "Bastion : 3/9, Provocation, +3 armure")
+	var m: Dictionary = r.state.players[0].board[0]
+	var r2: Dictionary = Actions.apply_action(r.state, {"type": "playCard", "player": "p0", "handIndex": 0, "target": {"kind": "minion", "uid": m.uid}})
+	t.ok(r2.ok and r2.state.players[0].board[0].health == 12 and r2.state.players[0].board[0].attack == 3, "Rune de pierre : +0/+3")
+	var s2: Dictionary = _play_state()
+	s2.players[0].peopleId = "sylvains"
+	for c in _free_neighbors(s2, s2.players[0].capital).slice(0, 5):
+		_own(s2, c, "terraformed", "p0")   # les invocations se posent sur des cases terraformées libres
+	s2.players[0].hand = ["racines", "druide-ancien"]
+	s2.players[0].mana = 10
+	var r3: Dictionary = Actions.apply_action(s2, {"type": "playCard", "player": "p0", "handIndex": 0})
+	t.ok(r3.ok and r3.state.players[0].board.size() == 1 and r3.state.players[0].board[0].cardId == "rejeton", "Racines : invoque 1 Rejeton")
+	var spot2: int = _free_owned(r3.state, "p0")
+	var r4: Dictionary = _play(r3.state, 0, spot2)
+	t.ok(r4.ok and r4.state.players[0].board.size() == 4, "Druide ancien : 1 + 2 Rejetons autour de lui (%d créatures)" % (r4.state.players[0].board.size() if r4.ok else -1))
+	var s3: Dictionary = _play_state()
+	s3.players[0].peopleId = "nomades"
+	s3.players[0].hand = ["eclaireur-du-desert"]
+	s3.players[0].mana = 10
+	var before: int = s3.players[0].deck.size()
+	var r5: Dictionary = _play(s3, 0, _free_neighbors(s3, s3.players[0].capital)[0])
+	t.ok(r5.ok and r5.state.players[0].deck.size() == before - 1 and not r5.state.players[0].board[0].exhausted, "Éclaireur du désert : Charge et pioche 1")

@@ -22,7 +22,7 @@ static func run(t) -> void:
 	}, c, "config (hors constantes du nouveau mode)")
 	t.eq(Peoples.IDS, st.peoples.ids, "peuples : ordre")
 	t.eq(Peoples.IDENTITY, st.peoples.identity, "peuples : identités")
-	t.eq(Cards.list, st.cards, "cartes : liste ordonnée")
+	t.eq(Cards.list.slice(0, st.cards.size()), st.cards, "cartes d'origine : liste ordonnée (les nouvelles sont ajoutées à la suite)")
 	for card in st.cards:
 		t.eq(Cards.CARDS[card.id], card, "carte " + card.id)
 	for p in Peoples.IDS:
@@ -34,8 +34,8 @@ static func run(t) -> void:
 			if Cards.CARDS[id].get("peopleId") == p:
 				own += 1
 		t.ok(own == 15 and deck.size() - own == 15, "deck 15 de peuple + 15 neutres : " + p)
-		for sig in Decks.SIGNATURE[p]:
-			t.ok(deck.count(sig) == 5, "5 exemplaires de %s chez %s" % [sig, p])
+		for entry in Decks.SIGNATURE[p]:
+			t.ok(deck.count(entry[0]) == entry[1] and entry[1] >= 2 and entry[1] <= 4, "%d exemplaires de %s chez %s" % [entry[1], entry[0], p])
 	var d: Array = Decks.build_deck("orques")
 	d.append("x")
 	t.ok(Decks.PEOPLE_DECKS["orques"].size() == Config.DECK_SIZE, "build_deck renvoie une copie")

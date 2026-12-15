@@ -1,20 +1,19 @@
 ## Decks imposés par peuple (port de packages/hexfight/src/decks.ts).
 extends RefCounted
 
-## 15 cartes neutres (le jeu n'en a que 13 différentes : doublons voulus) + 15 cartes de peuple (5 exemplaires de chacune des 3 cartes propres).
+## 15 cartes neutres (le jeu n'en a que 13 différentes : doublons voulus) + 15 cartes de peuple (ses cartes propres en 2 à 4 exemplaires, voir SIGNATURE).
 const CORE: Array = [
 	"recrue", "recrue", "eclaireur", "eclaireur", "sentinelle", "soldat", "soldat", "cavalier", "rempart",
 	"capitaine", "colosse", "geant", "eclair", "bandage", "inspiration",
 ]
-const SIGNATURE_COPIES := 5
-
+## Cartes propres de chaque peuple, avec leur nombre d'exemplaires dans le deck (15 par peuple).
 const SIGNATURE := {
-	"orques": ["berserker", "hurlement", "seigneur-orque"],
-	"fermiers": ["epouvantail", "moisson", "fermier-geant"],
-	"nains": ["forgeron", "garde-de-pierre", "eboulement"],
-	"nomades": ["cavalier-des-dunes", "chamane", "mirage"],
-	"marchands": ["colporteur", "negociant", "lingot"],
-	"sylvains": ["dryade", "ent", "floraison"],
+	"orques": [["berserker", 4], ["hurlement", 3], ["seigneur-orque", 4], ["brute", 4]],
+	"fermiers": [["epouvantail", 4], ["moisson", 3], ["fermier-geant", 4], ["taureau", 4]],
+	"nains": [["forgeron", 3], ["garde-de-pierre", 3], ["eboulement", 2], ["mineur", 3], ["bastion", 2], ["rune-de-pierre", 2]],
+	"nomades": [["cavalier-des-dunes", 4], ["chamane", 4], ["mirage", 3], ["eclaireur-du-desert", 4]],
+	"marchands": [["colporteur", 3], ["negociant", 3], ["lingot", 3], ["garde-du-comptoir", 3], ["mercenaire", 3]],
+	"sylvains": [["dryade", 3], ["ent", 3], ["floraison", 3], ["racines", 3], ["druide-ancien", 3]],
 }
 
 static var PEOPLE_DECKS: Dictionary = _build()
@@ -24,9 +23,9 @@ static func _build() -> Dictionary:
 	var out: Dictionary = {}
 	for p in SIGNATURE:
 		var own: Array = []
-		for c in SIGNATURE[p]:
-			for i in SIGNATURE_COPIES:
-				own.append(c)
+		for entry in SIGNATURE[p]:
+			for i in entry[1]:
+				own.append(entry[0])
 		out[p] = CORE + own
 	return out
 
