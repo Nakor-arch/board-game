@@ -5,6 +5,7 @@ extends RefCounted
 const Figure = preload("res://visual/figure.gd")
 
 const HERO_SCALE := 1.9
+const MODEL_HEIGHT := 3.1   # hauteur d'un modèle de héros fourni, dans le repère d'une figurine (≈ 1,6)
 
 ## Recette de chaque héros (corps, coiffe, accessoire) : voir le catalogue « Héros de peuple ».
 const RECIPES := {
@@ -36,6 +37,12 @@ static func build(people_id: String) -> Node3D:
 	rim.height = 0.05
 	rim.radial_segments = 6
 	Figure._add(root, rim, Color("#e5b83a"), Vector3(0, 0.14, 0), Vector3(0, PI / 6.0, 0))
+	var provided: Node3D = Figure.model("hero-" + people_id, MODEL_HEIGHT, false)   # modèle fourni (assets/models/hero-<peuple>.glb) : figé, sans animation
+	if provided != null:
+		provided.position.y = 0.16
+		provided.name = "Hero"
+		root.add_child(provided)
+		return root
 	var fig: Node3D = Figure.build_recipe(RECIPES.get(people_id, RECIPES["nains"]), people_id)
 	fig.position.y = 0.16
 	fig.name = "Hero"

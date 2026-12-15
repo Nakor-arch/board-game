@@ -85,7 +85,7 @@ const MODEL_HEIGHT := 1.7   # hauteur affichée d'un modèle fourni, quelle que 
 const MODEL_IDLE := "Idle_7"
 
 
-static func model(card_id: String) -> Node3D:
+static func model(card_id: String, height: float = MODEL_HEIGHT, animate: bool = true) -> Node3D:
 	var path: String = "%s%s.glb" % [MODEL_ROOT, card_id]
 	if not ResourceLoader.exists(path):
 		return null
@@ -98,12 +98,12 @@ static func model(card_id: String) -> Node3D:
 	var fig := Node3D.new()
 	root.add_child(fig)
 	fig.add_child(inst)
-	var k: float = MODEL_HEIGHT / maxf(box.size.y, 0.001)
+	var k: float = height / maxf(box.size.y, 0.001)
 	inst.scale = Vector3.ONE * k
 	inst.position = Vector3(-(box.position.x + box.size.x / 2.0) * k, -box.position.y * k, -(box.position.z + box.size.z / 2.0) * k)
 	_soften(inst)
 	var ap: AnimationPlayer = _find_player(inst)
-	if ap != null:
+	if ap != null and animate:
 		var idle: String = _idle_name(ap)
 		if idle != "":
 			ap.get_animation(idle).loop_mode = Animation.LOOP_LINEAR
