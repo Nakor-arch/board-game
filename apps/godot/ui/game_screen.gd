@@ -314,7 +314,7 @@ func _touch_targets() -> Array:
 			continue
 		var r: Rect2 = get_global_transform().affine_inverse() * (c.get_global_transform() * Rect2(Vector2.ZERO, c.size))   # tient compte de l'échelle (élan, matérialisation)
 		if c is MinionView:
-			out.append({"rect": r, "act": session.click_minion.bind(c.uid)})
+			out.append({"rect": r, "act": _minion_tap.bind(c.uid)})
 		elif c is CardView:
 			out.append({"rect": r, "act": session.click_hand.bind(c.index)})
 		elif c is Medallion:
@@ -484,6 +484,20 @@ func _cell_items(view: Dictionary, mode: Dictionary) -> Array:
 	return out
 
 
+## Appui sur une figurine. Elle recouvre à l'écran les cases voisines : quand on choisit une case (pose, déplacement) et que
+## la figurine n'est pas elle-même une cible, l'appui vise la case qui se trouve sous le pointeur.
+func _minion_tap(uid: int, at: Variant = null) -> void:
+	var mode: Dictionary = session.mode
+	var wants_cell: bool = mode.kind == "placeCell" or (mode.kind == "attack" and not mode.get("cells", []).is_empty())
+	if wants_cell and not session.is_target({"kind": "minion", "uid": uid}) and not (mode.kind == "attack" and mode.uid == uid):
+		var cell: int = _cell_under(at if at != null else get_local_mouse_position())
+		var lit: Array = mode.get("cells", [])
+		if cell >= 0 and lit.has(cell):
+			session.click_cell(cell)
+			return
+	session.click_minion(uid)
+
+
 ## Case du plateau sous un point de cet écran (coordonnées locales), ou -1.
 func _cell_under(local: Vector2) -> int:
 	var global_point: Vector2 = get_global_transform() * local
@@ -582,7 +596,7 @@ func _sync_board(box: Control, p: Dictionary, ready: Array, mode: Dictionary) ->
 		func(m): return m.uid,
 		func(_m):
 			var n := MinionView.new()
-			n.clicked.connect(func(uid: int) -> void: session.click_minion(uid))
+			n.clicked.connect(func(uid: int) -> void: _minion_tap(uid))
 			return n,
 		func(n, m):
 			n.custom_minimum_size = Sectors.minion_size(session.view.players.size())

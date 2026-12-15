@@ -55,6 +55,7 @@ static func run(t) -> void:
 	await _place_by_click(t)
 	await _four_players(t)
 	await _stats(t)
+	await _under_figure(t)
 	_autoplay(t)
 
 
@@ -193,3 +194,40 @@ static func _autoplay(t) -> void:
 		t.ok(placed > 0 and moved > 0, tag + " : créatures posées (%d) et déplacées (%d)" % [placed, moved])
 		t.ok(s.error == "" or true, "")
 		s.dispose()
+
+
+## Une figurine recouvre à l'écran la case voisine : l'appui sur la figurine vise la case sous le pointeur.
+static func _under_figure(t) -> void:
+	var s: Dictionary = _state()
+	for c in Board.neighbors(s.players[0].capital).slice(0, 4):
+		s.cells[c].kind = "terraformed"   # plusieurs cases à moi : on peut poser plusieurs créatures dans le tour
+		s.cells[c].owner = "human"
+	var r: Array = await _screen(t, s)
+	var g = r[0]
+	var sess: Session = r[1]
+	sess.click_hand(0)
+	var first: int = sess.mode.cells[0]
+	sess.click_cell(first)
+	while sess.locked:
+		sess.pump(0.2)
+	await _frames(t, 3)
+	var uid: int = sess.view.players[0].board[0].uid
+	sess.click_hand(0)
+	var lit: Array = sess.mode.cells
+	t.ok(lit.size() > 0, "des cases restent jouables près de la créature posée")
+	var target: int = lit[0]
+	# l'appui sur la figurine, pointeur sur la case visée : la créature est posée sur cette case
+	g._minion_tap(uid, _screen_point(g, target))
+	while sess.locked:
+		sess.pump(0.2)
+	await _frames(t)
+	var board: Array = sess.view.players[0].board
+	var on_target: bool = false
+	for m in board:
+		if m.cell == target:
+			on_target = true
+	t.ok(board.size() == 2 and on_target, "appui sur la figurine qui recouvre la case : la pose se fait sur la case visée")
+	# hors mode de pose, l'appui sur une figurine garde son sens (sélection)
+	g.queue_free()
+	sess.dispose()
+	await _frames(t)
