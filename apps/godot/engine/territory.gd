@@ -1,0 +1,98 @@
+## Territoire : cases du plateau, pose, conversion, isolement (mode territoire). Fonctions pures sur l'état (Dictionary).
+## Case : {"kind": "neutral"|"terraforming"|"terraformed"|"capital", "owner": id du joueur ("" si neutre), "uid": serviteur posé (0 = libre)}.
+extends RefCounted
+
+const Board = preload("res://engine/board.gd")
+
+
+static func new_cell() -> Dictionary:
+	return {"kind": "neutral", "owner": "", "uid": 0}
+
+
+## Plateau de départ : tout neutre, sauf la capitale de chaque joueur (renseignée dans `player.capital`).
+static func new_cells(players: Array) -> Array:
+	var cells: Array = []
+	for i in Board.count():
+		cells.append(new_cell())
+	for i in players.size():
+		var c: int = Board.capital_cell(i, players.size())
+		players[i]["capital"] = c
+		cells[c] = {"kind": "capital", "owner": players[i].id, "uid": 0}
+	return cells
+
+
+## Cases terraformées (capitale comprise) du joueur : son territoire.
+static func count(state: Dictionary, player_id: String) -> int:
+	var n: int = 0
+	for c in state.cells:
+		if c.owner == player_id and (c.kind == "terraformed" or c.kind == "capital"):
+			n += 1
+	return n
+
+
+## Cases interdites au joueur : voisines d'une créature adverse avec Provocation (barrage). {case: true}
+static func barrage(state: Dictionary, player_id: String) -> Dictionary:
+	var out: Dictionary = {}
+	for p in state.players:
+		if p.id == player_id or not p.alive:
+			continue
+		for m in p.board:
+			if m.keywords.has("taunt") and m.get("cell", -1) >= 0:
+				for nb in Board.neighbors(m.cell):
+					out[nb] = true
+	return out
+
+
+static func _touches_territory(state: Dictionary, player_id: String, cell: int) -> bool:
+	for nb in Board.neighbors(cell):
+		var c: Dictionary = state.cells[nb]
+		if c.owner == player_id and (c.kind == "terraformed" or c.kind == "capital"):
+			return true
+	return false
+
+
+## null si le joueur peut poser une créature sur `cell`, sinon la raison du refus.
+static func can_place(state: Dictionary, player: Dictionary, cell: Variant) -> Variant:
+	if typeof(cell) != TYPE_INT or cell < 0 or cell >= state.cells.size():
+		return "Choisissez une case du plateau."
+	var c: Dictionary = state.cells[cell]
+	if c.kind == "capital":
+		return "Une capitale ne peut pas être couverte."
+	if c.uid != 0:
+		return "Cette case est déjà occupée."
+	if barrage(state, player.id).has(cell):
+		return "Un barrage de Provocation ennemie interdit cette case."
+	if c.owner == player.id:
+		return null
+	if c.owner != "":
+		return "Cette case appartient à un adversaire."
+	if not _touches_territory(state, player.id, cell):
+		return "La case doit toucher votre territoire."
+	if player.terraUsed:
+		return "Une seule nouvelle terraformation par tour."
+	return null
+
+
+## Pose le serviteur `uid` sur la case (déjà validée par `can_place`) : une case neutre passe en terraformation.
+static func occupy(state: Dictionary, player: Dictionary, cell: int, uid: int) -> void:
+	var c: Dictionary = state.cells[cell]
+	if c.kind == "neutral":
+		c.kind = "terraforming"
+		c.owner = player.id
+		player.terraUsed = true
+	c.uid = uid
+
+
+## Case libre terraformée du joueur la plus proche de `near` (invocations : ni terraformation ni barrage) ; -1 s'il n'y en a pas.
+static func summon_cell(state: Dictionary, player: Dictionary, near: int) -> int:
+	var banned: Dictionary = barrage(state, player.id)
+	var best: int = -1
+	var best_d: int = 1 << 30
+	for i in state.cells.size():
+		var c: Dictionary = state.cells[i]
+		if c.owner == player.id and c.kind == "terraformed" and c.uid == 0 and not banned.has(i):
+			var d: int = Board.distance(near, i)
+			if d < best_d:
+				best_d = d
+				best = i
+	return best

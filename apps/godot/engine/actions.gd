@@ -8,6 +8,7 @@ const HeroPowerUse = preload("res://engine/hero_power_use.gd")
 const Turn = preload("res://engine/turn.gd")
 const Draft = preload("res://engine/draft.gd")
 const Util = preload("res://engine/util.gd")
+const Territory = preload("res://engine/territory.gd")
 
 
 static func _fail(error: String) -> Dictionary:
@@ -23,19 +24,21 @@ static func _play_card(state: Dictionary, p: Dictionary, a: Dictionary) -> Varia
 		return "Carte inconnue."
 	if p.mana < card.cost:
 		return "Pas assez de mana."
-	if card.type == "minion" and p.board.size() >= Config.MAX_BOARD:
-		return "Votre plateau est plein."
+	if card.type == "minion":
+		var cell_err: Variant = Territory.can_place(state, p, a.get("cell"))
+		if cell_err != null:
+			return cell_err
 	var effect: Variant = card.effect if card.type == "spell" else card.get("battlecry")
 	if card.type == "spell" and Effects.needs_target(effect) and not Effects.has_valid_target(state, p, effect):
 		return "Aucune cible valide pour ce sort."
 	p.mana -= card.cost
 	p.hand.remove_at(hi)
 	if card.type == "minion":
-		Effects.summon_minion(state, p, card.id)
+		Effects.summon_minion(state, p, card.id, a.cell)
 	if effect != null:
 		var skip: bool = card.type == "minion" and Effects.needs_target(effect) and not Effects.has_valid_target(state, p, effect)
 		if not skip:
-			var err: Variant = Effects.apply_effect(state, p, effect, a.get("target"))
+			var err: Variant = Effects.apply_effect(state, p, effect, a.get("target"), a.get("cell", -1) if card.type == "minion" else -1)
 			if err != null:
 				return err
 	state.log.append("%s joue %s." % [p.name, card.name])

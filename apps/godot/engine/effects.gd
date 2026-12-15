@@ -6,6 +6,7 @@ extends RefCounted
 const Config = preload("res://engine/config.gd")
 const Cards = preload("res://engine/cards.gd")
 const Util = preload("res://engine/util.gd")
+const Territory = preload("res://engine/territory.gd")
 
 
 static func find_player(state: Dictionary, id: Variant) -> Variant:
@@ -45,9 +46,9 @@ static func draw_card(state: Dictionary, p: Dictionary) -> void:
 		p.hand.append(card)
 
 
-## Invoque un serviteur ; renvoie le serviteur ou null si le plateau est plein. `exhausted` : null = selon Charge.
-static func summon_minion(state: Dictionary, owner: Dictionary, card_id: String, exhausted: Variant = null) -> Variant:
-	if owner.board.size() >= Config.MAX_BOARD:
+## Invoque un serviteur sur la case `cell` ; renvoie le serviteur ou null si la case est invalide ou occupée. `exhausted` : null = selon Charge.
+static func summon_minion(state: Dictionary, owner: Dictionary, card_id: String, cell: int, exhausted: Variant = null) -> Variant:
+	if cell < 0 or cell >= state.cells.size() or state.cells[cell].uid != 0:
 		return null
 	var def: Dictionary = Cards.CARDS[card_id]
 	var keywords: Array = def.get("keywords", []).duplicate()
@@ -56,9 +57,10 @@ static func summon_minion(state: Dictionary, owner: Dictionary, card_id: String,
 	var m: Dictionary = {
 		"uid": uid, "cardId": card_id, "attack": def.attack, "health": def.health, "maxHealth": def.health,
 		"keywords": keywords, "exhausted": (not keywords.has("charge")) if exhausted == null else exhausted,
-		"attacked": false, "bonusAttack": 0,
+		"attacked": false, "bonusAttack": 0, "cell": cell, "moved": false,
 	}
 	owner.board.append(m)
+	Territory.occupy(state, owner, cell, uid)
 	return m
 
 
@@ -138,7 +140,8 @@ static func _validate_target(state: Dictionary, owner: Dictionary, effect: Dicti
 
 
 ## Applique un effet. Renvoie un message d'erreur de cible, sinon null. N'appelle pas remove_dead.
-static func apply_effect(state: Dictionary, owner: Dictionary, effect: Dictionary, target: Variant = null) -> Variant:
+## `near` : case de départ pour placer les invocations (par défaut la capitale du joueur).
+static func apply_effect(state: Dictionary, owner: Dictionary, effect: Dictionary, target: Variant = null, near: int = -1) -> Variant:
 	if needs_target(effect):
 		var err: Variant = _validate_target(state, owner, effect, target)
 		if err != null:
@@ -172,5 +175,8 @@ static func apply_effect(state: Dictionary, owner: Dictionary, effect: Dictionar
 			owner.armor += effect.amount
 		"summon":
 			for i in effect.count:
-				summon_minion(state, owner, effect.cardId)
+				var cell: int = Territory.summon_cell(state, owner, near if near >= 0 else owner.capital)
+				if cell < 0:
+					break
+				summon_minion(state, owner, effect.cardId, cell)
 	return null

@@ -7,6 +7,7 @@ const Rng = preload("res://engine/rng.gd")
 const DraftOffers = preload("res://engine/draft_offers.gd")
 const Decks = preload("res://engine/decks.gd")
 const Turn = preload("res://engine/turn.gd")
+const Territory = preload("res://engine/territory.gd")
 
 
 static func _shuffle(state: Dictionary, arr: Array) -> void:
@@ -43,11 +44,13 @@ static func new_game(opts: Dictionary) -> Dictionary:
 		players.append({
 			"id": p.id, "name": p.name, "isAI": p.isAI, "peopleId": p.get("peopleId", Peoples.IDS[i]),
 			"hp": Config.HERO_HP, "armor": 0, "mana": 0, "maxMana": 0, "deck": [], "hand": [], "board": [], "heroPowerUsed": false, "alive": true,
+			"capital": -1, "terraUsed": false,
 		})
 	var state: Dictionary = {
 		"rng": opts.seed, "players": players, "current": 0, "round": 1, "phase": "draft", "draft": null, "nextUid": 1,
 		"finished": false, "winner": null, "log": [],
 	}
+	state["cells"] = Territory.new_cells(players)
 	if opts.get("draft", false):
 		var first: Dictionary = DraftOffers.draw_offers(state.rng, [])
 		state.rng = first.rng
