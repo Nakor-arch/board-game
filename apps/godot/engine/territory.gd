@@ -96,3 +96,60 @@ static func summon_cell(state: Dictionary, player: Dictionary, near: int) -> int
 				best_d = d
 				best = i
 	return best
+
+
+static func _find_minion(player: Dictionary, uid: int) -> Variant:
+	for m in player.board:
+		if m.uid == uid:
+			return m
+	return null
+
+
+## Début du tour du joueur : ses cases en terraformation deviennent siennes si leur créature est toujours là, sinon neutres.
+static func start_of_turn(state: Dictionary, player: Dictionary) -> void:
+	player.terraUsed = false
+	for c in state.cells:
+		if c.kind == "terraforming" and c.owner == player.id:
+			var m: Variant = _find_minion(player, c.uid) if c.uid != 0 else null
+			if m != null and m.health > 0:
+				c.kind = "terraformed"
+			else:
+				c.kind = "neutral"
+				c.owner = ""
+	settle_isolated(state)
+
+
+## Une case (hors capitale) dont toutes les voisines sont terraformées prend le peuple qui l'entoure s'il est unique,
+## sinon devient neutre. On recommence jusqu'à stabilité (le bord du plateau compte comme un mur).
+static func settle_isolated(state: Dictionary) -> void:
+	for _pass in state.cells.size() * 2:
+		var changed: bool = false
+		for i in state.cells.size():
+			var c: Dictionary = state.cells[i]
+			if c.kind == "capital":
+				continue
+			var owners: Dictionary = {}
+			var all_owned: bool = true
+			for nb in Board.neighbors(i):
+				var o: Dictionary = state.cells[nb]
+				if o.kind == "terraformed" or o.kind == "capital":
+					owners[o.owner] = true
+				else:
+					all_owned = false
+					break
+			if not all_owned or owners.is_empty():
+				continue
+			if owners.size() == 1:
+				var x: String = owners.keys()[0]
+				if c.kind == "terraforming" and c.owner == x:
+					continue   # sa conversion est déjà en route
+				if c.kind != "terraformed" or c.owner != x:
+					c.kind = "terraformed"
+					c.owner = x
+					changed = true
+			elif c.kind != "neutral":
+				c.kind = "neutral"
+				c.owner = ""
+				changed = true
+		if not changed:
+			return

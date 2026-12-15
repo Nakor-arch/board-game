@@ -4,6 +4,7 @@ extends RefCounted
 const Config = preload("res://engine/config.gd")
 const Effects = preload("res://engine/effects.gd")
 const Util = preload("res://engine/util.gd")
+const Territory = preload("res://engine/territory.gd")
 
 
 static func start_turn(state: Dictionary) -> void:
@@ -14,6 +15,8 @@ static func start_turn(state: Dictionary) -> void:
 	for m in p.board:
 		m.exhausted = false
 		m.attacked = false
+		m.moved = false
+	Territory.start_of_turn(state, p)
 	state.phase = "play"
 	Effects.draw_card(state, p)
 	Effects.remove_dead(state)

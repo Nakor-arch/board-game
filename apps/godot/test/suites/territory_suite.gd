@@ -8,6 +8,7 @@ const View = preload("res://engine/view.gd")
 const FromView = preload("res://engine/from_view.gd")
 const Actions = preload("res://engine/actions.gd")
 const Effects = preload("res://engine/effects.gd")
+const Turn = preload("res://engine/turn.gd")
 
 
 static func _new(n: int) -> Dictionary:
@@ -20,6 +21,7 @@ static func _new(n: int) -> Dictionary:
 static func run(t) -> void:
 	_creation(t)
 	_placement(t)
+	_turn_start(t)
 
 
 ## Partie à 2 en étape de jeu : le joueur p0 a 10 de mana et trois Soldats en main.
@@ -147,3 +149,89 @@ static func _creation(t) -> void:
 		var v: Dictionary = View.view_for(s, "p0")
 		t.eq(v.cells, s.cells, "%d joueurs : la vue garde le plateau" % n)
 		t.eq(FromView.state_from_view(v).cells, s.cells, "%d joueurs : l'état reconstruit garde le plateau" % n)
+
+
+static func _own(s: Dictionary, cell: int, kind: String, owner: String) -> void:
+	s.cells[cell].kind = kind
+	s.cells[cell].owner = owner
+
+
+## Une case de l'intérieur (6 voisines) dont chaque voisine touche une case hors de l'anneau (l'isolement ne se propage pas).
+static func _inner_cell(s: Dictionary) -> int:
+	for i in s.cells.size():
+		var ring: Array = Board.neighbors(i)
+		if ring.size() != 6 or s.cells[i].kind != "neutral" or not ring.all(func(n): return s.cells[n].kind == "neutral"):
+			continue
+		var open_ring: bool = ring.all(func(n): return Board.neighbors(n).any(func(m): return m != i and not ring.has(m) and s.cells[m].kind == "neutral"))
+		if open_ring:
+			return i
+	return -1
+
+
+static func _turn_start(t) -> void:
+	# conversion au début du tour du poseur seulement, et seulement si la créature vit
+	var s: Dictionary = _play_state()
+	var cap: int = s.players[0].capital
+	var nb: Array = _free_neighbors(s, cap)
+	var posed: Dictionary = _play(s, 0, nb[0]).state
+	posed.current = 0
+	var other_turn: Dictionary = posed.duplicate(true)
+	Turn.advance_turn(other_turn)   # tour de p1 : la case de p0 reste en terraformation
+	t.ok(other_turn.cells[nb[0]].kind == "terraforming", "la conversion attend le prochain tour du poseur")
+	Turn.advance_turn(other_turn)   # retour à p0 (p1 passe)
+	t.ok(other_turn.cells[nb[0]].kind == "terraformed" and other_turn.cells[nb[0]].owner == "p0", "au début de son tour, la case devient terraformée")
+	t.ok(Territory.count(other_turn, "p0") == 2 and not other_turn.players[0].terraUsed, "territoire 2 et terraformation de nouveau disponible")
+	# créature disparue : la case retombe neutre
+	var dead: Dictionary = posed.duplicate(true)
+	dead.players[0].board = []
+	dead.cells[nb[0]].uid = 0
+	Turn.advance_turn(dead)
+	Turn.advance_turn(dead)
+	t.ok(dead.cells[nb[0]].kind == "neutral" and dead.cells[nb[0]].owner == "", "sans créature, la conversion échoue : case neutre")
+	# case isolée : entourée d'un seul peuple → ce peuple
+	var s2: Dictionary = _new(2)
+	var mid: int = _inner_cell(s2)
+	for n in Board.neighbors(mid):
+		_own(s2, n, "terraformed", "p0")
+	Territory.settle_isolated(s2)
+	t.ok(s2.cells[mid].kind == "terraformed" and s2.cells[mid].owner == "p0", "case isolée : prend le peuple qui l'entoure")
+	# entre deux peuples → neutre (même si elle appartenait à l'un d'eux)
+	var s3: Dictionary = _new(2)
+	var nbs: Array = Board.neighbors(mid)
+	for k in nbs.size():
+		_own(s3, nbs[k], "terraformed", "p0" if k % 2 == 0 else "p1")
+	_own(s3, mid, "terraformed", "p0")
+	Territory.settle_isolated(s3)
+	t.ok(s3.cells[mid].kind == "neutral" and s3.cells[mid].owner == "", "case entre deux peuples : neutre")
+	# une voisine neutre ou en terraformation empêche l'isolement
+	var s4: Dictionary = _new(2)
+	for n in nbs:
+		_own(s4, n, "terraformed", "p0")
+	_own(s4, nbs[0], "terraforming", "p0")
+	Territory.settle_isolated(s4)
+	t.ok(s4.cells[mid].kind == "neutral", "une voisine en terraformation empêche l'isolement")
+	# la capitale n'est jamais convertie
+	var s5: Dictionary = _new(2)
+	var cap1: int = s5.players[1].capital
+	for n in Board.neighbors(cap1):
+		_own(s5, n, "terraformed", "p0")
+	Territory.settle_isolated(s5)
+	t.ok(s5.cells[cap1].kind == "capital" and s5.cells[cap1].owner == "p1", "la capitale n'est jamais convertie")
+	# le bord du plateau compte comme un mur : une case de bord entourée par un seul peuple est reprise
+	var edge: int = -1
+	for i in s2.cells.size():
+		if Board.neighbors(i).size() < 6 and s2.cells[i].kind == "neutral" and Board.neighbors(i).all(func(n): return s2.cells[n].kind == "neutral"):
+			edge = i
+			break
+	var s6: Dictionary = _new(2)
+	for n in Board.neighbors(edge):
+		_own(s6, n, "terraformed", "p1")
+	Territory.settle_isolated(s6)
+	t.ok(s6.cells[edge].kind == "terraformed" and s6.cells[edge].owner == "p1", "case de bord entourée d'un seul peuple : reprise")
+	# damier à deux peuples : la résolution se termine
+	var s7: Dictionary = _new(2)
+	for i in s7.cells.size():
+		if s7.cells[i].kind != "capital":
+			_own(s7, i, "terraformed", "p0" if (i % 2 == 0) else "p1")
+	Territory.settle_isolated(s7)
+	t.ok(true, "damier à deux peuples : fin de la résolution sans boucle infinie")
