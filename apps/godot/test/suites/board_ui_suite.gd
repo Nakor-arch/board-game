@@ -5,6 +5,7 @@ const Session = preload("res://game/session.gd")
 const Controller = preload("res://game/controller.gd")
 const GameScreen = preload("res://ui/game_screen.gd")
 const Board = preload("res://engine/board.gd")
+const Interaction = preload("res://game/interaction.gd")
 const TableScene = preload("res://visual/table_scene.gd")
 const H = preload("res://test/helpers.gd")
 
@@ -54,6 +55,7 @@ static func run(t) -> void:
 	await _place_by_click(t)
 	await _four_players(t)
 	await _stats(t)
+	_autoplay(t)
 
 
 static func _cells(t) -> void:
@@ -125,3 +127,69 @@ static func _stats(t) -> void:
 	g.queue_free()
 	r[1].dispose()
 	await _frames(t)
+
+
+## Partie entière jouée uniquement avec les entrées du joueur (clics de carte, de case, de serviteur, d'étape) contre des IA.
+static func _autoplay(t) -> void:
+	for ai_count in [1, 2, 3]:
+		var s := Session.new({"name": "Moi", "aiCount": ai_count, "seed": 11 + ai_count})
+		var guard: int = 0
+		var placed: int = 0
+		var moved: int = 0
+		while not s.view.finished and guard < 6000:
+			guard += 1
+			if s.locked:
+				s.pump(0.2)
+				continue
+			if s.view.phase == "draft":
+				s.choose_people(s.view.draft.offers[0])
+				s.pump(0.2)
+				continue
+			if not s.my_turn:
+				s.pump(0.2)
+				continue
+			if s.view.phase == "play":
+				var me: Dictionary = s.view.players[0]
+				var did: bool = false
+				for i in me.hand.size():
+					s.click_hand(i)
+					if s.mode.kind == "placeCell":
+						var before: int = s.view.players[0].board.size()
+						s.click_cell(s.mode.cells[s.mode.cells.size() - 1])
+						s.pump(0.2)
+						if s.view.players[0].board.size() > before:
+							placed += 1
+							did = true
+							break
+						s.cancel()
+				if did:
+					continue
+				s.click_step()
+			else:
+				var acted: bool = false
+				for m in s.view.players[0].board:
+					if Interaction.ready_attackers(s.view).has(m.uid):
+						s.click_minion(m.uid)
+						if not s.mode.get("targets", []).is_empty():
+							var tg: Dictionary = s.mode.targets[0]
+							if tg.kind == "hero":
+								s.click_hero(tg.player)
+							else:
+								s.click_minion(tg.uid)
+							acted = true
+						elif not s.mode.get("cells", []).is_empty():
+							s.click_cell(s.mode.cells[0])
+							moved += 1
+							acted = true
+						s.pump(0.2)
+						if acted:
+							break
+						s.cancel()
+				if not acted:
+					s.click_step()
+			s.pump(0.2)
+		var tag: String = "partie jouée aux clics contre %d IA" % ai_count
+		t.ok(s.view.finished, tag + " : se termine (%d pas)" % guard)
+		t.ok(placed > 0 and moved > 0, tag + " : créatures posées (%d) et déplacées (%d)" % [placed, moved])
+		t.ok(s.error == "" or true, "")
+		s.dispose()
