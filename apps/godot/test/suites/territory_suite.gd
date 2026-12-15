@@ -10,6 +10,7 @@ const Actions = preload("res://engine/actions.gd")
 const Effects = preload("res://engine/effects.gd")
 const Turn = preload("res://engine/turn.gd")
 const Options = preload("res://engine/options.gd")
+const Cards = preload("res://engine/cards.gd")
 
 
 static func _new(n: int) -> Dictionary:
@@ -26,6 +27,7 @@ static func run(t) -> void:
 	_moves(t)
 	_attacks(t)
 	_endgame(t)
+	_scripted(t)
 
 
 ## Partie à 2 en étape de jeu : le joueur p0 a 10 de mana et trois Soldats en main.
@@ -450,3 +452,105 @@ static func _endgame(t) -> void:
 	lim2.players[0].hp = 12
 	var res2: Dictionary = Actions.apply_action(lim2, {"type": "nextStep", "player": "p1"})
 	t.ok(res2.ok and res2.state.winner == "p0", "limite de tours : à égalité de territoire, les PV de capitale")
+
+
+# --- partie scriptée : un robot glouton joue des parties entières, uniquement par actions légales -------------------------
+
+static func _nearest_enemy_capital(s: Dictionary, me: Dictionary, from: int) -> int:
+	var best: int = 1 << 30
+	for p in s.players:
+		if p.id != me.id and p.alive:
+			best = mini(best, Board.distance(from, p.capital))
+	return best
+
+
+static func _bot_turn(s: Dictionary, stats: Dictionary) -> Dictionary:
+	var me: Dictionary = s.players[s.current]
+	var id: String = me.id
+	if s.phase == "play":
+		var progress := true
+		while progress:
+			progress = false
+			me = s.players[s.current]
+			for hi in me.hand.size():
+				var card: Dictionary = Cards.CARDS[me.hand[hi]]
+				if card.type != "minion" or card.cost > me.mana or (card.has("battlecry") and Effects.needs_target(card.battlecry)):
+					continue
+				var best: int = -1
+				var best_d: int = 1 << 30
+				for cell in s.cells.size():
+					if Territory.can_place(s, me, cell) == null:
+						var d: int = _nearest_enemy_capital(s, me, cell)
+						if d < best_d:
+							best_d = d
+							best = cell
+				if best < 0:
+					continue
+				var r: Dictionary = Actions.apply_action(s, {"type": "playCard", "player": id, "handIndex": hi, "cell": best})
+				stats.actions += 1
+				if not r.ok:
+					stats.errors.append(r.error)
+					continue
+				s = r.state
+				progress = true
+				break
+		return Actions.apply_action(s, {"type": "nextStep", "player": id})
+	# étape de combat : attaquer au contact, sinon avancer vers la capitale adverse la plus proche
+	for m in s.players[s.current].board.duplicate(true):
+		var cur: Variant = null
+		for x in s.players[s.current].board:
+			if x.uid == m.uid:
+				cur = x
+		if cur == null:
+			continue
+		var view: Dictionary = View.view_for(s, id)
+		var targets: Array = Options.attack_targets(view, cur.uid)
+		targets.sort_custom(func(a, b): return a.kind == "hero" and b.kind != "hero")
+		for tg in targets:
+			var r2: Dictionary = Actions.apply_action(s, {"type": "attack", "player": id, "attacker": cur.uid, "target": tg})
+			if r2.ok:
+				s = r2.state
+				stats.actions += 1
+				break
+		cur = null
+		for x in s.players[s.current].board:
+			if x.uid == m.uid:
+				cur = x
+		if cur == null:
+			continue
+		var steps: Array = Board.neighbors(cur.cell).duplicate()
+		steps.sort_custom(func(a, b): return _nearest_enemy_capital(s, s.players[s.current], a) < _nearest_enemy_capital(s, s.players[s.current], b))
+		for cell in steps:
+			var r3: Dictionary = Actions.apply_action(s, {"type": "move", "player": id, "uid": cur.uid, "cell": cell})
+			if r3.ok:
+				s = r3.state
+				stats.actions += 1
+				break
+	if s.finished:
+		return {"ok": true, "state": s}
+	return Actions.apply_action(s, {"type": "nextStep", "player": id})
+
+
+static func _scripted(t) -> void:
+	for n in [2, 3, 4]:
+		for seed_value in [1, 2, 3]:
+			var players: Array = []
+			for i in n:
+				players.append({"id": "p%d" % i, "name": "J%d" % i, "isAI": true, "peopleId": ["sylvains", "orques", "nains", "nomades"][i]})
+			var s: Dictionary = Game.new_game({"seed": seed_value, "players": players})
+			var stats: Dictionary = {"actions": 0, "errors": []}
+			var guard: int = 0
+			while not s.finished and guard < 600:
+				var r: Dictionary = _bot_turn(s, stats)
+				if not r.ok:
+					stats.errors.append(r.error)
+					break
+				s = r.state
+				guard += 1
+			var tag: String = "partie scriptée %d joueurs, graine %d" % [n, seed_value]
+			t.ok(s.finished, tag + " : se termine (%d actions)" % stats.actions)
+			t.ok(stats.errors.is_empty(), tag + " : aucune action légale refusée (%s)" % str(stats.errors.slice(0, 2)))
+			var total: int = 0
+			for p in s.players:
+				total += Territory.count(s, p.id)
+			t.ok(total > s.players.filter(func(p): return p.alive).size(), tag + " : du territoire a été gagné")
