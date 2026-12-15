@@ -6,24 +6,26 @@ const H = preload("res://test/helpers.gd")
 const Session = preload("res://game/session.gd")
 const Controller = preload("res://game/controller.gd")
 const GameScreen = preload("res://ui/game_screen.gd")
+const Actions = preload("res://engine/actions.gd")
+const Ai = preload("res://engine/ai.gd")
+const View = preload("res://engine/view.gd")
+const Interaction = preload("res://game/interaction.gd")
 
 
+## Partie jouée par l'IA (tous les joueurs) jusqu'à la manche `rounds`, puis rendue au joueur humain au début de son étape de jeu.
 func _state(n: int, scenario: String) -> Dictionary:
 	var peoples: Array = ["sylvains", "orques", "nains", "marchands"]
 	var s: Dictionary = H.mk_state(n, peoples.slice(0, n))
-	s.phase = "play"
-	s.round = 4
-	for p in s.players:
-		p.mana = 6
-		p.maxMana = 6
-		p.board = [H.mk(100 + s.players.find(p) * 10 + 1, "soldat"), H.mk(100 + s.players.find(p) * 10 + 2, "sentinelle"), H.mk(100 + s.players.find(p) * 10 + 3, "recrue"), H.mk(100 + s.players.find(p) * 10 + 4, "soldat"), H.mk(100 + s.players.find(p) * 10 + 5, "cavalier")]
-	s.players[0].hand = ["soldat", "eclair", "renfort", "sentinelle", "cavalier", "floraison", "recrue"]
+	var guard: int = 0
+	while not s.finished and guard < 2000 and not (s.round >= 6 and s.current == 0 and s.phase == "play"):
+		var id: String = s.players[s.current].id
+		var r: Dictionary = Actions.apply_action(s, Ai.choose_action(View.view_for(s, id)))
+		if not r.ok:
+			break
+		s = r.state
+		guard += 1
 	if scenario == "combat":
-		s.phase = "combat"
-	if scenario == "conquest":   # IA 2 va être éliminée par moi : son secteur passe à ma couleur
-		s.phase = "combat"
-		s.players[1].hp = 1
-		s.players[1].board = []
+		s = Actions.apply_action(s, {"type": "nextStep", "player": "human"}).state
 	if scenario == "end":
 		s.finished = true
 		s.winner = "human"
@@ -39,22 +41,19 @@ func _init() -> void:
 		root.size = Vector2i(int(wh[0]), int(wh[1]))
 		DisplayServer.window_set_size(root.size)
 		await process_frame
-	for spec in [[2, "play"], [3, "play"], [4, "play"], [4, "combat"], [3, "end"], [4, "conquest"]]:
+	for spec in [[2, "play"], [3, "play"], [4, "play"], [4, "combat"], [3, "end"]]:
 		var st: Dictionary = _state(spec[0], spec[1])
 		var s := Session.new({}, Controller.new(st, "human"))
 		var g := GameScreen.new()
 		root.add_child(g)
 		g.bind(s)
 		if spec[1] == "play":
-			s.click_hand(1)  # mode ciblage visible
+			s.click_hand(0)   # cases de pose en surbrillance
 		elif spec[1] == "combat":
-			s.click_minion(101)
-		elif spec[1] == "conquest":
-			s.click_minion(101)
-			s.click_hero("ai0")
-			while s.locked:
-				s.pump(0.2)
-			await create_timer(0.5).timeout   # l'éclat de changement de couleur est à mi-parcours
+			for m in s.view.players[0].board:
+				if Interaction.ready_attackers(s.view).has(m.uid):
+					s.click_minion(m.uid)
+					break
 		if spec[1] == "combat" and g.hand_box.get_child_count() > 3:
 			g.hand_box.get_child(3).mouse_entered.emit()   # survol : carte mise en avant
 			await create_timer(0.3).timeout

@@ -15,6 +15,8 @@ const Config = preload("res://engine/config.gd")
 const Tooltip = preload("res://ui/tooltip.gd")
 const Click = preload("res://ui/click.gd")
 const TableView = preload("res://ui/table_view.gd")
+const Board = preload("res://engine/board.gd")
+const Stats = preload("res://game/stats.gd")
 const FxLayer = preload("res://ui/fx_layer.gd")
 const Platform = preload("res://ui/platform.gd")
 const TouchAssist = preload("res://visual/touch_assist.gd")
@@ -43,7 +45,6 @@ var timer_label: Label
 var hint_label: Label
 var hand_box: Control   # la main en éventail : les cartes sont placées à la main (`_fan_hand`)
 var hand_hover: Control = null
-var cell_of: Dictionary = {}   # position -> {uid: indice de case} : un serviteur garde sa case tant qu'il est en jeu   # carte survolée : mise en avant
 
 ## Éventail : écart d'angle entre deux cartes (degrés, plafonné pour toute la main), chute des cartes des bords, mise en avant au survol.
 const FAN_STEP := 4.5
@@ -238,6 +239,8 @@ func _make_zone(pos: String) -> Dictionary:
 
 func _process(delta: float) -> void:
 	tip.tick(delta)
+	if table_view != null:
+		table_view.scene.set_pulse(Time.get_ticks_msec() / 1000.0)
 	_follow_minions()
 	if tip.shown:
 		tip.reset_size()
@@ -283,13 +286,19 @@ func apply_safe() -> void:
 
 ## Appui tactile qui ne tombe sur aucun contrôle : on vise le plus proche dans une zone de la taille d'un doigt.
 func _gui_input(e: InputEvent) -> void:
-	if session == null or not Platform.is_touch() or not Click.tap(self, e):
+	if session == null or not Click.tap(self, e):
 		return
-	var targets: Array = _touch_targets()
-	var rects: Array = targets.map(func(t) -> Rect2: return t.rect)
-	var i: int = TouchAssist.pick(e.position, rects, Platform.min_target())
-	if i >= 0:
-		targets[i].act.call()
+	if Platform.is_touch():
+		var targets: Array = _touch_targets()
+		var rects: Array = targets.map(func(t) -> Rect2: return t.rect)
+		var i: int = TouchAssist.pick(e.position, rects, Platform.min_target())
+		if i >= 0:
+			targets[i].act.call()
+			accept_event()
+			return
+	var cell: int = _cell_under(e.position)
+	if cell >= 0:
+		session.click_cell(cell)
 		accept_event()
 
 
@@ -349,7 +358,7 @@ func _layout_table() -> void:
 		board.size = table_zone.size
 		var minions: Array = boards[pos][1].get("board", [])
 		var uids: Array = minions.map(func(m) -> int: return m.uid)
-		_place_minions(board, uids, _cells_for(pos, n, uids), sc)
+		_place_minions(board, uids, minions.map(func(m) -> Vector2: return Board.center(m.cell)), sc)
 		if pos == "mine":
 			continue
 		var seat: Control = zones[pos].seat
@@ -365,29 +374,6 @@ func _layout_table() -> void:
 				seat.position = Vector2(maxf(0.0, box.position.x - sz.x - 6.0), y)
 			_:
 				seat.position = Vector2(minf(table_zone.size.x - sz.x, box.end.x + 6.0), y)
-
-
-## Case de chaque serviteur (dans l'ordre de `uids`) : une fois posé, un serviteur ne change plus de case ; une nouvelle
-## recrue prend la première case libre de la zone du joueur.
-func _cells_for(pos: String, n: int, uids: Array) -> Array:
-	var all: Array = Sectors.cells(pos, n)
-	var mine: Dictionary = cell_of.get(pos, {})
-	for uid in mine.keys():
-		if not uids.has(uid):
-			mine.erase(uid)
-	var used: Dictionary = {}
-	for uid in mine:
-		used[mine[uid]] = true
-	for uid in uids:
-		if mine.has(uid):
-			continue
-		var i: int = 0
-		while used.has(i) and i < all.size() - 1:
-			i += 1
-		mine[uid] = i
-		used[i] = true
-	cell_of[pos] = mine
-	return uids.map(func(uid) -> Vector2: return all[mine[uid]] if mine[uid] < all.size() else Vector2.ZERO)
 
 
 ## Pose les nœuds de serviteurs d'un plateau sur leurs emplacements (pieds sur la table), à l'échelle de la perspective ;
@@ -471,6 +457,42 @@ func _holder_people(view: Dictionary, player_id: String) -> Variant:
 	return null
 
 
+## Une entrée par case du plateau : état, couleur et peuple de celui qui la tient, surbrillance selon le mode en cours.
+func _cell_items(view: Dictionary, mode: Dictionary) -> Array:
+	var by_id: Dictionary = {}
+	for p in view.players:
+		by_id[p.id] = p
+	var hl: Dictionary = {}
+	if mode.kind == "placeCell":
+		for c in mode.cells:
+			hl[c] = "place"
+	elif mode.kind == "attack":
+		for c in mode.get("cells", []):
+			hl[c] = "move"
+		for t in mode.get("targets", []):
+			if t.kind == "minion":
+				for p in view.players:
+					for m in p.board:
+						if m.uid == t.uid:
+							hl[m.cell] = "attack"
+	var out: Array = []
+	for i in view.cells.size():
+		var c: Dictionary = view.cells[i]
+		var owner: Variant = by_id.get(c.owner)
+		var people: String = str(owner.get("peopleId", "")) if owner != null else ""
+		out.append({"kind": c.kind, "people": people, "color": Theme_.people_color(people) if people != "" else Color.WHITE, "hl": hl.get(i, "")})
+	return out
+
+
+## Case du plateau sous un point de cet écran (coordonnées locales), ou -1.
+func _cell_under(local: Vector2) -> int:
+	var global_point: Vector2 = get_global_transform() * local
+	var in_scene: Vector2 = global_point - world.global_position - table_view.area.position
+	if not Rect2(Vector2.ZERO, table_view.area.size).has_point(in_scene):
+		return -1
+	return table_view.scene.cell_at(in_scene)
+
+
 func _me(view: Dictionary) -> Dictionary:
 	for p in view.players:
 		if p.id == view.me:
@@ -499,6 +521,7 @@ func refresh() -> void:
 	for i in opponents.size():
 		assignments.append({"pos": positions_for(opponents.size())[i], "people": _holder_people(view, opponents[i].id)})
 	table_view.update(assignments, view.players.size())
+	table_view.scene.set_cells(_cell_items(view, mode))
 	_layout_table.call_deferred()
 	var pos_list: Array = positions_for(opponents.size())
 	for pos in zones:
@@ -507,7 +530,7 @@ func refresh() -> void:
 	for i in opponents.size():
 		var p: Dictionary = opponents[i]
 		var z: Dictionary = zones[pos_list[i]]
-		z.seat.update(p, p.id == current.id and not view.finished, session.is_target({"kind": "hero", "player": p.id}))
+		z.seat.update(p, p.id == current.id and not view.finished, session.is_target({"kind": "hero", "player": p.id}), Stats.line(view, p))
 		_sync_board(z.board, p, ready, mode)
 	_sync_board(my_board, me, ready, mode)
 
@@ -516,7 +539,7 @@ func refresh() -> void:
 	if not my_hero.clicked.is_connected(session.click_hero):
 		my_hero.clicked.connect(session.click_hero)
 	my_name.text = "%s (vous) — %s" % [me.name, Peoples.IDENTITY[me.peopleId].name if me.get("peopleId") != null else ""]
-	my_deck.text = "Deck : %d" % me.deckSize
+	my_deck.text = "Deck : %d\n%s" % [me.deckSize, Stats.line(view, me)]
 	for ph in step_labels:
 		step_labels[ph].add_theme_color_override("font_color", Theme_.TEXT if view.phase == ph else Theme_.MUTED)
 	timer_label.visible = my_turn

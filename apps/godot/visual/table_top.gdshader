@@ -15,6 +15,14 @@ uniform float strength = 0.5;
 uniform float hex_w = 200.0;     // largeur d'une case (unités de la toile de 2048)
 uniform vec2 hover = vec2(0.0);  // point survolé, en unités de la toile (centre de la table en 0,0)
 uniform float hover_on = 0.0;
+// Mode territoire : une texture de données par case (largeur GRID_W, hauteur GRID_H ; texel = demi-colonne, rangée de la grille).
+//   cell_col : rgb = couleur du peuple qui tient la case, a = (1 + rangée de tuiles) / 8, 0 = case neutre.
+//   cell_fx  : r = état (0 neutre, 0.33 terraformation en cours, 0.66 terraformée, 1 capitale), g = surbrillance (0 aucune, 0.33 pose, 0.66 déplacement, 1 attaque).
+uniform sampler2D cell_col : filter_nearest;
+uniform sampler2D cell_fx : filter_nearest;
+uniform float use_cells = 0.0;
+uniform vec2 grid_size = vec2(40.0, 16.0);
+uniform float pulse = 0.0;
 
 varying vec2 uv_t;
 varying vec2 pos_t;
@@ -43,8 +51,9 @@ void fragment() {
 			float t = mod(a - sec[i].x + 360.0, 360.0);
 			float edge = step(t, sec[i].y) * smoothstep(0.0, 8.0, t) * (1.0 - smoothstep(sec[i].y - 8.0, sec[i].y, t));
 			float inside = edge * centre * step(max(abs(p.x), abs(p.y)), radius);
-			tint *= mix(vec3(1.0), col[i].rgb, strength * inside);
-			glow += col[i].rgb * sec[i].z * inside;
+			float k = use_cells > 0.5 ? 0.0 : 1.0;
+			tint *= mix(vec3(1.0), col[i].rgb, strength * inside * k);
+			glow += col[i].rgb * sec[i].z * inside * k;
 		}
 	}
 	// tuile du peuple : chaque case dont le centre est dans un secteur reçoit sa tuile (variante tirée de la case)
@@ -56,18 +65,41 @@ void fragment() {
 	vec3 tile = vec3(0.0);
 	float tile_w = 0.0;
 	vec3 tile_tint = vec3(1.0);
-	for (int i = 0; i < 4; i++) {
-		if (sec[i].w > 0.5) {
-			float t = mod(ca - sec[i].x + 360.0, 360.0);
-			if (t < sec[i].y && on_table > 0.5 && use_tiles > 0.5) {
+	vec4 fx = vec4(0.0);
+	vec3 owner_col = vec3(1.0);
+	if (use_cells > 0.5) {
+		vec2 gi = vec2(round(cc.x * 2.0) + grid_size.x * 0.5, round(cc.y / 0.8660254) + grid_size.y * 0.5);
+		if (gi.x >= 0.0 && gi.y >= 0.0 && gi.x < grid_size.x && gi.y < grid_size.y) {
+			vec2 tuv = (gi + vec2(0.5)) / grid_size;
+			vec4 cd = texture(cell_col, tuv);
+			fx = texture(cell_fx, tuv);
+			float row = round(cd.a * 8.0) - 1.0;
+			if (row >= -0.5 && on_table > 0.5 && use_tiles > 0.5) {
 				float h = fract(sin(dot(cc, vec2(12.9898, 78.233))) * 43758.5453);
 				float col_i = h < 0.58 ? 0.0 : (h < 0.78 ? 1.0 : (h < 0.94 ? 2.0 : 3.0));
 				vec2 u = clamp(vec2(0.5) + (cq - cc) / 1.16, 0.0, 1.0);
 				u = 0.02 + 0.96 * u;
-				vec2 auv = vec2((col_i + u.x) / 4.0, (sec[i].w - 1.0 + u.y) / tile_rows);
+				vec2 auv = vec2((col_i + u.x) / 4.0, (row + u.y) / tile_rows);
 				tile = texture(tiles, auv).rgb;
-				tile_w = 1.0;
-				tile_tint = mix(vec3(1.0), col[i].rgb, 0.18);
+				tile_w = fx.r > 0.5 ? 1.0 : 0.55;   // terraformation en cours : tuile à moitié
+				owner_col = cd.rgb;
+				tile_tint = mix(vec3(1.0), cd.rgb, 0.22);
+			}
+		}
+	} else {
+		for (int i = 0; i < 4; i++) {
+			if (sec[i].w > 0.5) {
+				float t = mod(ca - sec[i].x + 360.0, 360.0);
+				if (t < sec[i].y && on_table > 0.5 && use_tiles > 0.5) {
+					float h = fract(sin(dot(cc, vec2(12.9898, 78.233))) * 43758.5453);
+					float col_i = h < 0.58 ? 0.0 : (h < 0.78 ? 1.0 : (h < 0.94 ? 2.0 : 3.0));
+					vec2 u = clamp(vec2(0.5) + (cq - cc) / 1.16, 0.0, 1.0);
+					u = 0.02 + 0.96 * u;
+					vec2 auv = vec2((col_i + u.x) / 4.0, (sec[i].w - 1.0 + u.y) / tile_rows);
+					tile = texture(tiles, auv).rgb;
+					tile_w = 1.0;
+					tile_tint = mix(vec3(1.0), col[i].rgb, 0.18);
+				}
 			}
 		}
 	}
@@ -84,6 +116,18 @@ void fragment() {
 	vec2 hq = hover / hex_w;
 	float is_hover = hover_on * step(length(c - hex_centre(hq)), 0.01);
 	base += vec3(1.0, 0.9, 0.6) * 0.16 * is_hover * (1.0 - line * 0.6);
+	// territoire : liseré de la couleur du peuple sur les cases tenues, capitale cerclée d'or, surbrillance des cases jouables
+	if (use_cells > 0.5) {
+		float edge_k = smoothstep(0.5 - 0.11, 0.5 - 0.04, m) * (1.0 - smoothstep(0.5 - 0.035, 0.5 - 0.02, m));
+		base = mix(base, owner_col, edge_k * (fx.r > 0.2 ? 0.75 : 0.0));
+		float cap = step(0.9, fx.r);
+		float ring = smoothstep(0.5 - 0.2, 0.5 - 0.15, m) * (1.0 - smoothstep(0.5 - 0.13, 0.5 - 0.09, m));
+		base = mix(base, vec3(1.0, 0.82, 0.3), cap * ring);
+		float hl = fx.g;
+		vec3 hc = hl > 0.9 ? vec3(0.95, 0.3, 0.25) : (hl > 0.5 ? vec3(0.98, 0.75, 0.2) : vec3(0.3, 0.9, 0.45));
+		float on = step(0.2, hl) * (0.35 + 0.25 * sin(pulse * 4.0));
+		base = mix(base, hc, on * (1.0 - line * 0.5));
+	}
 	ALBEDO = base;
 	ROUGHNESS = 0.55;
 	SPECULAR = 0.4;
