@@ -7,6 +7,7 @@ const Config = preload("res://engine/config.gd")
 const Cards = preload("res://engine/cards.gd")
 const Util = preload("res://engine/util.gd")
 const Territory = preload("res://engine/territory.gd")
+const Tiers = preload("res://engine/tiers.gd")
 
 
 static func find_player(state: Dictionary, id: Variant) -> Variant:
@@ -77,25 +78,32 @@ static func check_end(state: Dictionary) -> void:
 		state.log.append("%s remporte la partie." % alive[0].name if alive.size() > 0 else "Partie terminée sans vainqueur.")
 
 
-## Retire les serviteurs morts, élimine les héros à 0, puis teste la fin de partie.
+## Applique les paliers, retire les serviteurs morts, élimine les héros à 0, puis teste la fin de partie. Recommence tant que
+## l'élimination d'un joueur change le territoire (et donc les paliers).
 static func remove_dead(state: Dictionary) -> void:
-	for p in state.players:
-		var kept: Array = []
-		for m in p.board:
-			if m.health > 0:
-				kept.append(m)
-			else:
-				Territory.release(state, m)
-		p.board = kept
-		if p.alive and p.hp <= 0:
-			p.alive = false
-			p.hand = []
-			p.deck = []
+	for _round in 4:
+		Tiers.apply(state)
+		var eliminated: bool = false
+		for p in state.players:
+			var kept: Array = []
 			for m in p.board:
-				Territory.release(state, m)
-			p.board = []
-			Territory.abandon(state, p.id)
-			state.log.append("%s est éliminé." % p.name)
+				if m.health > 0:
+					kept.append(m)
+				else:
+					Territory.release(state, m)
+			p.board = kept
+			if p.alive and p.hp <= 0:
+				eliminated = true
+				p.alive = false
+				p.hand = []
+				p.deck = []
+				for m in p.board:
+					Territory.release(state, m)
+				p.board = []
+				Territory.abandon(state, p.id)
+				state.log.append("%s est éliminé." % p.name)
+		if not eliminated:
+			break
 	check_end(state)
 
 

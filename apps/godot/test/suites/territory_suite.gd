@@ -11,6 +11,8 @@ const Effects = preload("res://engine/effects.gd")
 const Turn = preload("res://engine/turn.gd")
 const Options = preload("res://engine/options.gd")
 const Cards = preload("res://engine/cards.gd")
+const Food = preload("res://engine/food.gd")
+const Tiers = preload("res://engine/tiers.gd")
 
 
 static func _new(n: int) -> Dictionary:
@@ -27,6 +29,8 @@ static func run(t) -> void:
 	_moves(t)
 	_attacks(t)
 	_endgame(t)
+	_food(t)
+	_tiers(t)
 	_scripted(t)
 
 
@@ -474,7 +478,7 @@ static func _bot_turn(s: Dictionary, stats: Dictionary) -> Dictionary:
 			me = s.players[s.current]
 			for hi in me.hand.size():
 				var card: Dictionary = Cards.CARDS[me.hand[hi]]
-				if card.type != "minion" or card.cost > me.mana or (card.has("battlecry") and Effects.needs_target(card.battlecry)):
+				if card.type != "minion" or card.cost > me.mana or Food.cost(s, me, card.id) > Food.available(s, me) or (card.has("battlecry") and Effects.needs_target(card.battlecry)):
 					continue
 				var best: int = -1
 				var best_d: int = 1 << 30
@@ -554,3 +558,132 @@ static func _scripted(t) -> void:
 			for p in s.players:
 				total += Territory.count(s, p.id)
 			t.ok(total > s.players.filter(func(p): return p.alive).size(), tag + " : du territoire a été gagné")
+
+
+# --- nourriture -------------------------------------------------------------------------------------------------------
+
+static func _give_cells(s: Dictionary, pid: String, count: int) -> void:
+	# transforme des cases neutres en cases du joueur (pour atteindre un palier), loin des capitales adverses
+	var done: int = 0
+	for i in s.cells.size():
+		if done >= count:
+			return
+		if s.cells[i].kind == "neutral":
+			s.cells[i].kind = "terraformed"
+			s.cells[i].owner = pid
+			done += 1
+
+
+static func _food(t) -> void:
+	var s: Dictionary = _play_state()
+	var p: Dictionary = s.players[0]
+	t.ok(Food.cost(s, p, "recrue") == 1 and Food.cost(s, p, "soldat") == 1 and Food.cost(s, p, "cavalier") == 2 and Food.cost(s, p, "geant") == 2, "coût 1 à 3 : 1 nourriture ; 4 et plus : 2")
+	t.ok(Food.cost(s, p, "eclair") == 0 and Food.cost(s, p, "rejeton") == 0, "sorts et Rejeton : 0 nourriture")
+	t.ok(Food.available(s, p) == 10, "10 nourritures libres au départ")
+	# la nourriture borne le nombre de créatures
+	var cap: int = p.capital
+	var spots: Array = []
+	for i in s.cells.size():
+		if spots.size() < 8:
+			spots.append(i)
+	var owned: Array = []
+	for i in s.cells.size():
+		if s.cells[i].kind == "neutral" and owned.size() < 7:
+			owned.append(i)
+	for c in owned:
+		_own(s, c, "terraformed", "p0")
+	p.hand = ["geant", "geant", "geant", "geant", "geant", "geant"]
+	p.mana = 10
+	var placed: int = 0
+	var refused: String = ""
+	for k in 6:
+		var free_cell: int = -1
+		for c in owned:
+			if s.cells[c].uid == 0 and Territory.can_place(s, p, c) == null:
+				free_cell = c
+				break
+		var r: Dictionary = _play(s, 0, free_cell)
+		if r.ok:
+			s = r.state
+			p = s.players[0]
+			p.mana = 10
+			placed += 1
+		else:
+			refused = r.error
+			break
+	t.ok(placed == 5 and refused.contains("nourriture"), "cinq Géants (2 chacun) remplissent les 10 nourritures, le sixième est refusé (%d, %s)" % [placed, refused])
+	# la mort libère la nourriture
+	var gone: Dictionary = s.duplicate(true)
+	gone.players[0].board[0].health = 0
+	Effects.remove_dead(gone)
+	t.ok(Food.available(gone, gone.players[0]) == 2, "la mort d'un Géant libère 2 nourritures")
+	# palier 7 : les créatures de peuple à 2 nourriture passent à 1, les neutres jamais
+	var s2: Dictionary = _play_state()
+	s2.players[0].peopleId = "nains"
+	t.ok(Food.cost(s2, s2.players[0], "garde-de-pierre") == 2, "sous le palier 2, une carte de peuple à 4 mana et plus coûte 2")
+	_give_cells(s2, "p0", 6)
+	t.ok(Tiers.level(Territory.count(s2, "p0")) == 2, "7 cases : palier 2")
+	t.ok(Food.cost(s2, s2.players[0], "garde-de-pierre") == 1, "au palier 2, une carte de peuple à 2 nourritures n'en coûte plus que 1")
+	t.ok(Food.cost(s2, s2.players[0], "geant") == 2, "au palier 2, un neutre garde son coût")
+	# perdre le palier ne tue personne mais peut bloquer les poses
+	var s3: Dictionary = _play_state()
+	s3.players[0].peopleId = "nains"
+	_give_cells(s3, "p0", 6)
+	for k in 5:
+		var m: Dictionary = Effects.summon_minion(s3, s3.players[0], "garde-de-pierre", _free_owned(s3, "p0"))
+	t.ok(Food.used(s3, s3.players[0]) == 5, "5 gardes de pierre à 1 nourriture au palier 2")
+	for i in s3.cells.size():
+		if s3.cells[i].owner == "p0" and s3.cells[i].kind == "terraformed" and s3.cells[i].uid == 0:
+			s3.cells[i].kind = "neutral"
+			s3.cells[i].owner = ""
+	Effects.remove_dead(s3)
+	t.ok(s3.players[0].board.size() == 5 and Food.used(s3, s3.players[0]) == 10, "perdre le palier : tout le monde vit, la nourriture grimpe à 10")
+
+
+static func _free_owned(s: Dictionary, pid: String) -> int:
+	for i in s.cells.size():
+		if s.cells[i].owner == pid and s.cells[i].kind == "terraformed" and s.cells[i].uid == 0:
+			return i
+	return -1
+
+
+# --- paliers ------------------------------------------------------------------------------------------------------------
+
+static func _tiers(t) -> void:
+	t.ok(Tiers.level(3) == 0 and Tiers.level(4) == 1 and Tiers.level(6) == 1 and Tiers.level(7) == 2 and Tiers.level(9) == 2 and Tiers.level(10) == 3, "seuils des paliers : 4, 7, 10")
+	var s: Dictionary = _play_state()
+	s.players[0].peopleId = "nains"
+	_give_cells(s, "p0", 3)   # + la capitale : 4 cases
+	var own: Dictionary = Effects.summon_minion(s, s.players[0], "garde-de-pierre", _free_owned(s, "p0"))   # peuple : 4/6
+	var neutral_m: Dictionary = Effects.summon_minion(s, s.players[0], "soldat", _free_owned(s, "p0"))      # neutre : 3/3
+	Effects.remove_dead(s)
+	t.ok(own.attack == 5 and own.health == 7 and own.maxHealth == 7, "palier 1 : +1/+1 pour une créature de peuple")
+	t.ok(neutral_m.attack == 3 and neutral_m.health == 3, "les neutres ne profitent jamais des paliers")
+	_give_cells(s, "p0", 3)   # 7 cases
+	Effects.remove_dead(s)
+	t.ok(own.attack == 6 and own.health == 8, "palier 2 : +2/+2 au total (pas +3)")
+	# perte de cases : le bonus disparaît, une créature qui tombe à 0 PV meurt, sa case et sa nourriture sont libérées
+	own.health = 2   # blessée : 2/8 → 6 cases perdues ramène à 4/6 +... on retire 2 points de vie
+	var lost: int = 0
+	for i in s.cells.size():
+		if lost < 4 and s.cells[i].owner == "p0" and s.cells[i].kind == "terraformed" and s.cells[i].uid == 0:
+			s.cells[i].kind = "neutral"
+			s.cells[i].owner = ""
+			lost += 1
+	var cell: int = own.cell
+	Effects.remove_dead(s)   # 7 → 3 cases : palier 0, aura retirée (−2)
+	t.ok(s.players[0].board.size() == 1 and s.players[0].board[0].cardId == "soldat", "aura retirée : la créature blessée à 2 PV meurt")
+	t.ok(s.cells[cell].uid == 0, "sa case est libérée")
+	# Rejeton : seulement chez les Sylvains
+	var s2: Dictionary = _play_state()
+	_give_cells(s2, "p0", 3)
+	s2.players[0].peopleId = "sylvains"
+	var rej: Dictionary = Effects.summon_minion(s2, s2.players[0], "rejeton", _free_owned(s2, "p0"))
+	Effects.remove_dead(s2)
+	t.ok(rej.attack == 2 and rej.health == 2, "un Rejeton de Sylvains profite du palier 1")
+	var s3: Dictionary = _play_state()
+	_give_cells(s3, "p0", 3)
+	s3.players[0].peopleId = "nains"
+	var rej2: Dictionary = Effects.summon_minion(s3, s3.players[0], "rejeton", _free_owned(s3, "p0"))
+	Effects.remove_dead(s3)
+	t.ok(rej2.attack == 1 and rej2.health == 1, "chez un autre peuple, le Rejeton est neutre : aucun bonus")

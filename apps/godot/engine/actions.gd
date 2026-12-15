@@ -10,6 +10,7 @@ const Draft = preload("res://engine/draft.gd")
 const Util = preload("res://engine/util.gd")
 const Territory = preload("res://engine/territory.gd")
 const Board = preload("res://engine/board.gd")
+const Food = preload("res://engine/food.gd")
 
 
 static func _fail(error: String) -> Dictionary:
@@ -25,6 +26,8 @@ static func _play_card(state: Dictionary, p: Dictionary, a: Dictionary) -> Varia
 		return "Carte inconnue."
 	if p.mana < card.cost:
 		return "Pas assez de mana."
+	if card.type == "minion" and Food.cost(state, p, card.id) > Food.available(state, p):
+		return "Pas assez de nourriture."
 	if card.type == "minion":
 		var cell_err: Variant = Territory.can_place(state, p, a.get("cell"))
 		if cell_err != null:
