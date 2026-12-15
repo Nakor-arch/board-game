@@ -22,6 +22,7 @@ static func run(t) -> void:
 	_creation(t)
 	_placement(t)
 	_turn_start(t)
+	_moves(t)
 
 
 ## Partie à 2 en étape de jeu : le joueur p0 a 10 de mana et trois Soldats en main.
@@ -235,3 +236,98 @@ static func _turn_start(t) -> void:
 			_own(s7, i, "terraformed", "p0" if (i % 2 == 0) else "p1")
 	Territory.settle_isolated(s7)
 	t.ok(true, "damier à deux peuples : fin de la résolution sans boucle infinie")
+
+
+## Partie à 2 en étape de combat : un Soldat prêt de p0 sur une case terraformée voisine de sa capitale.
+static func _combat_state() -> Array:
+	var s: Dictionary = _new(2)
+	s.phase = "combat"
+	s.current = 0
+	var cap: int = s.players[0].capital
+	var home: int = _free_neighbors(s, cap)[0]
+	_own(s, home, "terraformed", "p0")
+	var m: Dictionary = Effects.summon_minion(s, s.players[0], "soldat", home)
+	m.exhausted = false
+	return [s, m, home]
+
+
+static func _move_to(s: Dictionary, uid: int, cell: int) -> Dictionary:
+	return Actions.apply_action(s, {"type": "move", "player": "p0", "uid": uid, "cell": cell})
+
+
+static func _moves(t) -> void:
+	var r: Array = _combat_state()
+	var s: Dictionary = r[0]
+	var m: Dictionary = r[1]
+	var home: int = r[2]
+	var targets: Array = _free_neighbors(s, home)
+	# vers une case neutre : terraformation, la case de départ reste terraformée
+	var a: Dictionary = _move_to(s, m.uid, targets[0])
+	t.ok(a.ok, "déplacement vers une case neutre voisine")
+	var s1: Dictionary = a.state
+	t.ok(s1.cells[targets[0]].kind == "terraforming" and s1.cells[targets[0]].owner == "p0" and s1.cells[targets[0]].uid == m.uid, "la case d'arrivée passe en terraformation")
+	t.ok(s1.cells[home].uid == 0 and s1.cells[home].kind == "terraformed", "la case de départ est libérée et reste terraformée")
+	t.ok(s1.players[0].terraUsed and s1.players[0].board[0].cell == targets[0] and s1.players[0].board[0].moved, "terraformation du tour utilisée, serviteur déplacé")
+	# un seul déplacement par tour
+	var b: Dictionary = _move_to(s1, m.uid, home)
+	t.ok(not b.ok and b.error.contains("déjà bougé"), "un seul déplacement par tour")
+	# quitter une case en terraformation l'abandonne
+	var s1b: Dictionary = s1.duplicate(true)
+	s1b.players[0].board[0].moved = false
+	var c: Dictionary = _move_to(s1b, m.uid, home)
+	t.ok(c.ok and c.state.cells[targets[0]].kind == "neutral" and c.state.cells[targets[0]].owner == "", "quitter une case en terraformation la rend neutre")
+	# limite atteinte : la case neutre reste neutre
+	var s2: Dictionary = s.duplicate(true)
+	s2.players[0].terraUsed = true
+	var d: Dictionary = _move_to(s2, m.uid, targets[0])
+	t.ok(d.ok and d.state.cells[targets[0]].kind == "neutral" and d.state.cells[targets[0]].uid == m.uid, "terraformation du tour déjà prise : la case reste neutre")
+	# case ennemie vide : neutre puis terraformation du joueur
+	var s3: Dictionary = s.duplicate(true)
+	_own(s3, targets[0], "terraformed", "p1")
+	var e: Dictionary = _move_to(s3, m.uid, targets[0])
+	t.ok(e.ok and e.state.cells[targets[0]].kind == "terraforming" and e.state.cells[targets[0]].owner == "p0", "case ennemie vide : conquête lancée")
+	# refus
+	var f: Dictionary = _move_to(s, m.uid, s.players[0].capital)
+	t.ok(not f.ok and f.error.contains("capitale"), "on n'entre pas sur une capitale")
+	var far: int = -1
+	for i in s.cells.size():
+		if not Board.adjacent(home, i) and i != home and s.cells[i].kind == "neutral":
+			far = i
+			break
+	var g: Dictionary = _move_to(s, m.uid, far)
+	t.ok(not g.ok and g.error.contains("voisine"), "déplacement non adjacent refusé")
+	var s4: Dictionary = s.duplicate(true)
+	var blocker: Dictionary = Effects.summon_minion(s4, s4.players[0], "recrue", targets[1])
+	var h: Dictionary = _move_to(s4, m.uid, targets[1])
+	t.ok(not h.ok and h.error.contains("occupée"), "case occupée refusée")
+	var s5: Dictionary = s.duplicate(true)
+	s5.phase = "play"
+	t.ok(not _move_to(s5, m.uid, targets[0]).ok, "on ne déplace pas pendant l'étape de jeu")
+	var s6: Dictionary = s.duplicate(true)
+	s6.players[0].board[0].exhausted = true
+	t.ok(not _move_to(s6, m.uid, targets[0]).ok, "un serviteur épuisé ne bouge pas")
+	# barrage : une Provocation ennemie voisine de la cible l'interdit
+	var s7: Dictionary = s.duplicate(true)
+	var sentinel_cell: int = -1
+	for n in Board.neighbors(targets[0]):
+		if n != home and s7.cells[n].kind == "neutral" and not Board.adjacent(n, home):
+			sentinel_cell = n
+			break
+	_put_enemy(s7, sentinel_cell, true)
+	var k: Dictionary = _move_to(s7, m.uid, targets[0])
+	t.ok(not k.ok and k.error.contains("barrage"), "barrage : la case voisine d'une Provocation ennemie est interdite")
+	# Charge : une créature à Charge posée ce tour peut bouger au combat
+	var s8: Dictionary = _play_state()
+	s8.players[0].hand = ["cavalier"]
+	var cap0: int = s8.players[0].capital
+	var spot: int = _free_neighbors(s8, cap0)[0]
+	var posed: Dictionary = _play(s8, 0, spot).state
+	posed.phase = "combat"
+	var uid: int = posed.players[0].board[0].uid
+	var nxt: int = _free_neighbors(posed, spot)[0]
+	t.ok(_move_to(posed, uid, nxt).ok, "Charge : la créature peut bouger le tour de sa pose")
+	# une créature posée sans Charge ne bouge pas le tour de sa pose
+	var s9: Dictionary = _play_state()
+	var posed2: Dictionary = _play(s9, 0, spot).state
+	posed2.phase = "combat"
+	t.ok(not _move_to(posed2, posed2.players[0].board[0].uid, _free_neighbors(posed2, spot)[0]).ok, "sans Charge, pas de déplacement le tour de la pose")

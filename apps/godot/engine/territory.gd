@@ -153,3 +153,40 @@ static func settle_isolated(state: Dictionary) -> void:
 				changed = true
 		if not changed:
 			return
+
+
+## Déplace le serviteur `m` du joueur d'une case vers une case adjacente libre. Renvoie le refus ou null.
+## Entrer sur une case neutre ou ennemie vide lance une terraformation (si celle du tour n'est pas déjà prise ; sinon la case reste neutre).
+static func move(state: Dictionary, player: Dictionary, m: Dictionary, cell: Variant) -> Variant:
+	if m.exhausted:
+		return "Ce serviteur vient d’arriver et ne peut pas encore bouger."
+	if m.moved:
+		return "Ce serviteur a déjà bougé ce tour."
+	if typeof(cell) != TYPE_INT or cell < 0 or cell >= state.cells.size():
+		return "Choisissez une case du plateau."
+	if not Board.adjacent(m.cell, cell):
+		return "Un serviteur avance d’une case voisine à la fois."
+	var dest: Dictionary = state.cells[cell]
+	if dest.kind == "capital":
+		return "Une capitale ne peut pas être occupée : attaquez-la."
+	if dest.uid != 0:
+		return "Cette case est occupée : attaquez son occupant."
+	if barrage(state, player.id).has(cell):
+		return "Un barrage de Provocation ennemie interdit cette case."
+	var src: Dictionary = state.cells[m.cell]
+	src.uid = 0
+	if src.kind == "terraforming":
+		src.kind = "neutral"   # la créature part : la conversion est abandonnée
+		src.owner = ""
+	if dest.owner != player.id:
+		dest.kind = "neutral"
+		dest.owner = ""
+		if not player.terraUsed:
+			dest.kind = "terraforming"
+			dest.owner = player.id
+			player.terraUsed = true
+	dest.uid = m.uid
+	m.cell = cell
+	m.moved = true
+	settle_isolated(state)
+	return null

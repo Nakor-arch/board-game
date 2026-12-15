@@ -45,6 +45,20 @@ static func _play_card(state: Dictionary, p: Dictionary, a: Dictionary) -> Varia
 	return null
 
 
+static func _move(state: Dictionary, p: Dictionary, a: Dictionary) -> Variant:
+	var m: Variant = null
+	for x in p.board:
+		if Util.same(x.uid, a.get("uid")):
+			m = x
+			break
+	if m == null:
+		return "Serviteur introuvable."
+	var err: Variant = Territory.move(state, p, m, a.get("cell"))
+	if err == null:
+		state.log.append("%s avance un serviteur." % p.name)
+	return err
+
+
 static func _attack(state: Dictionary, p: Dictionary, a: Dictionary) -> Variant:
 	var m: Variant = null
 	for x in p.board:
@@ -136,6 +150,14 @@ static func apply_action(state: Dictionary, action: Dictionary) -> Dictionary:
 			var err2: Variant = HeroPowerUse.use_hero_power(s, p, action)
 			if err2 != null:
 				return _fail(err2)
+			Effects.remove_dead(s)
+			res = {"ok": true, "state": s}
+		"move":
+			if s.phase != "combat":
+				return _fail("On déplace ses serviteurs pendant l’étape de combat.")
+			var err4: Variant = _move(s, p, action)
+			if err4 != null:
+				return _fail(err4)
 			Effects.remove_dead(s)
 			res = {"ok": true, "state": s}
 		"attack":
