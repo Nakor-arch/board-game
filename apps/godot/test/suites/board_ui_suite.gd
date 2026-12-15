@@ -7,6 +7,8 @@ const GameScreen = preload("res://ui/game_screen.gd")
 const Board = preload("res://engine/board.gd")
 const Interaction = preload("res://game/interaction.gd")
 const TableScene = preload("res://visual/table_scene.gd")
+const TableShape = preload("res://visual/table_shape.gd")
+const Sectors = preload("res://visual/sectors.gd")
 const H = preload("res://test/helpers.gd")
 
 
@@ -66,13 +68,15 @@ static func _spin(t) -> void:
 	var g = r[0]
 	var sc = g.table_view.scene
 	t.ok(Board.count() == 61, "plateau hexagonal de rayon 4 : 61 cases")
-	# toutes les cases sont sur le dessus hexagonal de la table
+	# le dessus suit le contour des cases : chaque centre de case est dedans, et le contour est une boucle de dents de scie
+	var shape: PackedVector2Array = TableShape.outline()
+	var kk: float = float(Sectors.TABLE.rim_outer) / TableScene.REF_RIM
 	var inside: bool = true
 	for i in Board.count():
-		inside = inside and sc._hexd(Board.center(i)) <= sc.REF_RIM * 0.92 * 0.8660254
-	t.ok(inside, "toutes les cases sont sur le dessus hexagonal")
-	var rows: Dictionary = TableScene.rows_for_sides([])
-	t.ok(rows.size() == 6, "un bord par côté de l'hexagone")
+		inside = inside and Geometry2D.is_point_in_polygon(Board.center(i) * kk, shape)
+	t.ok(inside and shape.size() == 54, "le contour (54 arêtes) contient toutes les cases (%d)" % shape.size())
+	t.ok(TableShape.area(shape) > 0.0 and sc._shape_out.size() == shape.size(), "bord et dessus ont le même nombre de sommets")
+	t.ok(sc._rim_rows.size() == shape.size(), "une bande de bordure par arête")
 	# rotation : aller-retour référence <-> monde, case sous un pixel, recentrage
 	var cell: int = Board.count() - 3
 	var before: Vector2 = sc.project(sc.ref_to_world(Board.center(cell)))
@@ -105,6 +109,34 @@ static func _spin(t) -> void:
 	move2.global_position = o + after
 	g._input(move2)
 	t.ok(sc.spin_deg == spun, "relâché : le mouvement ne tourne plus")
+	# molette, flèches, boutons
+	g.set_spin(0.0)
+	var wheel := InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+	wheel.pressed = true
+	wheel.global_position = o + before
+	g._input(wheel)
+	t.ok(absf(sc.spin_deg - 10.0) < 0.01, "un cran de molette tourne de 10°")
+	var key := InputEventKey.new()
+	key.keycode = KEY_RIGHT
+	key.pressed = true
+	g._input(key)
+	t.ok(absf(sc.spin_deg - 40.0) < 0.01, "flèche droite : +30°")
+	g.set_spin(0.0)
+	# glisser avec le bouton gauche depuis un point sans case : la table tourne, sans cliquer
+	var off_cell: Vector2 = Vector2(10.0, g.table_view.area.size.y * 0.75)
+	var lp := InputEventMouseButton.new()
+	lp.button_index = MOUSE_BUTTON_LEFT
+	lp.pressed = true
+	lp.global_position = o + off_cell
+	g._input(lp)
+	var lm := InputEventMouseMotion.new()
+	lm.global_position = o + off_cell + Vector2(0, 60)
+	g._input(lm)   # dépasse le seuil : le glissement commence
+	var lm2 := InputEventMouseMotion.new()
+	lm2.global_position = o + off_cell + Vector2(0, 120)
+	g._input(lm2)
+	t.ok(absf(sc.spin_deg) > 0.1, "glisser à gauche depuis un point sans case fait tourner la table")
 	g.queue_free()
 	await _frames(t)
 

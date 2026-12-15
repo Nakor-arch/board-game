@@ -23,6 +23,8 @@ const TouchAssist = preload("res://visual/touch_assist.gd")
 const Medallion = preload("res://ui/medallion.gd")
 const Sectors = preload("res://visual/sectors.gd")
 
+const SPIN_STEP := 30.0     # degrés par appui sur un bouton ou une flèche
+const SPIN_WHEEL := 10.0    # degrés par cran de molette
 const SIDE_MARGIN := 12.0   # les pastilles des médaillons latéraux dépassent un peu du bord
 const EDGE_MARGIN := 4.0
 
@@ -106,6 +108,12 @@ func _init() -> void:
 	log_button.toggle_mode = true
 	log_button.toggled.connect(func(on: bool) -> void: log_panel.visible = on)
 	head.add_child(log_button)
+	for step in [["◀", -SPIN_STEP, "Tourner la table vers la gauche (flèche gauche)"], ["▶", SPIN_STEP, "Tourner la table vers la droite (flèche droite)"]]:
+		var b := Button.new()
+		b.text = step[0]
+		b.tooltip_text = step[1 + 1]
+		b.pressed.connect(func() -> void: set_spin(table_view.scene.spin_deg + float(step[1])))
+		head.add_child(b)
 	recenter_button = Button.new()
 	recenter_button.text = "Recentrer"
 	recenter_button.tooltip_text = "Remet votre côté de la table en bas"
@@ -354,23 +362,40 @@ func set_spin(deg: float) -> void:
 	_layout_table()
 
 
-## Faire tourner la table : bouton droit ou du milieu enfoncé (souris), ou glissement d'un doigt (tactile) sur la zone de la table.
+## Faire tourner la table : glisser (bouton gauche hors d'une case, bouton droit ou du milieu, un doigt), molette, flèches ou boutons.
 ## La table suit le pointeur : l'angle est celui du point de la table sous le pointeur, vu du centre.
 func _input(e: InputEvent) -> void:
 	if session == null or table_view == null or not is_visible_in_tree():
 		return
+	if e is InputEventKey and e.pressed and not e.echo and (e.keycode == KEY_LEFT or e.keycode == KEY_RIGHT):
+		set_spin(table_view.scene.spin_deg + (SPIN_STEP if e.keycode == KEY_RIGHT else -SPIN_STEP))
+		get_viewport().set_input_as_handled()
+		return
 	if e is InputEventMouseButton:
+		if e.pressed and (e.button_index == MOUSE_BUTTON_WHEEL_UP or e.button_index == MOUSE_BUTTON_WHEEL_DOWN):
+			if table_zone.get_global_rect().has_point(e.global_position):
+				set_spin(table_view.scene.spin_deg + (SPIN_WHEEL if e.button_index == MOUSE_BUTTON_WHEEL_UP else -SPIN_WHEEL))
+				get_viewport().set_input_as_handled()
+			return
 		var rotating_button: bool = e.button_index == MOUSE_BUTTON_RIGHT or e.button_index == MOUSE_BUTTON_MIDDLE
-		var touch_drag: bool = e.button_index == MOUSE_BUTTON_LEFT and Click.is_touch_event(e)
-		if not (rotating_button or touch_drag):
+		var left_drag: bool = e.button_index == MOUSE_BUTTON_LEFT
+		if not (rotating_button or left_drag):
 			return
 		if e.pressed:
 			if table_zone.get_global_rect().has_point(e.global_position):
-				_spin_drag = {"last": e.global_position, "start": e.global_position, "active": rotating_button, "touch": touch_drag}
+				var local: Vector2 = get_global_transform().affine_inverse() * e.global_position
+				var hovered: Control = get_viewport().gui_get_hovered_control()
+				var on_piece: bool = false
+				while hovered != null and hovered != self:   # une figurine ou un médaillon : c'est un clic, pas un glissement
+					if hovered is MinionView or hovered is Medallion or hovered is CardView or hovered is Button:
+						on_piece = true
+					hovered = hovered.get_parent() as Control
+				if rotating_button or Click.is_touch_event(e) or (_cell_under(local) < 0 and not on_piece):
+					_spin_drag = {"last": e.global_position, "start": e.global_position, "active": rotating_button}
 		else:
 			var was: bool = _spin_drag.get("active", false)
 			_spin_drag = {}
-			if was and rotating_button:
+			if was:
 				get_viewport().set_input_as_handled()
 	elif e is InputEventMouseMotion and not _spin_drag.is_empty():
 		var at: Vector2 = e.global_position

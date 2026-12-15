@@ -2,7 +2,7 @@
 ## secteurs de peuple (shader sur le dessus) et figurines des serviteurs posées sur la table.
 ##
 ## Vue « assis à la table » : la caméra est basse (inclinée de `TILT_DEG` par rapport à la verticale), en perspective ;
-## la table est un hexagone vu en perspective, le joueur d'en face est au fond ; on peut la faire tourner (`set_spin`). Unité du monde : le bord de la table a pour rayon `RIM_W`.
+## la table suit le contour des cases (un hexagone en dents de scie) vue en perspective, le joueur d'en face est au fond ; on peut la faire tourner (`set_spin`). Unité du monde : le bord de la table a pour rayon `RIM_W`.
 ## La mise en page de `Sectors` (en « pixels de référence », table de 313 de rayon) se convertit par `ref_to_world`.
 ## La projection écran ↔ table est calculée ici, sans passer par la caméra : elle est testable sans rendu.
 extends SubViewportContainer
@@ -14,6 +14,7 @@ const Sectors = preload("res://visual/sectors.gd")
 const Board = preload("res://engine/board.gd")
 const SECTOR_SHADER = preload("res://visual/table_top.gdshader")
 const RIM_SHADER = preload("res://visual/rim_top.gdshader")
+const Shape = preload("res://visual/table_shape.gd")
 
 const TILT_DEG := 60.0          # inclinaison de la caméra par rapport à la verticale (90° = à hauteur de table)
 const DIST_RATIO := 2.6         # distance de la caméra au centre de la table, en rayons du bord : la force de la perspective
@@ -31,7 +32,11 @@ var vp: SubViewport
 var cam: Camera3D
 var table: Node3D
 var top_material: ShaderMaterial
-var rim_materials: Dictionary = {}   # côté (0..5, voir `edge_bearing`) -> matériau de la barre
+var rim_mesh: MeshInstance3D                # le bord, reconstruit quand les bandes de peuple changent
+var rim_material: ShaderMaterial
+var _shape_in: PackedVector2Array = PackedVector2Array()    # contour du dessus (unités toile)
+var _shape_out: PackedVector2Array = PackedVector2Array()   # contour extérieur du bord
+var _rim_rows: Array = []
 var spin_deg: float = 0.0                    # rotation de la table autour de la verticale (degrés)
 var sun: DirectionalLight3D
 var tilt_deg: float = TILT_DEG
@@ -100,69 +105,19 @@ func _std(c: Color, rough: float, metal: float = 0.0) -> StandardMaterial3D:
 	return m
 
 
-## Polyèdre convexe : `faces` = listes d'indices de points ; normales vers l'extérieur, faces horaires vues de l'extérieur.
-static func _poly(points: Array, faces: Array) -> ArrayMesh:
-	var centre := Vector3.ZERO
-	for p in points:
-		centre += p
-	centre /= float(points.size())
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for f in faces:
-		var p0: Vector3 = points[f[0]]
-		var n: Vector3 = (points[f[1]] - p0).cross(points[f[2]] - p0).normalized()
-		var mid := Vector3.ZERO
-		for i in f:
-			mid += points[i]
-		mid /= float(f.size())
-		if n.dot(mid - centre) < 0.0:
-			n = -n
-		for i in range(1, f.size() - 1):
-			var tri: Array = [points[f[0]], points[f[i]], points[f[i + 1]]]
-			if (tri[1] - tri[0]).cross(tri[2] - tri[0]).dot(n) > 0.0:
-				tri = [tri[0], tri[2], tri[1]]
-			for v in tri:
-				st.set_normal(n)
-				st.add_vertex(v)
-	return st.commit()
-
-
-## Prisme hexagonal régulier (sommets sur l'axe x), de rayon `radius`, de y0 à y1.
-static func hex_prism(radius: float, y0: float, y1: float) -> ArrayMesh:
-	var pts: Array = []
-	for y in [y0, y1]:
-		for k in 6:
-			var a: float = deg_to_rad(60.0 * k)
-			pts.append(Vector3(radius * cos(a), y, radius * sin(a)))
-	var faces: Array = [[0, 1, 2, 3, 4, 5], [6, 7, 8, 9, 10, 11]]
-	for k in 6:
-		faces.append([k, (k + 1) % 6, 6 + (k + 1) % 6, 6 + k])
-	return _poly(pts, faces)
-
-
-## Barre d'un côté du bord : trapèze (longueur intérieure `l_in`, extérieure `l_out`, épaisseur `band`, hauteur `h`), côté extérieur vers +z.
-static func rim_bar(l_in: float, l_out: float, band: float, h: float) -> ArrayMesh:
-	var pts: Array = []
-	for y in [-h / 2.0, h / 2.0]:
-		pts.append(Vector3(-l_in / 2.0, y, -band / 2.0))
-		pts.append(Vector3(l_in / 2.0, y, -band / 2.0))
-		pts.append(Vector3(l_out / 2.0, y, band / 2.0))
-		pts.append(Vector3(-l_out / 2.0, y, band / 2.0))
-	var faces: Array = [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]]
-	return _poly(pts, faces)
-
-
-## Cap (degrés, 0° = haut de l'écran, sens horaire, avant rotation de la table) du milieu du côté `k` de l'hexagone.
-static func edge_bearing(k: int) -> float:
-	return fposmod(120.0 + 60.0 * k, 360.0)
+const RIM_BAND := 78.0       # largeur du bord, en unités toile
+const RIM_HEIGHT := 56.0
+const TOP_MARGIN := 6.0      # le dessus déborde un peu des cases
+const SKIRT_INSET := 4.0
 
 
 func _build_table() -> void:
-	var rim_outer: float = float(Sectors.TABLE.rim_outer)
-	var surf: float = float(Sectors.TABLE.surface)
+	var cells: PackedVector2Array = Shape.outline()
+	_shape_in = Shape.offset(cells, TOP_MARGIN)
+	_shape_out = Shape.offset(_shape_in, RIM_BAND)
 	# dessus : le bois marqueté de l'illustration, projeté à plat ; la grille hexagonale et les secteurs de peuple s'y dessinent
 	var top := MeshInstance3D.new()
-	top.mesh = hex_prism(surf, -TOP_THICKNESS, 0.0)
+	top.mesh = Shape.prism(_shape_in, -TOP_THICKNESS, 0.0)
 	top_material = ShaderMaterial.new()
 	top_material.shader = SECTOR_SHADER
 	var wood: Texture2D = Art.texture("table", "surface")
@@ -175,40 +130,23 @@ func _build_table() -> void:
 		top_material.set_shader_parameter("use_tiles", 1.0)
 	top.material_override = top_material
 	table.add_child(top)
-	# bord : six barres de bois sombre (une par côté de l'hexagone) qui dépassent un peu du dessus
-	var h: float = 56.0
-	var ry: float = 8.0 - h / 2.0   # le haut de la barre dépasse de 8 unités du dessus
-	var a_in: float = surf * 0.8660254
-	var a_out: float = rim_outer * 0.8660254
-	var band: float = a_out - a_in
+	# bord : un anneau de bois sombre qui suit le contour et dépasse un peu du dessus
+	rim_material = ShaderMaterial.new()
+	rim_material.shader = RIM_SHADER
+	rim_material.set_shader_parameter("height", RIM_HEIGHT)
+	rim_material.set_shader_parameter("module", RIM_BAND * 1024.0 / 192.0)   # la bande garde ses proportions (1024 × 192)
+	rim_material.set_shader_parameter("rows", float(TILE_ROWS.size() + 1))
 	var strips: Texture2D = Art.texture("table", "border_strips")
-	for k in 6:
-		var phi: float = deg_to_rad(30.0 + 60.0 * k)   # direction du milieu du côté dans le plan (x, z)
-		var bar := MeshInstance3D.new()
-		bar.mesh = rim_bar(a_in * 1.1547005, a_out * 1.1547005, band, h)
-		var mid: float = (a_in + a_out) / 2.0
-		bar.position = Vector3(mid * cos(phi), ry, mid * sin(phi))
-		bar.rotation.y = PI / 2.0 - phi   # l'extérieur de la barre (+z local) regarde vers l'extérieur de la table
-		var mat := ShaderMaterial.new()
-		mat.shader = RIM_SHADER
-		mat.set_shader_parameter("along_x", 1.0)
-		mat.set_shader_parameter("outward", 1.0)
-		mat.set_shader_parameter("band", band)
-		mat.set_shader_parameter("height", h)
-		mat.set_shader_parameter("inner_len", 0.0)
-		mat.set_shader_parameter("module", band * 1024.0 / 192.0)   # la bande garde ses proportions (1024 × 192)
-		mat.set_shader_parameter("rows", float(TILE_ROWS.size() + 1))
-		mat.set_shader_parameter("row", float(TILE_ROWS.size()))
-		mat.set_shader_parameter("row2", float(TILE_ROWS.size()))
-		if strips != null:
-			mat.set_shader_parameter("strips", strips)
-			mat.set_shader_parameter("use_strips", 1.0)
-		bar.material_override = mat
-		rim_materials[k] = mat
-		table.add_child(bar)
+	if strips != null:
+		rim_material.set_shader_parameter("strips", strips)
+		rim_material.set_shader_parameter("use_strips", 1.0)
+	rim_mesh = MeshInstance3D.new()
+	rim_mesh.material_override = rim_material
+	table.add_child(rim_mesh)
+	_build_rim([])
 	# tranche du plateau, jupe et pied
 	var apron := MeshInstance3D.new()
-	apron.mesh = hex_prism(rim_outer - 4.0, -(TOP_THICKNESS + 40.0) - 6.0, -6.0)
+	apron.mesh = Shape.prism(Shape.offset(_shape_out, -SKIRT_INSET), -(TOP_THICKNESS + 40.0) - 6.0, -6.0)
 	apron.material_override = _std(Color("#4b2f1a"), 0.5)
 	table.add_child(apron)
 	var foot := MeshInstance3D.new()
@@ -220,6 +158,23 @@ func _build_table() -> void:
 	foot.position = Vector3(0, -(TOP_THICKNESS + 40.0) - (FLOOR_DEPTH - TOP_THICKNESS) / 2.0, 0)
 	foot.material_override = _std(Color("#3d2616"), 0.6)
 	table.add_child(foot)
+
+
+## (Re)construit le bord ; chaque arête prend la bande de bordure du peuple dont le secteur couvre son milieu (le neutre sinon).
+func _build_rim(entries: Array) -> void:
+	var rows: Array = rim_rows_for(_shape_in, entries)
+	if rows == _rim_rows:
+		return
+	_rim_rows = rows
+	rim_mesh.mesh = Shape.ring(_shape_in, _shape_out, 8.0 - RIM_HEIGHT, 8.0, rows)
+
+
+## Rangée de la planche de bandes pour chaque arête de `poly` (milieu de l'arête vu du centre de la table).
+static func rim_rows_for(poly: PackedVector2Array, entries: Array) -> Array:
+	var out: Array = []
+	for m in Shape.edge_mids(poly):
+		out.append(_row_at(entries, m))
+	return out
 
 
 func _build_floor() -> void:
@@ -298,16 +253,15 @@ func screen_scale_at(world: Vector3) -> float:
 	return focal_px() / -rel.z
 
 
-func _rim_points(height: float) -> Array:   # contour hexagonal du bord (sans rotation), 8 points par côté
+func _rim_points(height: float) -> Array:   # contour extérieur du bord (sans rotation)
+	var k: float = RIM_W / float(Sectors.TABLE.rim_outer)
 	var pts: Array = []
-	for k in 6:
-		var a0: float = deg_to_rad(60.0 * k)
-		var a1: float = deg_to_rad(60.0 * (k + 1))
-		var p0 := Vector3(cos(a0), 0.0, sin(a0)) * RIM_W
-		var p1 := Vector3(cos(a1), 0.0, sin(a1)) * RIM_W
-		for i in 8:
-			var p: Vector3 = p0.lerp(p1, i / 8.0)
-			pts.append(Vector3(p.x, height, p.z))
+	for i in _shape_out.size():
+		var a: Vector2 = _shape_out[i]
+		var b: Vector2 = _shape_out[(i + 1) % _shape_out.size()]
+		for j in 3:
+			var p: Vector2 = a.lerp(b, j / 3.0)
+			pts.append(Vector3(p.x * k, height, p.y * k))
 	return pts
 
 
@@ -374,22 +328,8 @@ func set_sectors(entries: Array) -> void:
 	_push_borders(entries)
 
 
-## Chaque côté de l'hexagone prend la bande de bordure du peuple dont le secteur couvre son milieu ; le neutre si aucun ne le couvre
-## (le milieu tombe à la frontière de deux secteurs). `rows_for_sides` : côté (0..5) -> rangée de la planche de bandes.
 func _push_borders(entries: Array) -> void:
-	var rows: Dictionary = rows_for_sides(entries)
-	for side in rows:
-		if rim_materials.has(side):
-			rim_materials[side].set_shader_parameter("row", float(rows[side]))
-			rim_materials[side].set_shader_parameter("row2", float(rows[side]))
-
-
-static func rows_for_sides(entries: Array) -> Dictionary:
-	var out: Dictionary = {}
-	for k in 6:
-		var b: float = deg_to_rad(edge_bearing(k))
-		out[k] = _row_at(entries, Vector2(sin(b), -cos(b)))
-	return out
+	_build_rim(entries)
 
 
 ## Rangée de tuiles du secteur strictement autour du point `p` (0° en haut de l'écran, sens horaire) ; le neutre sinon.
@@ -410,14 +350,8 @@ func set_hover(px: Variant) -> void:
 	var w: Vector3 = plane_point(px)
 	var k: float = RIM_W / float(Sectors.TABLE.rim_outer)
 	var l: Vector3 = Basis(Vector3.UP, -deg_to_rad(spin_deg)) * w
-	var inside: bool = _hexd(Vector2(l.x, l.z)) <= float(Sectors.TABLE.surface) * k * 0.8660254
 	top_material.set_shader_parameter("hover", Vector2(l.x, l.z) / k)
-	top_material.set_shader_parameter("hover_on", 1.0 if inside else 0.0)
-
-
-## Distance hexagonale au centre : vaut l'apothème sur le bord de l'hexagone (sommets sur l'axe x).
-static func _hexd(p: Vector2) -> float:
-	return maxf(absf(p.y), absf(p.x) * 0.8660254 + absf(p.y) * 0.5)
+	top_material.set_shader_parameter("hover_on", 1.0 if cell_at(px) >= 0 else 0.0)
 
 
 # --- cases du mode territoire ---------------------------------------------------------------
