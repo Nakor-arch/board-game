@@ -11,6 +11,7 @@ const Effects = preload("res://engine/effects.gd")
 const Turn = preload("res://engine/turn.gd")
 const Options = preload("res://engine/options.gd")
 const Cards = preload("res://engine/cards.gd")
+const Ai = preload("res://engine/ai.gd")
 const Food = preload("res://engine/food.gd")
 const Tiers = preload("res://engine/tiers.gd")
 
@@ -32,6 +33,7 @@ static func run(t) -> void:
 	_food(t)
 	_tiers(t)
 	_scripted(t)
+	_ai(t)
 
 
 ## Partie à 2 en étape de jeu : le joueur p0 a 10 de mana et trois Soldats en main.
@@ -687,3 +689,46 @@ static func _tiers(t) -> void:
 	var rej2: Dictionary = Effects.summon_minion(s3, s3.players[0], "rejeton", _free_owned(s3, "p0"))
 	Effects.remove_dead(s3)
 	t.ok(rej2.attack == 1 and rej2.health == 1, "chez un autre peuple, le Rejeton est neutre : aucun bonus")
+
+
+# --- IA : parties entières IA contre IA, uniquement par actions que le moteur accepte -----------------------------------
+
+static func _ai(t) -> void:
+	for n in [2, 3, 4]:
+		for seed_value in [1, 2, 3, 4]:
+			var players: Array = []
+			for i in n:
+				players.append({"id": "p%d" % i, "name": "IA%d" % i, "isAI": true, "peopleId": Peoples_ids(i)})
+			var s: Dictionary = Game.new_game({"seed": seed_value, "players": players})
+			var errors: Array = []
+			var steps: int = 0
+			var moved: int = 0
+			var attacked: int = 0
+			while not s.finished and steps < 4000:
+				var id: String = s.players[s.current].id
+				var action: Dictionary = Ai.choose_action(View.view_for(s, id))
+				var r: Dictionary = Actions.apply_action(s, action)
+				if not r.ok:
+					errors.append("%s : %s" % [action.get("type"), r.error])
+					break
+				if action.type == "move":
+					moved += 1
+				elif action.type == "attack":
+					attacked += 1
+				s = r.state
+				steps += 1
+			var tag: String = "IA %d joueurs, graine %d" % [n, seed_value]
+			t.ok(errors.is_empty(), tag + " : actions toujours légales " + str(errors))
+			t.ok(s.finished, tag + " : la partie se termine (%d actions)" % steps)
+			t.ok(moved > 0 and attacked > 0, tag + " : l'IA avance (%d) et attaque (%d)" % [moved, attacked])
+	# jamais de pose sans case : la vue donne les cases légales
+	var g: Dictionary = _play_state()
+	g.players[0].hand = ["soldat"]
+	var view: Dictionary = View.view_for(g, "p0")
+	t.ok(Options.place_cells(view, 0).size() > 0, "Options.place_cells : des cases de pose existent")
+	for c in Options.place_cells(view, 0):
+		t.ok(Territory.can_place(g, g.players[0], c) == null, "case de pose légale %d" % c)
+
+
+static func Peoples_ids(i: int) -> String:
+	return ["sylvains", "orques", "nains", "nomades"][i]
