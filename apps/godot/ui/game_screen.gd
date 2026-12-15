@@ -498,6 +498,15 @@ func _minion_tap(uid: int, at: Variant = null) -> void:
 	session.click_minion(uid)
 
 
+## Un héros par joueur en vie, sur sa capitale (le peuple n'est connu qu'après le draft).
+func _hero_items(view: Dictionary) -> Array:
+	var out: Array = []
+	for p in view.players:
+		if p.alive and p.get("peopleId") != null and p.capital >= 0:
+			out.append({"id": p.id, "people": p.peopleId, "ref": Board.center(p.capital)})
+	return out
+
+
 ## Case du plateau sous un point de cet écran (coordonnées locales), ou -1.
 func _cell_under(local: Vector2) -> int:
 	var global_point: Vector2 = get_global_transform() * local
@@ -536,6 +545,7 @@ func refresh() -> void:
 		assignments.append({"pos": positions_for(opponents.size())[i], "people": _holder_people(view, opponents[i].id)})
 	table_view.update(assignments, view.players.size())
 	table_view.scene.set_cells(_cell_items(view, mode))
+	table_view.scene.set_heroes(_hero_items(view))
 	_layout_table.call_deferred()
 	var pos_list: Array = positions_for(opponents.size())
 	for pos in zones:

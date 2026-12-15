@@ -164,8 +164,11 @@ static func build(card_id: String) -> Node3D:
 	if provided != null:
 		return provided
 	var card: Dictionary = Cards.CARDS.get(card_id, {})
-	var r: Dictionary = Recipes.for_card(card_id)
-	var people: Variant = card.get("peopleId")
+	return build_recipe(Recipes.for_card(card_id), card.get("peopleId"))
+
+
+## Personnage construit à partir d'une recette (utilisé aussi par les héros de peuple).
+static func build_recipe(r: Dictionary, people: Variant) -> Node3D:
 	var col: Color = accent(people)
 	var skin: Color = SKIN.get(people, SKIN_DEFAULT)
 	var dims: Vector3 = BODY_DIMS[r.body]

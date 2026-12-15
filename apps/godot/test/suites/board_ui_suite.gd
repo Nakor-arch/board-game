@@ -55,6 +55,7 @@ static func run(t) -> void:
 	await _place_by_click(t)
 	await _four_players(t)
 	await _stats(t)
+	await _heroes(t)
 	await _under_figure(t)
 	_autoplay(t)
 
@@ -230,4 +231,28 @@ static func _under_figure(t) -> void:
 	# hors mode de pose, l'appui sur une figurine garde son sens (sélection)
 	g.queue_free()
 	sess.dispose()
+	await _frames(t)
+
+
+static func _heroes(t) -> void:
+	var s: Dictionary = _state(3)
+	var r: Array = await _screen(t, s)
+	var g = r[0]
+	var sc = g.table_view.scene
+	t.ok(sc.heroes.size() == 3, "un héros par joueur sur la table (%d)" % sc.heroes.size())
+	for p in s.players:
+		var h: Dictionary = sc.heroes.get(p.id, {})
+		t.ok(not h.is_empty() and h.people == p.peopleId, "héros de %s aux couleurs de son peuple" % p.id)
+		var w: Vector3 = sc.ref_to_world(Board.center(p.capital))
+		t.ok(not h.is_empty() and h.holder.position.is_equal_approx(w), "héros de %s sur sa capitale" % p.id)
+	# il ne bouge pas, même d'un rafraîchissement à l'autre
+	var before: Vector3 = sc.heroes["human"].holder.position
+	g.refresh()
+	t.ok(sc.heroes["human"].holder.position == before, "le héros reste sur sa capitale")
+	# un joueur éliminé perd son héros
+	r[1].view.players[1].alive = false
+	g.refresh()
+	t.ok(sc.heroes.size() == 2, "joueur éliminé : son héros disparaît")
+	g.queue_free()
+	r[1].dispose()
 	await _frames(t)

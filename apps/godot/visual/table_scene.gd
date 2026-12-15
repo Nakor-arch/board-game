@@ -9,6 +9,7 @@ extends SubViewportContainer
 
 const Art = preload("res://ui/art.gd")
 const Figure = preload("res://visual/figure.gd")
+const HeroFigure = preload("res://visual/hero_figure.gd")
 const Sectors = preload("res://visual/sectors.gd")
 const Board = preload("res://engine/board.gd")
 const SECTOR_SHADER = preload("res://visual/table_top.gdshader")
@@ -37,6 +38,7 @@ var view_size: Vector2 = Vector2(1280, 720)
 var s0: float = 0.4                          # pixels par unité du monde, au centre de la table
 var off: Vector2 = Vector2.ZERO              # décalage du centre de la table par rapport au centre de la vue (pixels)
 var rim_box: Rect2 = Rect2()                 # emprise du bord de la table à l'écran (repère de la vue)
+var heroes: Dictionary = {}                  # id du joueur -> {holder, people}
 var figures: Dictionary = {}                 # uid -> {holder, figure, ring, base, card_id, alpha}
 var _sec: PackedVector4Array = PackedVector4Array()
 var _col: PackedVector4Array = PackedVector4Array()
@@ -442,6 +444,31 @@ func sync_minions(items: Array) -> void:
 			var f2: Dictionary = figures[uid]
 			figures.erase(uid)
 			_fade_out(f2.holder)
+
+
+## items : [{id, people, ref (case de la capitale, pixels de référence)}] — un héros par joueur en vie, posé sur sa capitale ; il ne bouge pas.
+func set_heroes(items: Array) -> void:
+	var seen: Dictionary = {}
+	for it in items:
+		seen[it.id] = true
+		var h: Dictionary = heroes.get(it.id, {})
+		if h.is_empty() or h.people != it.people:
+			if not h.is_empty():
+				h.holder.free()
+			var holder := Node3D.new()
+			holder.add_child(HeroFigure.build(str(it.people)))
+			vp.add_child(holder)
+			h = {"holder": holder, "people": it.people}
+			heroes[it.id] = h
+		var w: Vector3 = ref_to_world(it.ref)
+		h.holder.position = w
+		h.holder.scale = Vector3.ONE * FIGURE_SCALE
+		if Vector2(w.x, w.z).length() > 1.0:   # il regarde le centre de la table
+			h.holder.rotation.y = atan2(-w.x, -w.z)
+	for id in heroes.keys():
+		if not seen.has(id):
+			heroes[id].holder.free()
+			heroes.erase(id)
 
 
 func _make_figure(it: Dictionary) -> Dictionary:
