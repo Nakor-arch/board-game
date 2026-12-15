@@ -288,17 +288,39 @@ func set_sectors(entries: Array) -> void:
 	_push_borders(entries)
 
 
-## Chaque côté de la table prend la bande de bordure du peuple dont le secteur couvre son milieu (le neutre sinon, ex. les côtés d'une partie à 2).
+## Chaque côté de la table prend la bande de bordure du peuple dont le secteur couvre son milieu ; si aucun ne le couvre (le milieu tombe
+## à la frontière de deux secteurs, ex. les côtés d'une partie à 2), chaque moitié du côté prend la bande du peuple dont le secteur la couvre
+## (le neutre s'il n'y en a pas). `rows_for_sides` : côté -> [rangée de la première moitié, rangée de la seconde].
 func _push_borders(entries: Array) -> void:
-	var mids: Dictionary = {"top": 0.0, "right": 90.0, "mine": 180.0, "left": 270.0}
-	for side in mids:
-		var row: int = TILE_ROWS.size()
-		for e in entries:
-			var t: float = fposmod(float(mids[side]) - float(e.start), 360.0)
-			if t > 0.01 and t < float(e.width) - 0.01 and TILE_ROWS.has(str(e.get("people", ""))):
-				row = TILE_ROWS.find(str(e.people))
+	var rows: Dictionary = rows_for_sides(entries)
+	for side in rows:
 		if rim_materials.has(side):
-			rim_materials[side].set_shader_parameter("row", float(row))
+			rim_materials[side].set_shader_parameter("row", float(rows[side][0]))
+			rim_materials[side].set_shader_parameter("row2", float(rows[side][1]))
+
+
+static func rows_for_sides(entries: Array) -> Dictionary:
+	# milieu du côté et milieux de ses deux moitiés (la première = coordonnée négative le long de la barre : gauche, ou haut de l'écran)
+	var pts: Dictionary = {"top": [Vector2(0, -1), Vector2(-0.5, -1), Vector2(0.5, -1)], "mine": [Vector2(0, 1), Vector2(-0.5, 1), Vector2(0.5, 1)],
+			"left": [Vector2(-1, 0), Vector2(-1, -0.5), Vector2(-1, 0.5)], "right": [Vector2(1, 0), Vector2(1, -0.5), Vector2(1, 0.5)]}
+	var out: Dictionary = {}
+	for side in pts:
+		var whole: int = _row_at(entries, pts[side][0])
+		if whole < TILE_ROWS.size():
+			out[side] = [whole, whole]
+		else:
+			out[side] = [_row_at(entries, pts[side][1]), _row_at(entries, pts[side][2])]
+	return out
+
+
+## Rangée de tuiles du secteur strictement autour du point `p` (0° en haut de l'écran, sens horaire) ; le neutre sinon.
+static func _row_at(entries: Array, p: Vector2) -> int:
+	var ang: float = fposmod(rad_to_deg(atan2(p.x, -p.y)), 360.0)
+	for e in entries:
+		var t: float = fposmod(ang - float(e.start), 360.0)
+		if t > 0.01 and t < float(e.width) - 0.01 and TILE_ROWS.has(str(e.get("people", ""))):
+			return TILE_ROWS.find(str(e.people))
+	return TILE_ROWS.size()
 
 
 ## Case survolée : `px` = pixel de la vue ; null = aucune. La case s'éclaircit sur le dessus.

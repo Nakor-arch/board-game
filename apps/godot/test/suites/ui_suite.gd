@@ -427,8 +427,12 @@ static func _table(t) -> void:
 		var rim: Dictionary = tv.scene.rim_materials
 		t.ok(rim.size() == 4, "%d joueurs : quatre barres de bord" % n)
 		t.ok(int(rim["mine"].get_shader_parameter("row")) == TableScene.TILE_ROWS.find(tv.sector_nodes["mine"].people), "%d joueurs : le bord devant moi a la bande de mon peuple" % n)
-		if n == 2:
-			t.ok(int(rim["left"].get_shader_parameter("row")) == TableScene.TILE_ROWS.size() and int(rim["right"].get_shader_parameter("row")) == TableScene.TILE_ROWS.size(), "2 joueurs : les côtés sans joueur ont la bande neutre")
+		if n == 2:   # les côtés sont partagés : la moitié du fond est au joueur d'en face, celle du devant à moi
+			var other: String = tv.sector_nodes["top"].people
+			var mine_row: int = TableScene.TILE_ROWS.find(tv.sector_nodes["mine"].people)
+			var top_row: int = TableScene.TILE_ROWS.find(other)
+			for side in ["left", "right"]:
+				t.ok(int(rim[side].get_shader_parameter("row")) == top_row and int(rim[side].get_shader_parameter("row2")) == mine_row, "2 joueurs : bord %s partagé (fond : l'adversaire, devant : moi)" % side)
 		for i in want.size():
 			t.ok(arr[i].x == float(want[i].start) and arr[i].y == float(want[i].width) and arr[i].w >= 1.0 and arr[i].w <= float(TableScene.TILE_ROWS.size()), "%d joueurs : angles du secteur %s (actif, rangée de tuiles valide)" % [n, want[i].pos])
 		t.ok(arr.size() == 4 and (n == 4 or arr[3].w == 0.0), "%d joueurs : les secteurs inutilisés sont éteints" % n)
