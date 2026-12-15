@@ -81,7 +81,7 @@ void fragment() {
 				u = 0.02 + 0.96 * u;
 				vec2 auv = vec2((col_i + u.x) / 4.0, (row + u.y) / tile_rows);
 				tile = texture(tiles, auv).rgb;
-				tile_w = fx.r > 0.5 ? 1.0 : 0.55;   // terraformation en cours : tuile à moitié
+				tile_w = fx.r > 0.5 ? 1.0 : 0.0;   // terraformation en cours : la case reste neutre (bois nu), seul son liseré annonce le peuple
 				owner_col = cd.rgb;
 				tile_tint = mix(vec3(1.0), cd.rgb, 0.22);
 			}
@@ -119,7 +119,7 @@ void fragment() {
 	// territoire : liseré de la couleur du peuple sur les cases tenues, capitale cerclée d'or, surbrillance des cases jouables
 	if (use_cells > 0.5) {
 		float edge_k = smoothstep(0.5 - 0.11, 0.5 - 0.04, m) * (1.0 - smoothstep(0.5 - 0.035, 0.5 - 0.02, m));
-		base = mix(base, owner_col, edge_k * (fx.r > 0.2 ? 0.75 : 0.0));
+		base = mix(base, owner_col, edge_k * (fx.r > 0.2 ? (fx.r > 0.5 ? 0.75 : 0.5) : 0.0));
 		float cap = step(0.9, fx.r);
 		float ring = smoothstep(0.5 - 0.2, 0.5 - 0.15, m) * (1.0 - smoothstep(0.5 - 0.13, 0.5 - 0.09, m));
 		base = mix(base, vec3(1.0, 0.82, 0.3), cap * ring);

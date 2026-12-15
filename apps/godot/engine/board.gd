@@ -82,7 +82,7 @@ static func capital_cell(index: int, n: int) -> int:
 		var ang: float = fposmod(rad_to_deg(atan2(c.x, -c.y)) - float(sec.start), 360.0)
 		if ang < Sectors.WEDGE_MARGIN or ang > float(sec.width) - Sectors.WEDGE_MARGIN:
 			continue
-		var k: float = c.dot(dir) - 0.7 * absf(c.dot(perp)) - (0.01 if c.dot(perp) > 0.0 else 0.0)
+		var k: float = c.dot(dir) * 1.6 - 0.7 * absf(c.dot(perp)) - (0.01 if c.dot(perp) > 0.0 else 0.0)
 		if k > best_k:
 			best_k = k
 			best = i
