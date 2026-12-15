@@ -11,6 +11,7 @@ const Art = preload("res://ui/art.gd")
 const Figure = preload("res://visual/figure.gd")
 const Sectors = preload("res://visual/sectors.gd")
 const SECTOR_SHADER = preload("res://visual/table_top.gdshader")
+const RIM_SHADER = preload("res://visual/rim_top.gdshader")
 
 const TILT_DEG := 60.0          # inclinaison de la caméra par rapport à la verticale (90° = à hauteur de table)
 const DIST_RATIO := 2.6         # distance de la caméra au centre de la table, en rayons du bord : la force de la perspective
@@ -28,6 +29,7 @@ var vp: SubViewport
 var cam: Camera3D
 var table: Node3D
 var top_material: ShaderMaterial
+var rim_materials: Dictionary = {}   # côté ("mine", "top", "left", "right") -> matériau de la barre
 var sun: DirectionalLight3D
 var tilt_deg: float = TILT_DEG
 var view_size: Vector2 = Vector2(1280, 720)
@@ -117,16 +119,28 @@ func _build_table() -> void:
 	table.add_child(top)
 	# bord : quatre barres de bois sombre qui dépassent un peu du dessus
 	var band: float = rim_outer - surf
-	var rim_mat: StandardMaterial3D = _std(Color("#6a4528"), 0.42)
 	var ry: float = 8.0 - 56.0 / 2.0   # le haut de la barre dépasse de 8 unités du dessus
-	for side in [[Vector3(rim_outer * 2.0, 56.0, band), Vector3(0, ry, surf + band / 2.0)], [Vector3(rim_outer * 2.0, 56.0, band), Vector3(0, ry, -(surf + band / 2.0))],
-			[Vector3(band, 56.0, surf * 2.0), Vector3(surf + band / 2.0, ry, 0)], [Vector3(band, 56.0, surf * 2.0), Vector3(-(surf + band / 2.0), ry, 0)]]:
+	var strips: Texture2D = Art.texture("table", "border_strips")
+	for side in [["mine", Vector3(rim_outer * 2.0, 56.0, band), Vector3(0, ry, surf + band / 2.0), 1.0, 1.0], ["top", Vector3(rim_outer * 2.0, 56.0, band), Vector3(0, ry, -(surf + band / 2.0)), 1.0, -1.0],
+			["right", Vector3(band, 56.0, surf * 2.0), Vector3(surf + band / 2.0, ry, 0), 0.0, 1.0], ["left", Vector3(band, 56.0, surf * 2.0), Vector3(-(surf + band / 2.0), ry, 0), 0.0, -1.0]]:
 		var bar := MeshInstance3D.new()
 		var bm := BoxMesh.new()
-		bm.size = side[0]
+		bm.size = side[1]
 		bar.mesh = bm
-		bar.position = side[1]
-		bar.material_override = rim_mat
+		bar.position = side[2]
+		var mat := ShaderMaterial.new()
+		mat.shader = RIM_SHADER
+		mat.set_shader_parameter("along_x", side[3])
+		mat.set_shader_parameter("outward", side[4])
+		mat.set_shader_parameter("band", band)
+		mat.set_shader_parameter("module", band * 1024.0 / 192.0)   # la bande garde ses proportions (1024 × 192)
+		mat.set_shader_parameter("rows", float(TILE_ROWS.size() + 1))
+		mat.set_shader_parameter("row", float(TILE_ROWS.size()))
+		if strips != null:
+			mat.set_shader_parameter("strips", strips)
+			mat.set_shader_parameter("use_strips", 1.0)
+		bar.material_override = mat
+		rim_materials[side[0]] = mat
 		table.add_child(bar)
 	# tranche du plateau, jupe et pied
 	var apron := MeshInstance3D.new()
@@ -271,6 +285,20 @@ func set_sectors(entries: Array) -> void:
 			_sec[i] = Vector4(0, 0, 0, 0)
 			_col[i] = Vector4(1, 1, 1, 1)
 	_push_sectors()
+	_push_borders(entries)
+
+
+## Chaque côté de la table prend la bande de bordure du peuple dont le secteur couvre son milieu (le neutre sinon, ex. les côtés d'une partie à 2).
+func _push_borders(entries: Array) -> void:
+	var mids: Dictionary = {"top": 0.0, "right": 90.0, "mine": 180.0, "left": 270.0}
+	for side in mids:
+		var row: int = TILE_ROWS.size()
+		for e in entries:
+			var t: float = fposmod(float(mids[side]) - float(e.start), 360.0)
+			if t > 0.01 and t < float(e.width) - 0.01 and TILE_ROWS.has(str(e.get("people", ""))):
+				row = TILE_ROWS.find(str(e.people))
+		if rim_materials.has(side):
+			rim_materials[side].set_shader_parameter("row", float(row))
 
 
 ## Case survolée : `px` = pixel de la vue ; null = aucune. La case s'éclaircit sur le dessus.

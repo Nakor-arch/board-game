@@ -22,6 +22,8 @@ static func run(t) -> void:
 	t.eq(Sectors.for_players(1).size(), 2, "1 joueur : comme 2")
 	# tuiles des cases : une rangée par peuple, 4 colonnes (base, 2 variantes, rare), dans l'ordre des peuples
 	t.eq(TableScene.TILE_ROWS, Peoples.IDS, "planche de tuiles : une rangée par peuple, dans l'ordre des peuples")
+	var strips: Texture2D = Art.texture("table", "border_strips")
+	t.ok(strips != null and strips.get_width() == 1024 and strips.get_height() == (Peoples.IDS.size() + 1) * 192, "bandes de bord : une rangée par peuple puis le neutre, 1024 × 192 px")
 	var atlas: Texture2D = Art.texture("table", "hex_tiles")
 	t.ok(atlas != null and atlas.get_width() == 4 * 256 and atlas.get_height() == Peoples.IDS.size() * 256, "planche de tuiles : 4 colonnes × une rangée par peuple, 256 px par tuile")
 	for n in [2, 3, 4]:

@@ -424,6 +424,11 @@ static func _table(t) -> void:
 		t.ok(tv.sector_nodes.has("mine"), "mon secteur présent")
 		var want: Array = Sectors.for_players(n)
 		var arr: PackedVector4Array = tv.scene.top_material.get_shader_parameter("sec")
+		var rim: Dictionary = tv.scene.rim_materials
+		t.ok(rim.size() == 4, "%d joueurs : quatre barres de bord" % n)
+		t.ok(int(rim["mine"].get_shader_parameter("row")) == TableScene.TILE_ROWS.find(tv.sector_nodes["mine"].people), "%d joueurs : le bord devant moi a la bande de mon peuple" % n)
+		if n == 2:
+			t.ok(int(rim["left"].get_shader_parameter("row")) == TableScene.TILE_ROWS.size() and int(rim["right"].get_shader_parameter("row")) == TableScene.TILE_ROWS.size(), "2 joueurs : les côtés sans joueur ont la bande neutre")
 		for i in want.size():
 			t.ok(arr[i].x == float(want[i].start) and arr[i].y == float(want[i].width) and arr[i].w >= 1.0 and arr[i].w <= float(TableScene.TILE_ROWS.size()), "%d joueurs : angles du secteur %s (actif, rangée de tuiles valide)" % [n, want[i].pos])
 		t.ok(arr.size() == 4 and (n == 4 or arr[3].w == 0.0), "%d joueurs : les secteurs inutilisés sont éteints" % n)
