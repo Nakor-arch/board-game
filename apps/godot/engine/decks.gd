@@ -9,11 +9,11 @@ const CORE: Array = [
 ## Cartes propres de chaque peuple, avec leur nombre d'exemplaires dans le deck (15 par peuple).
 const SIGNATURE := {
 	"orques": [["berserker", 4], ["hurlement", 3], ["seigneur-orque", 4], ["brute", 4]],
-	"fermiers": [["epouvantail", 4], ["moisson", 3], ["fermier-geant", 4], ["taureau", 4]],
+	"fermiers": [["epouvantail", 2], ["moisson", 2], ["fermier-geant", 2], ["taureau", 3], ["grange", 3], ["vieux-paysan", 3]],
 	"nains": [["forgeron", 3], ["garde-de-pierre", 3], ["eboulement", 2], ["mineur", 3], ["bastion", 2], ["rune-de-pierre", 2]],
 	"nomades": [["cavalier-des-dunes", 4], ["chamane", 4], ["mirage", 3], ["eclaireur-du-desert", 4]],
 	"marchands": [["colporteur", 3], ["negociant", 3], ["lingot", 3], ["garde-du-comptoir", 3], ["mercenaire", 3]],
-	"sylvains": [["dryade", 3], ["ent", 3], ["floraison", 3], ["racines", 3], ["druide-ancien", 3]],
+	"sylvains": [["dryade", 3], ["ent", 2], ["floraison", 2], ["racines", 2], ["druide-ancien", 2], ["louve-des-bois", 4]],
 }
 
 static var PEOPLE_DECKS: Dictionary = _build()

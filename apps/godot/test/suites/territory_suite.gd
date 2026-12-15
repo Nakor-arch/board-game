@@ -31,6 +31,7 @@ static func run(t) -> void:
 	_attacks(t)
 	_endgame(t)
 	_new_cards(t)
+	_mechanics(t)
 	_food(t)
 	_tiers(t)
 	_scripted(t)
@@ -768,3 +769,53 @@ static func _new_cards(t) -> void:
 	var before: int = s3.players[0].deck.size()
 	var r5: Dictionary = _play(s3, 0, _free_neighbors(s3, s3.players[0].capital)[0])
 	t.ok(r5.ok and r5.state.players[0].deck.size() == before - 1 and not r5.state.players[0].board[0].exhausted, "Éclaireur du désert : Charge et pioche 1")
+
+
+# --- râle d'agonie et vol de vie ---------------------------------------------------------------------------------------
+
+static func _mechanics(t) -> void:
+	# vol de vie : la capitale récupère les dégâts infligés, jamais au-delà de 30
+	var r: Array = _combat_state()
+	var s: Dictionary = r[0]
+	var home: int = r[2]
+	var nb: int = _free_neighbors(s, home)[0]
+	_put_enemy(s, nb, false)
+	s.players[0].hp = 20
+	s.players[0].board[0].keywords.append("lifesteal")
+	var a: Dictionary = _hit(s, r[1].uid, {"kind": "minion", "uid": s.players[1].board[0].uid})
+	t.ok(a.ok and a.state.players[0].hp == 23, "vol de vie : +3 PV à la capitale (%d)" % a.state.players[0].hp)
+	var s2: Dictionary = s.duplicate(true)
+	s2.players[0].hp = 29
+	t.ok(_hit(s2, r[1].uid, {"kind": "minion", "uid": s2.players[1].board[0].uid}).state.players[0].hp == 30, "vol de vie plafonné à 30")
+	t.ok(Cards.CARDS["vieux-paysan"].keywords.has("lifesteal"), "Vieux paysan : vol de vie")
+	# râle d'agonie : la Louve laisse un Rejeton sur une case libre proche
+	var w: Dictionary = _play_state()
+	w.players[0].peopleId = "sylvains"
+	var cap: int = w.players[0].capital
+	for c in _free_neighbors(w, cap).slice(0, 4):
+		_own(w, c, "terraformed", "p0")
+	var spot: int = _free_owned(w, "p0")
+	var wolf: Dictionary = Effects.summon_minion(w, w.players[0], "louve-des-bois", spot)
+	wolf.health = -5   # même avec l'aura de palier ajoutée par remove_dead
+	Effects.remove_dead(w)
+	var board: Array = w.players[0].board
+	t.ok(board.size() == 1 and board[0].cardId == "rejeton", "Louve des bois : meurt et laisse un Rejeton")
+	t.ok(w.cells[spot].uid == 0 or w.cells[spot].uid == board[0].uid, "la case de la Louve est libérée (ou reprise par le Rejeton)")
+	# râle d'agonie : la Grange soigne 4 à la capitale du propriétaire
+	var g: Dictionary = _play_state()
+	g.players[0].hp = 10
+	var gcell: int = _free_neighbors(g, g.players[0].capital)[0]
+	_own(g, gcell, "terraformed", "p0")
+	var barn: Dictionary = Effects.summon_minion(g, g.players[0], "grange", gcell)
+	barn.health = -5   # même avec l'aura de palier ajoutée par remove_dead
+	Effects.remove_dead(g)
+	t.ok(g.players[0].hp == 14 and g.players[0].board.is_empty(), "Grange : râle d'agonie, +4 PV (%d)" % g.players[0].hp)
+	# un joueur éliminé ne déclenche pas de râle d'agonie
+	var e: Dictionary = _play_state()
+	e.players[0].hp = 0
+	var ecell: int = _free_neighbors(e, e.players[0].capital)[0]
+	_own(e, ecell, "terraformed", "p0")
+	var barn2: Dictionary = Effects.summon_minion(e, e.players[0], "grange", ecell)
+	barn2.health = -5   # même avec l'aura de palier ajoutée par remove_dead
+	Effects.remove_dead(e)
+	t.ok(not e.players[0].alive, "joueur éliminé : pas de râle d'agonie qui le ressuscite")

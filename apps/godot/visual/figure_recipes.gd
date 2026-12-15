@@ -24,6 +24,7 @@ const RECIPES := {
 	"rejeton": {"body": "round", "head": "leaf", "gear": "none", "scale": 0.7},
 	"dryade": {"body": "slim", "head": "leaf", "gear": "staff", "scale": 0.95},
 	"ent": {"body": "broad", "head": "leaf", "gear": "shield", "scale": 1.3},
+	"louve-des-bois": {"body": "round", "head": "horns", "gear": "none", "scale": 0.95},
 	"druide-ancien": {"body": "normal", "head": "leaf", "gear": "staff", "scale": 1.15},
 	# orques
 	"berserker": {"body": "broad", "head": "horns", "gear": "axe", "scale": 1.1, "lean": 0.3},
@@ -31,6 +32,8 @@ const RECIPES := {
 	"seigneur-orque": {"body": "broad", "head": "horns", "gear": "hammer", "scale": 1.35},
 	# fermiers
 	"epouvantail": {"body": "slim", "head": "straw", "gear": "shield", "scale": 1.0},
+	"grange": {"body": "broad", "head": "straw", "gear": "shield", "scale": 1.1},
+	"vieux-paysan": {"body": "slim", "head": "straw", "gear": "scythe", "scale": 0.85},
 	"taureau": {"body": "round", "head": "horns", "gear": "shield", "scale": 1.15},
 	"fermier-geant": {"body": "round", "head": "straw", "gear": "scythe", "scale": 1.35},
 	# nains

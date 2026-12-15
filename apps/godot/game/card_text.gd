@@ -31,8 +31,13 @@ static func describe_card(c: Dictionary) -> String:
 		parts.append("Provocation")
 	if kw.has("charge"):
 		parts.append("Charge")
+	if kw.has("lifesteal"):
+		parts.append("Vol de vie")
 	if c.has("battlecry"):
 		parts.append("Cri de guerre : " + describe_effect(c.battlecry))
+	if c.has("deathrattle"):
+		var d: Dictionary = c.deathrattle
+		parts.append("Râle d'agonie : " + ("soigne %d à votre capitale" % d.amount if d.kind == "heal" else describe_effect(d).to_lower()))
 	if c.has("effect"):
 		parts.append(describe_effect(c.effect))
 	return " · ".join(parts)

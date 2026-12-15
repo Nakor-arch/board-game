@@ -67,4 +67,7 @@ static func _build() -> Array:
 	_minion(cards, "garde-du-comptoir", "Garde du comptoir", 3, 2, 5, "marchands", { "keywords": ["taunt"], "battlecry": { "kind": "draw", "amount": 1 } })
 	_minion(cards, "mercenaire", "Mercenaire", 4, 5, 3, "marchands", { "keywords": ["charge"] })
 	_minion(cards, "brute", "Brute", 2, 3, 1, "orques")
+	_minion(cards, "louve-des-bois", "Louve des bois", 3, 3, 2, "sylvains", { "deathrattle": { "kind": "summon", "cardId": "rejeton", "count": 1 } })
+	_minion(cards, "grange", "Grange", 3, 0, 6, "fermiers", { "keywords": ["taunt"], "deathrattle": { "kind": "heal", "amount": 4, "target": "ownHero" } })
+	_minion(cards, "vieux-paysan", "Vieux paysan", 1, 1, 3, "fermiers", { "keywords": ["lifesteal"] })
 	return cards

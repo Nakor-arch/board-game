@@ -86,12 +86,17 @@ static func remove_dead(state: Dictionary) -> void:
 		var eliminated: bool = false
 		for p in state.players:
 			var kept: Array = []
+			var fallen: Array = []
 			for m in p.board:
 				if m.health > 0:
 					kept.append(m)
 				else:
 					Territory.release(state, m)
+					fallen.append(m)
 			p.board = kept
+			if p.alive and p.hp > 0:   # un joueur à 0 PV est éliminé : pas de râle d'agonie qui le sauverait
+				for m in fallen:
+					_deathrattle(state, p, m)
 			if p.alive and p.hp <= 0:
 				eliminated = true
 				p.alive = false
@@ -105,6 +110,18 @@ static func remove_dead(state: Dictionary) -> void:
 		if not eliminated:
 			break
 	check_end(state)
+
+
+## Râle d'agonie d'un serviteur mort : invocation sur une case libre proche de la sienne, ou soin de la capitale de son propriétaire.
+static func _deathrattle(state: Dictionary, owner: Dictionary, m: Dictionary) -> void:
+	var effect: Variant = Cards.CARDS[m.cardId].get("deathrattle")
+	if effect == null:
+		return
+	match effect.kind:
+		"summon":
+			apply_effect(state, owner, effect, null, m.cell)
+		"heal":
+			owner.hp = mini(Config.HERO_HP, owner.hp + effect.amount)
 
 
 static func needs_target(effect: Dictionary) -> bool:

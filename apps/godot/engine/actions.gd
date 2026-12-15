@@ -107,6 +107,8 @@ static func _attack(state: Dictionary, p: Dictionary, a: Dictionary) -> Variant:
 		defender_owner.armor -= absorbed
 		left -= absorbed
 		defender_owner.hp -= left
+	if m.keywords.has("lifesteal"):
+		p.hp = mini(Config.HERO_HP, p.hp + power)   # vol de vie : la capitale récupère les dégâts infligés
 	m.attacked = true
 	state.log.append("%s attaque %s." % [p.name, defender_owner.name])
 	return null
