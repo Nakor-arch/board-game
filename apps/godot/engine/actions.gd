@@ -9,6 +9,7 @@ const Turn = preload("res://engine/turn.gd")
 const Draft = preload("res://engine/draft.gd")
 const Util = preload("res://engine/util.gd")
 const Territory = preload("res://engine/territory.gd")
+const Board = preload("res://engine/board.gd")
 
 
 static func _fail(error: String) -> Dictionary:
@@ -91,18 +92,9 @@ static func _attack(state: Dictionary, p: Dictionary, a: Dictionary) -> Variant:
 		return "Cible introuvable."
 	if defender_owner.id == p.id:
 		return "Vous ne pouvez pas attaquer vos propres unités."
-	var taunts: Array = []
-	for x in defender_owner.board:
-		if x.keywords.has("taunt"):
-			taunts.append(x)
-	if taunts.size() > 0:
-		var protected_target := false
-		if defender_minion != null:
-			for tt in taunts:
-				if tt.uid == defender_minion.uid:
-					protected_target = true
-		if not protected_target:
-			return "Une Provocation protège cet adversaire."
+	var target_cell: int = defender_minion.cell if defender_minion != null else defender_owner.capital
+	if not Board.adjacent(m.cell, target_cell):
+		return "Cette cible est trop loin : on attaque au contact."
 	if defender_minion != null:
 		defender_minion.health -= power
 		m.health -= defender_minion.attack + defender_minion.bonusAttack

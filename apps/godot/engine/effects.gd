@@ -84,6 +84,8 @@ static func remove_dead(state: Dictionary) -> void:
 		for m in p.board:
 			if m.health > 0:
 				kept.append(m)
+			else:
+				Territory.release(state, m)
 		p.board = kept
 		if p.alive and p.hp <= 0:
 			p.alive = false

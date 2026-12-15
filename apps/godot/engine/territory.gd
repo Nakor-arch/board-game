@@ -190,3 +190,16 @@ static func move(state: Dictionary, player: Dictionary, m: Dictionary, cell: Var
 	m.moved = true
 	settle_isolated(state)
 	return null
+
+
+## Un serviteur quitte le plateau (mort, élimination) : sa case est libérée ; une case qu'il était en train de convertir redevient neutre.
+static func release(state: Dictionary, m: Dictionary) -> void:
+	var cell: int = m.get("cell", -1)
+	if cell < 0 or cell >= state.cells.size():
+		return
+	var c: Dictionary = state.cells[cell]
+	if c.uid == m.uid:
+		c.uid = 0
+		if c.kind == "terraforming":
+			c.kind = "neutral"
+			c.owner = ""

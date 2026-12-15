@@ -9,6 +9,7 @@ const FromView = preload("res://engine/from_view.gd")
 const Actions = preload("res://engine/actions.gd")
 const Effects = preload("res://engine/effects.gd")
 const Turn = preload("res://engine/turn.gd")
+const Options = preload("res://engine/options.gd")
 
 
 static func _new(n: int) -> Dictionary:
@@ -23,6 +24,7 @@ static func run(t) -> void:
 	_placement(t)
 	_turn_start(t)
 	_moves(t)
+	_attacks(t)
 
 
 ## Partie à 2 en étape de jeu : le joueur p0 a 10 de mana et trois Soldats en main.
@@ -331,3 +333,66 @@ static func _moves(t) -> void:
 	var posed2: Dictionary = _play(s9, 0, spot).state
 	posed2.phase = "combat"
 	t.ok(not _move_to(posed2, posed2.players[0].board[0].uid, _free_neighbors(posed2, spot)[0]).ok, "sans Charge, pas de déplacement le tour de la pose")
+
+
+static func _hit(s: Dictionary, attacker: int, target: Dictionary) -> Dictionary:
+	return Actions.apply_action(s, {"type": "attack", "player": "p0", "attacker": attacker, "target": target})
+
+
+static func _attacks(t) -> void:
+	var r: Array = _combat_state()
+	var s: Dictionary = r[0]
+	var m: Dictionary = r[1]
+	var home: int = r[2]
+	var nbs: Array = _free_neighbors(s, home)
+	# créature adverse au contact : les deux se blessent (contre-attaque)
+	var s1: Dictionary = s.duplicate(true)
+	_put_enemy(s1, nbs[0], false)   # Soldat 3/3 adverse
+	var foe: Dictionary = s1.players[1].board[0]
+	var a: Dictionary = _hit(s1, m.uid, {"kind": "minion", "uid": foe.uid})
+	t.ok(a.ok, "attaque d'une créature adjacente")
+	t.ok(a.state.players[1].board.is_empty() and a.state.players[0].board.is_empty(), "3/3 contre 3/3 : les deux meurent (contre-attaque)")
+	t.ok(a.state.cells[home].uid == 0 and a.state.cells[nbs[0]].uid == 0, "les cases des morts sont libérées")
+	t.ok(a.state.cells[nbs[0]].kind == "terraformed", "une case terraformée le reste si la créature meurt")
+	# cible trop loin
+	var s2: Dictionary = s.duplicate(true)
+	var far: int = -1
+	for i in s2.cells.size():
+		if Board.distance(home, i) == 3 and s2.cells[i].kind == "neutral":
+			far = i
+			break
+	_put_enemy(s2, far, false)
+	var b: Dictionary = _hit(s2, m.uid, {"kind": "minion", "uid": s2.players[1].board[0].uid})
+	t.ok(not b.ok and b.error.contains("contact"), "cible non adjacente refusée")
+	# plus de cible obligatoire : la Provocation n'oblige à rien, ses voisines sont interdites d'entrée
+	var s3: Dictionary = s.duplicate(true)
+	_put_enemy(s3, nbs[0], true)
+	var enemy2: Dictionary = Effects.summon_minion(s3, s3.players[1], "recrue", nbs[1])
+	s3.cells[nbs[1]].kind = "terraformed"
+	s3.cells[nbs[1]].owner = "p1"
+	var c: Dictionary = _hit(s3, m.uid, {"kind": "minion", "uid": enemy2.uid})
+	t.ok(c.ok, "une Provocation voisine n'oblige pas à la viser")
+	# capitale au contact : dégâts sans contre-attaque, armure d'abord
+	var s4: Dictionary = s.duplicate(true)
+	var cap1: int = s4.players[1].capital
+	var next_to_cap: int = _free_neighbors(s4, cap1)[0]
+	_own(s4, next_to_cap, "terraformed", "p0")
+	var raider: Dictionary = Effects.summon_minion(s4, s4.players[0], "soldat", next_to_cap)
+	raider.exhausted = false
+	s4.players[1].armor = 1
+	var d: Dictionary = _hit(s4, raider.uid, {"kind": "hero", "player": "p1"})
+	t.ok(d.ok and d.state.players[1].hp == 30 - 2 and d.state.players[1].armor == 0, "la capitale encaisse (armure d'abord)")
+	t.ok(d.state.players[0].board[0].health == 3, "la capitale ne contre-attaque pas")
+	var e: Dictionary = _hit(s4, m.uid, {"kind": "hero", "player": "p1"})
+	t.ok(not e.ok and e.error.contains("contact"), "capitale non adjacente refusée")
+	# la créature qui convertissait une case meurt : la case redevient neutre sur-le-champ
+	var s5: Dictionary = s.duplicate(true)
+	var grower: Dictionary = Effects.summon_minion(s5, s5.players[1], "recrue", nbs[0])
+	s5.cells[nbs[0]].kind = "terraforming"
+	s5.cells[nbs[0]].owner = "p1"
+	var f: Dictionary = _hit(s5, m.uid, {"kind": "minion", "uid": grower.uid})
+	t.ok(f.ok and f.state.cells[nbs[0]].kind == "neutral" and f.state.cells[nbs[0]].owner == "", "tuer le convertisseur annule la conversion")
+	# options : cibles adjacentes seulement
+	var view: Dictionary = View.view_for(s1, "p0")
+	var opts: Array = Options.attack_targets(view, m.uid)
+	t.ok(opts.size() == 1 and opts[0].kind == "minion" and opts[0].uid == foe.uid, "options : la seule cible légale est la créature au contact")
