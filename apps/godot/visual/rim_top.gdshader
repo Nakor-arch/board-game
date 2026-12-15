@@ -5,6 +5,10 @@ shader_type spatial;
 
 uniform sampler2D strips : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D corners : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D pairs : source_color, filter_linear_mipmap, repeat_disable;   // 15 équerres à coupure d'onglet entre deux peuples (5 × 3), bras gauche = premier peuple, bras du haut = second
+uniform float use_pairs = 0.0;
+uniform float corner_a_neg = 6.0;   // rangée du peuple de la barre voisine (bras vertical) au bout de coordonnée négative
+uniform float corner_a_pos = 6.0;   // idem au bout positif
 uniform float rows = 7.0;
 uniform float row = 6.0;         // rangée pour la première moitié de la barre (coordonnée négative le long de la barre)
 uniform float row2 = 6.0;        // rangée pour la seconde moitié
@@ -35,7 +39,18 @@ void fragment() {
 			if (inner_len > 0.0 && abs(s) > inner_len) {
 				float cu = clamp((inner_len + band - abs(s)) / band, 0.0, 1.0);
 				float cv = clamp(0.5 - outward * d / band, 0.0, 1.0);
-				c = texture(corners, vec2(0.02 + 0.96 * cu, (r + 0.02 + 0.96 * cv) / rows)).rgb;
+				float a = s < 0.0 ? corner_a_neg : corner_a_pos;
+				if (use_pairs > 0.5 && a < 5.5 && r < 5.5 && abs(a - r) > 0.5) {
+					// deux peuples différents : équerre à coupure d'onglet (transposée si le peuple de la barre voisine passe après)
+					float i = min(a, r);
+					float j = max(a, r);
+					float idx = floor(i * (11.0 - i) / 2.0 + (j - i - 1.0) + 0.5);
+					vec2 q = a < r ? vec2(cu, cv) : vec2(cv, cu);
+					vec2 auv = vec2((mod(idx, 5.0) + 0.01 + 0.98 * q.x) / 5.0, (floor(idx / 5.0) + 0.01 + 0.98 * q.y) / 3.0);
+					c = texture(pairs, auv).rgb;
+				} else {
+					c = texture(corners, vec2(0.02 + 0.96 * cu, (r + 0.02 + 0.96 * cv) / rows)).rgb;
+				}
 			} else {
 				float v = clamp(0.5 - outward * d / band, 0.0, 1.0);
 				c = texture(strips, vec2(fract(s / module), (r + 0.03 + 0.94 * v) / rows)).rgb;

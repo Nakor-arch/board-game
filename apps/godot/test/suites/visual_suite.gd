@@ -26,6 +26,8 @@ static func run(t) -> void:
 	t.ok(strips != null and strips.get_width() == 1024 and strips.get_height() == (Peoples.IDS.size() + 1) * 192, "bandes de bord : une rangée par peuple puis le neutre, 1024 × 192 px")
 	var corners: Texture2D = Art.texture("table", "border_corners")
 	t.ok(corners != null and corners.get_width() == 192 and corners.get_height() == (Peoples.IDS.size() + 1) * 192, "pièces d'angle : une rangée par peuple puis le neutre, 192 px")
+	var pair_tex: Texture2D = Art.texture("table", "border_pairs")
+	t.ok(pair_tex != null and pair_tex.get_width() == 5 * 192 and pair_tex.get_height() == 3 * 192, "équerres d'angle entre peuples : 15 pièces (5 × 3), 192 px")
 	var atlas: Texture2D = Art.texture("table", "hex_tiles")
 	t.ok(atlas != null and atlas.get_width() == 4 * 256 and atlas.get_height() == Peoples.IDS.size() * 256, "planche de tuiles : 4 colonnes × une rangée par peuple, 256 px par tuile")
 	for n in [2, 3, 4]:

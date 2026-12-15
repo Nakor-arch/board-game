@@ -122,6 +122,7 @@ func _build_table() -> void:
 	var ry: float = 8.0 - 56.0 / 2.0   # le haut de la barre dépasse de 8 unités du dessus
 	var strips: Texture2D = Art.texture("table", "border_strips")
 	var corner_art: Texture2D = Art.texture("table", "border_corners")
+	var pair_art: Texture2D = Art.texture("table", "border_pairs")
 	for side in [["mine", Vector3(rim_outer * 2.0, 56.0, band), Vector3(0, ry, surf + band / 2.0), 1.0, 1.0], ["top", Vector3(rim_outer * 2.0, 56.0, band), Vector3(0, ry, -(surf + band / 2.0)), 1.0, -1.0],
 			["right", Vector3(band, 56.0, surf * 2.0), Vector3(surf + band / 2.0, ry, 0), 0.0, 1.0], ["left", Vector3(band, 56.0, surf * 2.0), Vector3(-(surf + band / 2.0), ry, 0), 0.0, -1.0]]:
 		var bar := MeshInstance3D.new()
@@ -141,6 +142,9 @@ func _build_table() -> void:
 		mat.set_shader_parameter("row", float(TILE_ROWS.size()))
 		if strips != null:
 			mat.set_shader_parameter("strips", strips)
+			if pair_art != null:
+				mat.set_shader_parameter("pairs", pair_art)
+				mat.set_shader_parameter("use_pairs", 1.0)
 			if corner_art != null:
 				mat.set_shader_parameter("corners", corner_art)
 			mat.set_shader_parameter("use_strips", 1.0)
@@ -302,6 +306,12 @@ func _push_borders(entries: Array) -> void:
 		if rim_materials.has(side):
 			rim_materials[side].set_shader_parameter("row", float(rows[side][0]))
 			rim_materials[side].set_shader_parameter("row2", float(rows[side][1]))
+	# équerres d'angle : le bras vertical vient de la barre voisine (côté de l'écran : le fond avec la barre du haut, le devant avec la barre « mine »)
+	if rim_materials.has("top") and rim_materials.has("mine"):
+		rim_materials["top"].set_shader_parameter("corner_a_neg", float(rows["left"][0]))
+		rim_materials["top"].set_shader_parameter("corner_a_pos", float(rows["right"][0]))
+		rim_materials["mine"].set_shader_parameter("corner_a_neg", float(rows["left"][1]))
+		rim_materials["mine"].set_shader_parameter("corner_a_pos", float(rows["right"][1]))
 
 
 static func rows_for_sides(entries: Array) -> Dictionary:
