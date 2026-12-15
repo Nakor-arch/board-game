@@ -28,7 +28,7 @@ def shrink(path: Path, max_side: int = 0, width: int = 0, **save_args) -> None:
     saved += before - path.stat().st_size
 
 
-for p in sorted((root / "assets/models").glob("*_Image_*.png")):
+for p in sorted((root / "assets/models").glob("*.png")):   # textures des modèles (extraites d'un glTF ou livrées à côté d'un FBX)
     shrink(p, max_side=MODEL_MAX, optimize=True)
 for p in sorted((root / "assets/art/cards").glob("*.webp")):
     shrink(p, width=CARD_W, quality=80)

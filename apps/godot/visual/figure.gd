@@ -88,7 +88,9 @@ const MODEL_IDLE := "Idle_7"
 static func model(card_id: String, height: float = MODEL_HEIGHT, animate: bool = true) -> Node3D:
 	var path: String = "%s%s.glb" % [MODEL_ROOT, card_id]
 	if not ResourceLoader.exists(path):
-		return null
+		path = "%s%s.fbx" % [MODEL_ROOT, card_id]   # modèle fourni en FBX (textures à côté)
+		if not ResourceLoader.exists(path):
+			return null
 	var scene: PackedScene = load(path)
 	if scene == null:
 		return null
@@ -138,14 +140,19 @@ static func _idle_name(ap: AnimationPlayer) -> String:
 static func _bounds(n: Node) -> AABB:
 	var box := AABB()
 	var first := true
-	var stack: Array = [n]
+	var stack: Array = [[n, Transform3D.IDENTITY]]   # [nœud, transformation de ses parents jusqu'à `n` inclus] : fonctionne hors de l'arbre
 	while not stack.is_empty():
-		var x: Node = stack.pop_back()
+		var it: Array = stack.pop_back()
+		var x: Node = it[0]
+		var xf: Transform3D = it[1]
+		if x is Node3D and x != n:
+			xf = xf * (x as Node3D).transform   # un FBX met souvent l'échelle (×100) et l'axe vertical sur son armature
 		if x is MeshInstance3D and x.mesh != null:
-			var b: AABB = (x as MeshInstance3D).global_transform * (x as MeshInstance3D).get_aabb() if x.is_inside_tree() else (x as MeshInstance3D).get_aabb()
+			var b: AABB = xf * (x as MeshInstance3D).get_aabb()
 			box = b if first else box.merge(b)
 			first = false
-		stack.append_array(x.get_children())
+		for c in x.get_children():
+			stack.append([c, xf])
 	return box
 
 
