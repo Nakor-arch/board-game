@@ -10,6 +10,7 @@ extends SubViewportContainer
 const Art = preload("res://ui/art.gd")
 const Figure = preload("res://visual/figure.gd")
 const Sectors = preload("res://visual/sectors.gd")
+const Board = preload("res://engine/board.gd")
 const SECTOR_SHADER = preload("res://visual/table_top.gdshader")
 const RIM_SHADER = preload("res://visual/rim_top.gdshader")
 
@@ -348,6 +349,67 @@ func set_hover(px: Variant) -> void:
 	var half: float = float(Sectors.TABLE.surface) * k
 	top_material.set_shader_parameter("hover", Vector2(w.x, w.z) / k)
 	top_material.set_shader_parameter("hover_on", 1.0 if absf(w.x) <= half and absf(w.z) <= half else 0.0)
+
+
+# --- cases du mode territoire ---------------------------------------------------------------
+
+const GRID_W := 40
+const GRID_H := 16
+const KIND_VALUE := {"neutral": 0.0, "terraforming": 0.33, "terraformed": 0.66, "capital": 1.0}
+const HL_VALUE := {"": 0.0, "place": 0.33, "move": 0.66, "attack": 1.0}
+
+var _cells_col: Image
+var _cells_fx: Image
+var _cells_ready: bool = false
+
+
+## Texel de la texture de données pour la case de centre `c` (pixels de référence) : demi-colonne et rangée de la grille.
+static func texel_of(c: Vector2) -> Vector2i:
+	return Vector2i(int(round(c.x / Sectors.HEX_W * 2.0)) + GRID_W / 2, int(round(c.y / Sectors.HEX_ROW)) + GRID_H / 2)
+
+
+## items : un par case de `Board` (même ordre) : {kind, color, people, hl} ; kind "neutral" = case nue. Active l'affichage par case.
+func set_cells(items: Array) -> void:
+	if not _cells_ready:
+		_cells_col = Image.create(GRID_W, GRID_H, false, Image.FORMAT_RGBA8)
+		_cells_fx = Image.create(GRID_W, GRID_H, false, Image.FORMAT_RGBA8)
+		_cells_ready = true
+	_cells_col.fill(Color(0, 0, 0, 0))
+	_cells_fx.fill(Color(0, 0, 0, 0))
+	for i in items.size():
+		var it: Dictionary = items[i]
+		var t: Vector2i = texel_of(Board.center(i))
+		if t.x < 0 or t.y < 0 or t.x >= GRID_W or t.y >= GRID_H:
+			continue
+		var kind: String = str(it.get("kind", "neutral"))
+		var row: int = TILE_ROWS.find(str(it.get("people", ""))) if kind != "neutral" else -1
+		var c: Color = it.get("color", Color(1, 1, 1))
+		_cells_col.set_pixel(t.x, t.y, Color(c.r, c.g, c.b, float(row + 1) / 8.0 if row >= 0 else 0.0))
+		_cells_fx.set_pixel(t.x, t.y, Color(KIND_VALUE.get(kind, 0.0), HL_VALUE.get(str(it.get("hl", "")), 0.0), 0.0, 1.0))
+	top_material.set_shader_parameter("cell_col", ImageTexture.create_from_image(_cells_col))
+	top_material.set_shader_parameter("cell_fx", ImageTexture.create_from_image(_cells_fx))
+	top_material.set_shader_parameter("grid_size", Vector2(GRID_W, GRID_H))
+	top_material.set_shader_parameter("use_cells", 1.0)
+
+
+## Temps (secondes) pour la pulsation des cases jouables.
+func set_pulse(t: float) -> void:
+	top_material.set_shader_parameter("pulse", t)
+
+
+## Case de `Board` sous le pixel `px` de la vue, ou -1 s'il n'y en a pas.
+func cell_at(px: Vector2) -> int:
+	var w: Vector3 = plane_point(px)
+	var u: float = RIM_W / REF_RIM
+	var ref := Vector2(w.x / u, w.z / u)
+	var best: int = -1
+	var best_d: float = Sectors.HEX_W * 0.58
+	for i in Board.count():
+		var d: float = ref.distance_to(Board.center(i))
+		if d < best_d:
+			best_d = d
+			best = i
+	return best
 
 
 func _push_sectors() -> void:

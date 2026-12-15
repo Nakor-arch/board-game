@@ -11,7 +11,7 @@ Projet Godot 4.7.2 de HexFight. **Étape 1 : le moteur de règles et l'IA**, por
 
 | Commande | Effet |
 |---|---|
-| `npm run godot:golden` | Régénère les parties de référence dans `apps/godot/test/golden/` à partir du moteur TS |
+| `npm run godot:golden` | (archive) Régénère les références TypeScript dans `apps/godot/test/golden/` : seules `static.json`, `canonical-vectors.json`, `visual.json` servent encore |
 | `godot --path apps/godot` | Lance le jeu dans une fenêtre (1280 × 720, paysage) |
 | `godot --path apps/godot -s res://tools/shots.gd -- /dossier` | Captures d'écran de l'écran de partie (2, 3, 4 joueurs, ciblage, fin), draft et configuration |
 | `npm run godot:web` | Exporte le jeu pour le web dans `apps/web/public/hexfight/` (ignoré par git) : wasm ≈ 38 Mo (gzip ≈ 9,7 Mo), pck ≈ 8 Mo ; le site le sert sur `#/hexfight` |
@@ -19,18 +19,25 @@ Projet Godot 4.7.2 de HexFight. **Étape 1 : le moteur de règles et l'IA**, por
 | `npm run godot:ios` | Exporte le projet Xcode (`apps/godot/build/ios/`). **Non exécuté à ce jour** : Xcode, les modèles d'export iOS de Godot et `HEXFIGHT_IOS_TEAM_ID` (identifiant d'équipe Apple, jamais versionné) sont requis ; le script le vérifie et s'arrête sinon |
 | `npm run godot:import` | Importe les images (nécessaire avant les tests ; lancé par `godot:test`) |
 | `godot --path apps/godot -s res://tools/anim_shots.gd -- /dossier` | Séquence de captures pendant une attaque |
-| `npm run godot:test` | Lance toutes les suites de parité dans Godot (environ 45 s) |
-| `npm run godot:test -- -- replay view` | Ne lance que certaines suites (`replay`, `view`, `ai`, `refusals`, `data`, `util`) |
+| `npm run godot:test` | Lance toutes les suites actives de `test/suites/` |
+| `npm run godot:test -- -- territory data` | Ne lance que certaines suites (`territory`, `board`, `interface`, `board_ui`, `data`, `util`…) |
 
-## Ce que la parité vérifie
+## Mode territoire (moteur de référence)
 
-À partir de 50 parties de référence (2, 3 et 4 joueurs, 8 graines, avec et sans draft, plus 2 parties où tout le monde passe jusqu'à la limite de manches), le moteur GDScript doit donner **exactement** :
+Le jeu se joue désormais sur un **plateau de cases hexagonales** (≈ 50 cases, `engine/board.gd`) : le moteur Godot est **la référence** ; le moteur TypeScript (`packages/hexfight`) reste en archive, sans parité. Règles complètes : `docs/superpowers/specs/2026-12-15-territoire-regles-design.md` (plan : `docs/superpowers/plans/2026-12-15-territoire.md`).
 
-- les mêmes états à chaque pas (empreinte FNV-1a de l'encodage canonique, états complets comparés sur 3 parties) ;
-- la même vue **du joueur courant** à chaque pas, les mêmes cibles d'attaque, le même verdict de `check_action` sur l'action jouée ;
-- la même décision de l'IA à chaque pas ;
-- les mêmes refus d'actions illégales (message à l'octet près) et les mêmes états pour les mutations acceptées ;
-- le même traitement des actions **mal formées** (champ manquant, type inattendu, nombres flottants du JSON) : cas fabriqués dans `malformed.json`. Quand le TS lève une exception (par exemple une attaque sans cible), le port refuse proprement avec « Cible introuvable. » ; ces cas ne sont pas comparés.
+- Chaque joueur a une **capitale** (30 PV) sur son secteur ; on pose une créature sur une case neutre voisine de son territoire pour la **terraformer** (convertie au début du tour suivant si la créature vit ; une nouvelle terraformation par tour) ou sur une de ses cases terraformées.
+- Les créatures avancent d'**une case** par tour (étape de combat) et attaquent **au contact** ; elles contre-attaquent, pas les capitales. Entrer sur une case neutre ou ennemie vide lance sa terraformation.
+- **Provocation** : les cases voisines d'une créature à Provocation sont interdites aux créatures ennemies (pas d'entrée, pas de terraformation).
+- Une case isolée (toutes ses voisines terraformées) prend la couleur du peuple qui l'entoure ; entre deux peuples, elle devient neutre.
+- **Nourriture** (10) : une créature en occupe 1 (coût 1 à 3) ou 2 (coût 4 et plus) tant qu'elle vit.
+- **Paliers de territoire** : 4 cases (+1/+1 aux créatures de peuple), 7 (+2/+2, nourriture 2 → 1), 10 (aucun effet pour l'instant).
+- Fin : capitale à 0 PV = éliminé (ses cases redeviennent neutres) ; dernier en vie gagne ; à la manche 20, le plus grand territoire, puis les PV de capitale.
+- Decks de 30 cartes : 15 neutres + 15 du peuple (5 exemplaires de chacune de ses 3 cartes).
+
+Fichiers : `engine/board.gd` (géométrie), `engine/territory.gd` (cases, pose, déplacement, conversion, case isolée), `engine/food.gd`, `engine/tiers.gd`, `engine/options.gd` (`place_cells`, `move_cells`, `attack_targets`), `engine/ai.gd`, `game/interaction.gd` + `game/session.gd` (modes `placeCell` et `attack` avec `cells`, `click_cell`), `visual/table_top.gdshader` (une texture de données par case, `TableScene.set_cells`).
+
+Tests : `test/suites/territory_suite.gd` (moteur, IA, parties scriptées), `board_suite.gd`, `interface_suite.gd`, `board_ui_suite.gd` (écran, clics, parties jouées aux clics). Les suites d'interface de l'ancien mode (autoplay, fx, interaction, mobile, session, table, ui) sont **en attente** dans `test/pending/` (hors lancement) : elles supposent l'ancien plateau en ligne et sont à réécrire.
 
 ## Fiabilité des tests
 
@@ -38,8 +45,7 @@ Le lanceur capte les erreurs d'exécution GDScript (`Logger`) : une erreur dans 
 
 ## Règles à respecter
 
-- **Un écart de comportement est un bug du port.** On ne corrige jamais la référence pour faire passer un test.
-- Une règle ne change **jamais d'abord ici** : on modifie le moteur TS (avec ses tests), puis `npm run godot:golden`, puis on met le port à jour jusqu'à ce que `npm run godot:test` repasse.
+- Le moteur Godot est la référence des règles : on modifie le moteur et ses tests ici ; le TypeScript n'est plus tenu à jour.
 - État de jeu = `Dictionary`/`Array` JSON-compatibles ; une valeur `undefined` du TS est une **clé absente** (jamais `null`) ; les tris du TS sont stables, donc `Util.stable_sort` ; les entiers 32 bits de l'aléa sont masqués (`& 0xFFFFFFFF`).
 - Pas de `class_name` : chaque module est chargé par `preload("res://engine/xxx.gd")` (fonctions `static`). `turn.gd` charge `draft.gd` à l'exécution pour éviter un cycle de `preload`.
 - Les scripts de `engine/` n'utilisent aucun nœud ni scène : ils servent aussi à un futur serveur.

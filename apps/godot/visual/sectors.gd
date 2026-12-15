@@ -41,19 +41,18 @@ static func surface_half() -> float:
 	return float(TABLE.surface) / float(TABLE.rim_outer) * 238.0
 
 
-## Centres des cases de la grille posées entièrement sur le dessus (pixels de référence, centre de la table en 0,0).
+## Centres des cases de la grille dont le centre est sur le dessus (celles du bord peuvent être coupées) (pixels de référence, centre de la table en 0,0).
 static func grid() -> Array:
 	var out: Array = []
 	var half: float = surface_half()
-	var hexr: float = HEX_W / sqrt(3.0)   # rayon (centre → pointe)
-	var jmax: int = int(floor((half - hexr) / HEX_ROW))
+	var jmax: int = int(floor(half / HEX_ROW))   # rangées dont le centre est sur le dessus : celles du bord sont coupées par la table
 	for j in range(-jmax, jmax + 1):
 		var off: float = HEX_W / 2.0 if (j % 2 != 0) else 0.0
 		var y: float = j * HEX_ROW
 		var imax: int = int(ceil(half / HEX_W)) + 1
 		for i in range(-imax, imax + 1):
 			var x: float = i * HEX_W + off
-			if absf(x) + HEX_W / 2.0 <= half + 0.01:
+			if absf(x) <= half + 0.01:
 				out.append(Vector2(x, y))
 	return out
 

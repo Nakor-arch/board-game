@@ -45,7 +45,7 @@ func _init(vertical_fan: bool = false, compact: bool = false) -> void:
 		add_child(info)
 
 
-func update(p: Dictionary, is_current: bool, is_target: bool) -> void:
+func update(p: Dictionary, is_current: bool, is_target: bool, extra: String = "") -> void:
 	hero.update(p, is_current, is_target)
 	var n: int = mini(p.handSize, MAX_BACKS)
 	while fan.get_child_count() > n:
@@ -59,3 +59,5 @@ func update(p: Dictionary, is_current: bool, is_target: bool) -> void:
 		back.add_theme_stylebox_override("panel", Theme_.box(Color("#3b2a5a"), Color("#c9b57a"), 1, 3))
 		fan.add_child(back)
 	info.text = "Main %d · Deck %d" % [p.handSize, p.deckSize]
+	if extra != "":
+		info.text += "\n" + extra

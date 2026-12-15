@@ -4,6 +4,7 @@ extends RefCounted
 const Config = preload("res://engine/config.gd")
 const Effects = preload("res://engine/effects.gd")
 const Util = preload("res://engine/util.gd")
+const Territory = preload("res://engine/territory.gd")
 
 
 static func start_turn(state: Dictionary) -> void:
@@ -14,6 +15,8 @@ static func start_turn(state: Dictionary) -> void:
 	for m in p.board:
 		m.exhausted = false
 		m.attacked = false
+		m.moved = false
+	Territory.start_of_turn(state, p)
 	state.phase = "play"
 	Effects.draw_card(state, p)
 	Effects.remove_dead(state)
@@ -31,10 +34,12 @@ static func _finish_by_limit(state: Dictionary) -> void:
 				return i
 		return -1
 	alive = Util.stable_sort(alive, func(a, b):
+		var ta: int = Territory.count(state, a.id)
+		var tb: int = Territory.count(state, b.id)
+		if tb != ta:
+			return tb - ta
 		if b.hp != a.hp:
 			return b.hp - a.hp
-		if b.board.size() != a.board.size():
-			return b.board.size() - a.board.size()
 		return index_of.call(a) - index_of.call(b))
 	state.finished = true
 	state.winner = alive[0].id if alive.size() > 0 else null

@@ -5,6 +5,7 @@ const Config = preload("res://engine/config.gd")
 const HeroPowers = preload("res://engine/hero_powers.gd")
 const Effects = preload("res://engine/effects.gd")
 const Util = preload("res://engine/util.gd")
+const Territory = preload("res://engine/territory.gd")
 
 
 ## Résout le pouvoir de héros. Renvoie une erreur ou null. N'appelle pas remove_dead.
@@ -43,9 +44,10 @@ static func use_hero_power(state: Dictionary, p: Dictionary, a: Dictionary) -> V
 			p.hand.remove_at(hi)
 			Effects.draw_card(state, p)
 		"sylvains":
-			if p.board.size() >= Config.MAX_BOARD:
-				return "Votre plateau est plein."
-			Effects.summon_minion(state, p, "rejeton")
+			var cell: int = Territory.summon_cell(state, p, p.capital)
+			if cell < 0:
+				return "Aucune case libre pour invoquer."
+			Effects.summon_minion(state, p, "rejeton", cell)
 	p.mana -= Config.HERO_POWER_COST
 	p.heroPowerUsed = true
 	return null

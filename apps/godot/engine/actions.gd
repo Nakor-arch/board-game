@@ -8,6 +8,9 @@ const HeroPowerUse = preload("res://engine/hero_power_use.gd")
 const Turn = preload("res://engine/turn.gd")
 const Draft = preload("res://engine/draft.gd")
 const Util = preload("res://engine/util.gd")
+const Territory = preload("res://engine/territory.gd")
+const Board = preload("res://engine/board.gd")
+const Food = preload("res://engine/food.gd")
 
 
 static func _fail(error: String) -> Dictionary:
@@ -23,23 +26,41 @@ static func _play_card(state: Dictionary, p: Dictionary, a: Dictionary) -> Varia
 		return "Carte inconnue."
 	if p.mana < card.cost:
 		return "Pas assez de mana."
-	if card.type == "minion" and p.board.size() >= Config.MAX_BOARD:
-		return "Votre plateau est plein."
+	if card.type == "minion" and Food.cost(state, p, card.id) > Food.available(state, p):
+		return "Pas assez de nourriture."
+	if card.type == "minion":
+		var cell_err: Variant = Territory.can_place(state, p, a.get("cell"))
+		if cell_err != null:
+			return cell_err
 	var effect: Variant = card.effect if card.type == "spell" else card.get("battlecry")
 	if card.type == "spell" and Effects.needs_target(effect) and not Effects.has_valid_target(state, p, effect):
 		return "Aucune cible valide pour ce sort."
 	p.mana -= card.cost
 	p.hand.remove_at(hi)
 	if card.type == "minion":
-		Effects.summon_minion(state, p, card.id)
+		Effects.summon_minion(state, p, card.id, a.cell)
 	if effect != null:
 		var skip: bool = card.type == "minion" and Effects.needs_target(effect) and not Effects.has_valid_target(state, p, effect)
 		if not skip:
-			var err: Variant = Effects.apply_effect(state, p, effect, a.get("target"))
+			var err: Variant = Effects.apply_effect(state, p, effect, a.get("target"), a.get("cell", -1) if card.type == "minion" else -1)
 			if err != null:
 				return err
 	state.log.append("%s joue %s." % [p.name, card.name])
 	return null
+
+
+static func _move(state: Dictionary, p: Dictionary, a: Dictionary) -> Variant:
+	var m: Variant = null
+	for x in p.board:
+		if Util.same(x.uid, a.get("uid")):
+			m = x
+			break
+	if m == null:
+		return "Serviteur introuvable."
+	var err: Variant = Territory.move(state, p, m, a.get("cell"))
+	if err == null:
+		state.log.append("%s avance un serviteur." % p.name)
+	return err
 
 
 static func _attack(state: Dictionary, p: Dictionary, a: Dictionary) -> Variant:
@@ -74,18 +95,9 @@ static func _attack(state: Dictionary, p: Dictionary, a: Dictionary) -> Variant:
 		return "Cible introuvable."
 	if defender_owner.id == p.id:
 		return "Vous ne pouvez pas attaquer vos propres unités."
-	var taunts: Array = []
-	for x in defender_owner.board:
-		if x.keywords.has("taunt"):
-			taunts.append(x)
-	if taunts.size() > 0:
-		var protected_target := false
-		if defender_minion != null:
-			for tt in taunts:
-				if tt.uid == defender_minion.uid:
-					protected_target = true
-		if not protected_target:
-			return "Une Provocation protège cet adversaire."
+	var target_cell: int = defender_minion.cell if defender_minion != null else defender_owner.capital
+	if not Board.adjacent(m.cell, target_cell):
+		return "Cette cible est trop loin : on attaque au contact."
 	if defender_minion != null:
 		defender_minion.health -= power
 		m.health -= defender_minion.attack + defender_minion.bonusAttack
@@ -133,6 +145,14 @@ static func apply_action(state: Dictionary, action: Dictionary) -> Dictionary:
 			var err2: Variant = HeroPowerUse.use_hero_power(s, p, action)
 			if err2 != null:
 				return _fail(err2)
+			Effects.remove_dead(s)
+			res = {"ok": true, "state": s}
+		"move":
+			if s.phase != "combat":
+				return _fail("On déplace ses serviteurs pendant l’étape de combat.")
+			var err4: Variant = _move(s, p, action)
+			if err4 != null:
+				return _fail(err4)
 			Effects.remove_dead(s)
 			res = {"ok": true, "state": s}
 		"attack":

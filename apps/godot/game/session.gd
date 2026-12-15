@@ -9,6 +9,7 @@ const Territory = preload("res://visual/territory.gd")
 const Pace = preload("res://game/pace.gd")
 const TurnTimer = preload("res://game/turn_timer.gd")
 const View = preload("res://engine/view.gd")
+const Options = preload("res://engine/options.gd")
 const Config = preload("res://engine/config.gd")
 
 signal changed
@@ -248,6 +249,8 @@ func click_hand(i: int) -> void:
 	match a.kind:
 		"direct":
 			_act({"type": "playCard", "player": HUMAN, "handIndex": i})
+		"cell":
+			_set_mode({"kind": "placeCell", "handIndex": i, "cells": a.cells})
 		"target":
 			_set_mode({"kind": "cardTarget", "handIndex": i, "targets": a.targets})
 		"blocked":
@@ -261,11 +264,38 @@ func is_target(t: Dictionary) -> bool:
 func _resolve(t: Dictionary) -> void:
 	match mode.kind:
 		"cardTarget":
-			_act({"type": "playCard", "player": HUMAN, "handIndex": mode.handIndex, "target": t})
+			var play: Dictionary = {"type": "playCard", "player": HUMAN, "handIndex": mode.handIndex, "target": t}
+			if mode.has("cell"):
+				play["cell"] = mode.cell
+			_act(play)
 		"powerTarget":
 			_act({"type": "heroPower", "player": HUMAN, "target": t})
 		"attack":
 			_act({"type": "attack", "player": HUMAN, "attacker": mode.uid, "target": t})
+
+
+## Clic sur une case du plateau : pose d'une créature, déplacement du serviteur choisi, ou sélection de son occupant.
+func click_cell(cell: int) -> void:
+	if _disposed or locked:
+		return
+	if mode.kind == "placeCell" and mode.cells.has(cell):
+		var play: Dictionary = {"type": "playCard", "player": HUMAN, "handIndex": mode.handIndex, "cell": cell}
+		var why: Variant = Options.check_action(view, play)
+		if why == null:
+			_act(play)
+		else:
+			var a: Dictionary = Interaction._targeted_or_blocked(view, play, str(why))
+			if a.kind == "target":
+				_set_mode({"kind": "cardTarget", "handIndex": mode.handIndex, "cell": cell, "targets": a.targets})
+			else:
+				_block(str(why))
+		return
+	if mode.kind == "attack" and mode.get("cells", []).has(cell):
+		_act({"type": "move", "player": HUMAN, "uid": mode.uid, "cell": cell})
+		return
+	var occupant: int = int(view.cells[cell].uid) if cell >= 0 and cell < view.cells.size() else 0
+	if occupant != 0:
+		click_minion(occupant)
 
 
 func click_hero(player_id: String) -> void:
@@ -287,7 +317,7 @@ func click_minion(uid: int) -> void:
 		_set_mode({"kind": "idle"})
 		return
 	if Interaction.ready_attackers(view).has(uid):
-		_set_mode({"kind": "attack", "uid": uid, "targets": Interaction.attack_options(view, uid)})
+		_set_mode({"kind": "attack", "uid": uid, "targets": Interaction.attack_options(view, uid), "cells": Interaction.move_options(view, uid)})
 
 
 func click_power() -> void:

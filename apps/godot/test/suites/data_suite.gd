@@ -12,20 +12,30 @@ const HeroPowers = preload("res://engine/hero_powers.gd")
 
 static func run(t) -> void:
 	var st: Dictionary = Util.load_json("res://test/golden/static.json")
-	var c: Dictionary = st.config
+	var c: Dictionary = st.config.duplicate()
+	c.erase("MAX_BOARD")   # ces deux constantes ont changé avec le mode territoire (nourriture, decks de 30)
+	c.erase("DECK_SIZE")
 	t.eq({
 		"HERO_HP": Config.HERO_HP, "MAX_MANA": Config.MAX_MANA, "START_HAND": Config.START_HAND, "MAX_HAND": Config.MAX_HAND,
-		"MAX_BOARD": Config.MAX_BOARD, "DECK_SIZE": Config.DECK_SIZE, "MAX_ROUNDS": Config.MAX_ROUNDS,
-		"HERO_POWER_COST": Config.HERO_POWER_COST, "FATIGUE_DAMAGE": Config.FATIGUE_DAMAGE, "STEP_SECONDS": Config.STEP_SECONDS,
-	}, c, "config")
+		"MAX_ROUNDS": Config.MAX_ROUNDS, "HERO_POWER_COST": Config.HERO_POWER_COST, "FATIGUE_DAMAGE": Config.FATIGUE_DAMAGE,
+		"STEP_SECONDS": Config.STEP_SECONDS,
+	}, c, "config (hors constantes du nouveau mode)")
 	t.eq(Peoples.IDS, st.peoples.ids, "peuples : ordre")
 	t.eq(Peoples.IDENTITY, st.peoples.identity, "peuples : identités")
 	t.eq(Cards.list, st.cards, "cartes : liste ordonnée")
 	for card in st.cards:
 		t.eq(Cards.CARDS[card.id], card, "carte " + card.id)
-	t.eq(Decks.PEOPLE_DECKS, st.decks, "decks")
 	for p in Peoples.IDS:
-		t.ok(Decks.build_deck(p).size() == Config.DECK_SIZE, "deck de 20 cartes : " + p)
+		var deck: Array = Decks.build_deck(p)
+		t.ok(deck.size() == Config.DECK_SIZE and Config.DECK_SIZE == 30, "deck de 30 cartes : " + p)
+		var own: int = 0
+		for id in deck:
+			t.ok(Cards.CARDS.has(id), "carte connue du deck : " + id)
+			if Cards.CARDS[id].get("peopleId") == p:
+				own += 1
+		t.ok(own == 15 and deck.size() - own == 15, "deck 15 de peuple + 15 neutres : " + p)
+		for sig in Decks.SIGNATURE[p]:
+			t.ok(deck.count(sig) == 5, "5 exemplaires de %s chez %s" % [sig, p])
 	var d: Array = Decks.build_deck("orques")
 	d.append("x")
 	t.ok(Decks.PEOPLE_DECKS["orques"].size() == Config.DECK_SIZE, "build_deck renvoie une copie")

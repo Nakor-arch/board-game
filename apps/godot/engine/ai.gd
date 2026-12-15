@@ -7,6 +7,7 @@ const Cards = preload("res://engine/cards.gd")
 const HeroPowers = preload("res://engine/hero_powers.gd")
 const Options = preload("res://engine/options.gd")
 const Util = preload("res://engine/util.gd")
+const Board = preload("res://engine/board.gd")
 
 
 static func _strength(m: Dictionary) -> int:
@@ -54,12 +55,38 @@ static func _play_action(view: Dictionary, me: Dictionary) -> Variant:
 		if effect != null and effect.kind == "heal" and me.hp > Config.HERO_HP - 3:
 			continue
 		var action: Dictionary = {"type": "playCard", "player": me.id, "handIndex": o.i}
+		if card.type == "minion":
+			var cell: int = _best_cell(view, me, Options.place_cells(view, o.i))
+			if cell < 0:
+				continue
+			action["cell"] = cell
 		var target: Variant = _target_for(view, me, effect)
 		if target != null:
 			action["target"] = target
 		if Options.check_action(view, action) == null:
 			return action
 	return null
+
+
+## Distance de `cell` à la capitale adverse vivante la plus proche.
+static func _front_distance(view: Dictionary, cell: int) -> int:
+	var best: int = 1 << 30
+	for p in view.players:
+		if p.id != view.me and p.alive:
+			best = mini(best, Board.distance(cell, p.capital))
+	return best
+
+
+## La case la plus avancée vers l'ennemi (à égalité : la première).
+static func _best_cell(view: Dictionary, _me: Dictionary, cells: Array) -> int:
+	var best: int = -1
+	var best_d: int = 1 << 30
+	for c in cells:
+		var d: int = _front_distance(view, c)
+		if d < best_d:
+			best_d = d
+			best = c
+	return best
 
 
 static func _cost(id: Variant) -> int:
@@ -140,6 +167,28 @@ static func _combat_action(view: Dictionary, me: Dictionary) -> Variant:
 			var action: Dictionary = {"type": "attack", "player": me.id, "attacker": m.uid, "target": target}
 			if Options.check_action(view, action) == null:
 				return action
+	return _move_action(view, me)
+
+
+## Avance un serviteur prêt vers la capitale adverse la plus proche (il ne quitte pas une case qu'il est en train de convertir).
+static func _move_action(view: Dictionary, me: Dictionary) -> Variant:
+	for m in me.board:
+		if m.exhausted or m.moved:
+			continue
+		if view.cells[m.cell].kind == "terraforming":
+			continue
+		var here: int = _front_distance(view, m.cell)
+		if here <= 1:
+			continue
+		var best: int = -1
+		var best_d: int = here
+		for c in Options.move_cells(view, m.uid):
+			var d: int = _front_distance(view, c)
+			if d < best_d:
+				best_d = d
+				best = c
+		if best >= 0:
+			return {"type": "move", "player": me.id, "uid": m.uid, "cell": best}
 	return null
 
 
