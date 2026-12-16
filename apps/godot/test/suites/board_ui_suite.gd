@@ -81,6 +81,8 @@ static func _hero_animations(t) -> void:
 		var idle_hero: Node3D = HeroFigure.build(people)
 		t.tree.root.add_child(idle_hero)
 		var ia: AnimationPlayer = idle_hero.get_meta("hero_player")
+		for kind in ["death", "stomp", "cheer", "cheer2", "point"]:
+			t.ok(idle_hero.get_meta("hero_anims", {}).has(kind), "héros %s : animation « %s »" % [people, kind])
 		t.ok(idle_hero.get_meta("hero_anims", {}).has("idle") and ia.is_playing() and ia.get_animation(ia.current_animation).loop_mode == Animation.LOOP_LINEAR, "héros %s : animation « inactif » en boucle" % people)
 		idle_hero.queue_free()
 	for people in ["nomades", "nains", "fermiers", "sylvains", "marchands"]:   # « taper du pied » reporté de l'orque (tools/retarget_anim.gd)
@@ -88,7 +90,10 @@ static func _hero_animations(t) -> void:
 		t.tree.root.add_child(hero)
 		t.ok(HeroFigure.play(hero, "stomp") > 1.0, "héros %s : animation « taper du pied » reportée" % people)
 		hero.queue_free()
-	var plain: Node3D = HeroFigure.build("marchands")   # sans modèle ni animation : rien ne plante
+	var plain := Node3D.new()   # sans modèle ni animation : rien ne plante
+	var plain_body := Node3D.new()
+	plain_body.name = "Hero"
+	plain.add_child(plain_body)
 	t.tree.root.add_child(plain)
 	t.ok(HeroFigure.play(plain, "cheer") == 0.0, "héros sans animation : mouvement de remplacement")
 	plain.queue_free()

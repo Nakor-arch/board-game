@@ -58,7 +58,7 @@ static func build(people_id: String) -> Node3D:
 ## une créature depuis sa main). Les animations viennent du modèle (reconnues à leur nom : idle, death /
 ## die, stomp, cheer / victory, point) et de fichiers `assets/models/anims/hero-<peuple>_<idle|death|stomp|cheer|point>.anim` (voir `tools/extract_anim.gd`).
 ## Sans animation fournie, un mouvement simple les remplace (chute, saut) ; sans « idle », le héros reste dans la pose du modèle.
-const KINDS := ["idle", "death", "stomp", "cheer", "point"]
+const KINDS := ["idle", "death", "stomp", "cheer", "cheer2", "point"]   # « cheer2 » : seconde danse, tirée au hasard avec « cheer »
 const ANIM_DIR := "res://assets/models/anims/"
 const LOOPED := ["idle"]
 
@@ -137,6 +137,8 @@ static func play(root: Node3D, kind: String) -> float:
 		root.set_meta("hero_dead", true)
 	var ap: AnimationPlayer = root.get_meta("hero_player") if root.has_meta("hero_player") else null
 	var kinds: Dictionary = root.get_meta("hero_anims", {})
+	if kind == "cheer" and kinds.has("cheer2") and randi() % 2 == 0:
+		kind = "cheer2"   # danse de victoire tirée au hasard
 	if ap != null and is_instance_valid(ap) and kinds.has(kind):
 		ap.play(kinds[kind])
 		return ap.get_animation(kinds[kind]).length
