@@ -77,7 +77,7 @@ static func _hero_animations(t) -> void:
 	t.ok(orc.get_meta("hero_dead", false), "le héros est mort")
 	HeroFigure.play(orc, "stomp")   # un mort ne réagit plus
 	orc.queue_free()
-	for people in ["nomades", "nains", "fermiers", "sylvains"]:   # « taper du pied » reporté de l'orque (tools/retarget_anim.gd)
+	for people in ["nomades", "nains", "fermiers", "sylvains", "marchands"]:   # « taper du pied » reporté de l'orque (tools/retarget_anim.gd)
 		var hero: Node3D = HeroFigure.build(people)
 		t.tree.root.add_child(hero)
 		t.ok(HeroFigure.play(hero, "stomp") > 1.0, "héros %s : animation « taper du pied » reportée" % people)
