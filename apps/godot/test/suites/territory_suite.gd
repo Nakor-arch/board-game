@@ -28,6 +28,7 @@ static func run(t) -> void:
 	_placement(t)
 	_turn_start(t)
 	_moves(t)
+	_disconnected(t)
 	_attacks(t)
 	_endgame(t)
 	_new_cards(t)
@@ -173,6 +174,39 @@ static func _creation(t) -> void:
 		t.eq(FromView.state_from_view(v).cells, s.cells, "%d joueurs : l'état reconstruit garde le plateau" % n)
 
 
+## Un territoire coupé de la capitale devient neutre.
+static func _disconnected(t) -> void:
+	var s: Dictionary = _new(2)
+	var cap: int = s.players[0].capital
+	var near: int = Board.neighbors(cap)[0]
+	var chain: int = -1
+	for nb in Board.neighbors(near):
+		if nb != cap and s.cells[nb].kind == "neutral" and not Board.adjacent(cap, nb):
+			chain = nb
+			break
+	var far: int = -1
+	for i in s.cells.size():
+		if s.cells[i].kind == "neutral" and not Board.adjacent(near, i) and i != near and not Board.neighbors(i).has(chain) and i != chain:
+			far = i
+			break
+	_own(s, near, "terraformed", "p0")
+	_own(s, chain, "terraformed", "p0")
+	_own(s, far, "terraformed", "p0")
+	Territory.settle_isolated(s)
+	t.ok(s.cells[near].kind == "terraformed" and s.cells[chain].kind == "terraformed", "territoire relié à la capitale : conservé")
+	t.ok(s.cells[far].kind == "neutral" and s.cells[far].owner == "", "case coupée de la capitale : neutre")
+	# la case qui reliait est reprise : la suite est coupée à son tour
+	_own(s, near, "neutral", "")
+	Territory.settle_isolated(s)
+	t.ok(s.cells[chain].kind == "neutral", "la chaîne coupée de la capitale devient neutre")
+	# une terraformation qui ne touche plus de case reliée est abandonnée
+	var s2: Dictionary = _new(2)
+	_own(s2, far, "terraforming", "p0")
+	s2.players[0].terraUsed = true
+	Territory.settle_isolated(s2)
+	t.ok(s2.cells[far].kind == "neutral" and not s2.players[0].terraUsed, "terraformation coupée de la capitale : abandonnée")
+
+
 static func _own(s: Dictionary, cell: int, kind: String, owner: String) -> void:
 	s.cells[cell].kind = kind
 	s.cells[cell].owner = owner
@@ -215,6 +249,10 @@ static func _turn_start(t) -> void:
 	var mid: int = _inner_cell(s2)
 	for n in Board.neighbors(mid):
 		_own(s2, n, "terraformed", "p0")
+	for i in s2.cells.size():   # territoire relié à la capitale : toutes les cases libres autour de la case du milieu, jusqu'à la capitale
+		if s2.cells[i].kind == "neutral" and i != mid and s2.cells[i].owner == "":
+			_own(s2, i, "terraformed", "p0")
+	_own(s2, mid, "neutral", "")
 	Territory.settle_isolated(s2)
 	t.ok(s2.cells[mid].kind == "terraformed" and s2.cells[mid].owner == "p0", "case isolée : prend le peuple qui l'entoure")
 	# entre deux peuples → neutre (même si elle appartenait à l'un d'eux)
@@ -241,11 +279,11 @@ static func _turn_start(t) -> void:
 	t.ok(s5.cells[cap1].kind == "capital" and s5.cells[cap1].owner == "p1", "la capitale n'est jamais convertie")
 	# le bord du plateau compte comme un mur : une case de bord entourée par un seul peuple est reprise
 	var edge: int = -1
-	for i in s2.cells.size():
-		if Board.neighbors(i).size() < 6 and s2.cells[i].kind == "neutral" and Board.neighbors(i).all(func(n): return s2.cells[n].kind == "neutral"):
+	var s6: Dictionary = _new(2)
+	for i in s6.cells.size():
+		if Board.neighbors(i).size() < 6 and s6.cells[i].kind == "neutral" and Board.neighbors(i).all(func(n): return s6.cells[n].kind == "neutral"):
 			edge = i
 			break
-	var s6: Dictionary = _new(2)
 	for n in Board.neighbors(edge):
 		_own(s6, n, "terraformed", "p1")
 	Territory.settle_isolated(s6)

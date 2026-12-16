@@ -185,8 +185,48 @@ static func settle_isolated(state: Dictionary) -> void:
 				c.kind = "neutral"
 				c.owner = ""
 				changed = true
+		if prune_disconnected(state):
+			changed = true
 		if not changed:
 			return
+
+
+## Un territoire coupé de sa capitale devient neutre : une case terraformée doit être reliée à la capitale de son propriétaire par des cases
+## terraformées ; une case en terraformation doit toucher une case reliée. Renvoie vrai si une case a changé.
+static func prune_disconnected(state: Dictionary) -> bool:
+	var linked: Dictionary = {}   # cases reliées à une capitale
+	var queue: Array = []
+	for i in state.cells.size():
+		if state.cells[i].kind == "capital":
+			linked[i] = true
+			queue.append(i)
+	while not queue.is_empty():
+		var cur: int = queue.pop_back()
+		for nb in Board.neighbors(cur):
+			var o: Dictionary = state.cells[nb]
+			if not linked.has(nb) and o.kind == "terraformed" and o.owner == state.cells[cur].owner:
+				linked[nb] = true
+				queue.append(nb)
+	var changed: bool = false
+	for i in state.cells.size():
+		var c: Dictionary = state.cells[i]
+		if linked.has(i) or c.kind == "neutral" or c.kind == "capital":
+			continue
+		var ok: bool = false
+		if c.kind == "terraforming":
+			for nb in Board.neighbors(i):
+				if linked.has(nb) and state.cells[nb].owner == c.owner:
+					ok = true
+					break
+		if not ok:
+			if c.kind == "terraforming":
+				for pl in state.players:
+					if pl.id == c.owner:
+						pl.terraUsed = false
+			c.kind = "neutral"
+			c.owner = ""
+			changed = true
+	return changed
 
 
 ## Déplace le serviteur `m` du joueur d'une case vers une case adjacente libre. Renvoie le refus ou null.
