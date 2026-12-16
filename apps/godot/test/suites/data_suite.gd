@@ -11,7 +11,7 @@ const HeroPowers = preload("res://engine/hero_powers.gd")
 
 
 ## Cartes d'origine rééquilibrées depuis (simulations IA, `tools/balance.gd`) : elles diffèrent volontairement de l'archive TypeScript.
-const REBALANCED := ["berserker", "hurlement", "seigneur-orque", "brute", "epouvantail", "moisson", "taureau", "grange", "vieux-paysan"]
+const REBALANCED := ["berserker", "hurlement", "seigneur-orque", "brute", "epouvantail", "moisson", "taureau", "grange", "vieux-paysan", "forgeron", "garde-de-pierre", "chamane", "cavalier-des-dunes", "dryade", "floraison", "ent"]
 
 
 static func run(t) -> void:
@@ -47,6 +47,7 @@ static func run(t) -> void:
 	t.ok(Decks.PEOPLE_DECKS["orques"].size() == Config.DECK_SIZE, "build_deck renvoie une copie")
 	var powers: Dictionary = st.heroPowers.duplicate(true)
 	powers["orques"] = HeroPowers.HERO_POWERS["orques"]   # Rage rééquilibrée : +2 attaque
+	powers["nains"] = HeroPowers.HERO_POWERS["nains"]     # Bouclier de pierre rééquilibré : +1 armure
 	t.eq(HeroPowers.HERO_POWERS, powers, "pouvoirs de héros")
 	for entry in st.rng:
 		var seed: int = entry.seed

@@ -36,7 +36,7 @@ static func use_hero_power(state: Dictionary, p: Dictionary, a: Dictionary) -> V
 			if err != null:
 				return err
 		"nains":
-			p.armor += 2
+			p.armor += 1
 		"marchands":
 			var hi: Variant = a.get("handIndex")
 			if typeof(hi) != TYPE_INT or hi < 0 or hi >= p.hand.size():

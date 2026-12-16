@@ -690,14 +690,14 @@ static func _tiers(t) -> void:
 	var s: Dictionary = _play_state()
 	s.players[0].peopleId = "nains"
 	_give_cells(s, "p0", 3)   # + la capitale : 4 cases
-	var own: Dictionary = Effects.summon_minion(s, s.players[0], "garde-de-pierre", _free_owned(s, "p0"))   # peuple : 4/6
+	var own: Dictionary = Effects.summon_minion(s, s.players[0], "garde-de-pierre", _free_owned(s, "p0"))   # peuple : 4/5
 	var neutral_m: Dictionary = Effects.summon_minion(s, s.players[0], "soldat", _free_owned(s, "p0"))      # neutre : 3/3
 	Effects.remove_dead(s)
-	t.ok(own.attack == 5 and own.health == 7 and own.maxHealth == 7, "palier 1 : +1/+1 pour une créature de peuple")
+	t.ok(own.attack == 5 and own.health == 6 and own.maxHealth == 6, "palier 1 : +1/+1 pour une créature de peuple")
 	t.ok(neutral_m.attack == 3 and neutral_m.health == 3, "les neutres ne profitent jamais des paliers")
 	_give_cells(s, "p0", 3)   # 7 cases
 	Effects.remove_dead(s)
-	t.ok(own.attack == 6 and own.health == 8, "palier 2 : +2/+2 au total (pas +3)")
+	t.ok(own.attack == 6 and own.health == 7, "palier 2 : +2/+2 au total (pas +3)")
 	# perte de cases : le bonus disparaît, une créature qui tombe à 0 PV meurt, sa case et sa nourriture sont libérées
 	own.health = 2   # blessée : 2/8 → 6 cases perdues ramène à 4/6 +... on retire 2 points de vie
 	var lost: int = 0
@@ -779,7 +779,7 @@ static func _new_cards(t) -> void:
 	p.hand = ["bastion", "rune-de-pierre"]
 	p.mana = 10
 	var r: Dictionary = _play(s, 0, spot)
-	t.ok(r.ok and r.state.players[0].armor == 3 and r.state.players[0].board[0].health == 9 and "taunt" in r.state.players[0].board[0].keywords, "Bastion : 3/9, Provocation, +3 armure")
+	t.ok(r.ok and r.state.players[0].armor == 2 and r.state.players[0].board[0].health == 9 and "taunt" in r.state.players[0].board[0].keywords, "Bastion : 3/9, Provocation, +2 armure")
 	var m: Dictionary = r.state.players[0].board[0]
 	var r2: Dictionary = Actions.apply_action(r.state, {"type": "playCard", "player": "p0", "handIndex": 0, "target": {"kind": "minion", "uid": m.uid}})
 	t.ok(r2.ok and r2.state.players[0].board[0].health == 12 and r2.state.players[0].board[0].attack == 3, "Rune de pierre : +0/+3")
