@@ -60,7 +60,27 @@ static func run(t) -> void:
 	await _heroes(t)
 	await _under_figure(t)
 	await _spin(t)
+	_hero_animations(t)
 	_autoplay(t)
+
+
+static func _hero_animations(t) -> void:
+	var HeroFigure = load("res://visual/hero_figure.gd")
+	t.ok(HeroFigure.kind_of("Angry_Ground_Stomp_2") == "stomp" and HeroFigure.kind_of("Idle_12") == "idle" and HeroFigure.kind_of("Dying") == "death" and HeroFigure.kind_of("Victory_Cheer") == "cheer" and HeroFigure.kind_of("Walk") == "", "genre d'animation d'après son nom")
+	var orc: Node3D = HeroFigure.build("orques")
+	t.tree.root.add_child(orc)
+	var kinds: Dictionary = orc.get_meta("hero_anims", {})
+	t.ok(kinds.has("stomp"), "le héros orque a l'animation « taper du pied » (%s)" % str(kinds))
+	t.ok(HeroFigure.play(orc, "stomp") > 1.0, "taper du pied dure plus d'une seconde")
+	t.ok(HeroFigure.play(orc, "cheer") == 0.0 or kinds.has("cheer"), "sans animation, le héros lève les bras par un mouvement de remplacement")
+	HeroFigure.play(orc, "death")
+	t.ok(orc.get_meta("hero_dead", false), "le héros est mort")
+	HeroFigure.play(orc, "stomp")   # un mort ne réagit plus
+	orc.queue_free()
+	var plain: Node3D = HeroFigure.build("marchands")   # sans modèle ni animation : rien ne plante
+	t.tree.root.add_child(plain)
+	t.ok(HeroFigure.play(plain, "cheer") == 0.0, "héros sans animation : mouvement de remplacement")
+	plain.queue_free()
 
 
 static func _spin(t) -> void:
@@ -333,7 +353,15 @@ static func _heroes(t) -> void:
 	# un joueur éliminé perd son héros
 	r[1].view.players[1].alive = false
 	g.refresh()
-	t.ok(sc.heroes.size() == 2, "joueur éliminé : son héros disparaît")
+	var dead_id: String = r[1].view.players[1].id
+	t.ok(sc.heroes.get(dead_id, {}).get("dying", false), "joueur éliminé : son héros meurt (puis disparaît)")
+	var alive_fig: Node3D = sc.heroes["human"].holder.get_child(0)
+	sc.hero_event("human", "cheer")
+	sc.hero_event("human", "stomp")
+	t.ok(alive_fig.get_node("Hero").get_child_count() >= 0, "les réactions du héros ne plantent pas (modèle de remplacement)")
+	var gone: Node3D = sc.heroes[dead_id].holder
+	await t.tree.create_timer(4.2).timeout
+	t.ok(not sc.heroes.has(dead_id) and not is_instance_valid(gone) or gone.is_queued_for_deletion(), "le héros éliminé disparaît après sa mort")
 	g.queue_free()
 	r[1].dispose()
 	await _frames(t)

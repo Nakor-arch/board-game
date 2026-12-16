@@ -14,7 +14,7 @@ const Interaction = preload("res://game/interaction.gd")
 
 ## Partie jouée par l'IA (tous les joueurs) jusqu'à la manche `rounds`, puis rendue au joueur humain au début de son étape de jeu.
 func _state(n: int, scenario: String) -> Dictionary:
-	var peoples: Array = ["nomades", "sylvains", "fermiers", "nains"]
+	var peoples: Array = ["orques", "sylvains", "fermiers", "nains"]
 	var s: Dictionary = H.mk_state(n, peoples.slice(0, n))
 	var guard: int = 0
 	while not s.finished and guard < 2000 and not (s.round >= 6 and s.current == 0 and s.phase == "play"):
@@ -41,12 +41,15 @@ func _init() -> void:
 		root.size = Vector2i(int(wh[0]), int(wh[1]))
 		DisplayServer.window_set_size(root.size)
 		await process_frame
-	for spec in [[2, "play"], [3, "play"], [4, "play"], [4, "combat"], [3, "end"], [4, "spin"]]:
+	for spec in [[2, "play"], [3, "play"], [4, "play"], [4, "combat"], [3, "end"], [4, "spin"], [2, "stomp"]]:
 		var st: Dictionary = _state(spec[0], spec[1])
 		var s := Session.new({}, Controller.new(st, "human"))
 		var g := GameScreen.new()
 		root.add_child(g)
 		g.bind(s)
+		if spec[1] == "stomp":
+			g.table_view.scene.hero_event("human", "stomp")
+			await create_timer(0.9).timeout
 		if spec[1] == "spin":
 			g.set_spin(75.0)   # table tournée
 		if spec[1] == "play":

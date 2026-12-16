@@ -462,9 +462,31 @@ func set_heroes(items: Array) -> void:
 		h.ref = it.ref
 		_place_hero(h)
 	for id in heroes.keys():
-		if not seen.has(id):
-			heroes[id].holder.free()
-			heroes.erase(id)
+		if not seen.has(id) and not heroes[id].get("dying", false):
+			_remove_hero(id)
+
+
+## Le joueur a perdu : son héros meurt (animation ou chute), puis disparaît.
+func _remove_hero(id: String) -> void:
+	var h: Dictionary = heroes[id]
+	h.dying = true
+	var holder: Node3D = h.holder
+	var fig: Node3D = holder.get_child(0)
+	var length: float = HeroFigure.play(fig, "death")
+	var tw: Tween = holder.create_tween()
+	tw.tween_interval(maxf(length, 1.0) + 2.5)
+	tw.tween_callback(func() -> void:
+		if is_instance_valid(holder):
+			holder.queue_free()
+		heroes.erase(id))
+
+
+## Événement de partie pour le héros d'un joueur : "stomp" (il perd une créature), "cheer" (il en tue une).
+func hero_event(player_id: String, kind: String) -> void:
+	var h: Dictionary = heroes.get(player_id, {})
+	if h.is_empty() or h.get("dying", false):
+		return
+	HeroFigure.play(h.holder.get_child(0), kind)
 
 
 func _place_hero(h: Dictionary) -> void:

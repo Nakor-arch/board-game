@@ -37,11 +37,12 @@ static func build(people_id: String) -> Node3D:
 	rim.height = 0.05
 	rim.radial_segments = 6
 	Figure._add(root, rim, Color("#e5b83a"), Vector3(0, 0.14, 0), Vector3(0, PI / 6.0, 0))
-	var provided: Node3D = Figure.model("hero-" + people_id, MODEL_HEIGHT, false)   # modèle fourni (assets/models/hero-<peuple>.glb) : figé, sans animation
+	var provided: Node3D = Figure.model("hero-" + people_id, MODEL_HEIGHT, false)   # modèle fourni (assets/models/hero-<peuple>.glb ou .fbx)
 	if provided != null:
 		provided.position.y = 0.16
 		provided.name = "Hero"
 		root.add_child(provided)
+		_setup_animations(root, people_id)
 		return root
 	var fig: Node3D = Figure.build_recipe(RECIPES.get(people_id, RECIPES["nains"]), people_id)
 	fig.position.y = 0.16
@@ -49,6 +50,118 @@ static func build(people_id: String) -> Node3D:
 	root.add_child(fig)
 	_extra(fig, people_id, col)
 	return root
+
+
+# --- animations ----------------------------------------------------------------------------------------
+## Un héros fourni peut jouer : « idle » (en boucle, par défaut), « death » (quand le joueur perd), « stomp » (il tape du pied quand il perd
+## une créature), « cheer » (il lève les bras quand il en tue une). Les animations viennent du modèle (reconnues à leur nom : idle, death /
+## die, stomp, cheer / victory) et de fichiers `assets/models/anims/hero-<peuple>_<idle|death|stomp|cheer>.anim` (voir `tools/extract_anim.gd`).
+## Sans animation fournie, un mouvement simple les remplace (chute, saut) ; sans « idle », le héros reste dans la pose du modèle.
+const KINDS := ["idle", "death", "stomp", "cheer"]
+const ANIM_DIR := "res://assets/models/anims/"
+const LOOPED := ["idle"]
+
+
+## Genre (idle, death, stomp, cheer) d'une animation d'après son nom ; "" si inconnue.
+static func kind_of(anim_name: String) -> String:
+	var n: String = anim_name.to_lower()
+	if n.contains("stomp"):
+		return "stomp"
+	if n.contains("death") or n.contains("dying") or n.contains("die") or n.contains("dead"):
+		return "death"
+	if n.contains("cheer") or n.contains("victory") or n.contains("celebr") or n.contains("raise") or n.contains("win"):
+		return "cheer"
+	if n.contains("idle"):
+		return "idle"
+	return ""
+
+
+static func _find_player(n: Node) -> AnimationPlayer:
+	if n is AnimationPlayer:
+		return n
+	for c in n.get_children():
+		var r: AnimationPlayer = _find_player(c)
+		if r != null:
+			return r
+	return null
+
+
+static func _setup_animations(root: Node3D, people_id: String) -> void:
+	var model: Node = root.get_node("Hero")
+	var ap: AnimationPlayer = _find_player(model)
+	var kinds: Dictionary = {}   # genre -> nom d'animation dans le lecteur
+	if ap != null:
+		for n in ap.get_animation_list():
+			var k: String = kind_of(n)
+			if k != "" and not kinds.has(k):
+				kinds[k] = n
+		var lib: AnimationLibrary = ap.get_animation_library("")
+		for k in KINDS:
+			var path: String = "%shero-%s_%s.anim" % [ANIM_DIR, people_id, k]
+			if lib != null and ResourceLoader.exists(path):
+				var a: Animation = load(path)
+				if a != null:
+					lib.add_animation("hero_" + k, a.duplicate())
+					kinds[k] = "hero_" + k
+		for k in kinds:
+			ap.get_animation(kinds[k]).loop_mode = Animation.LOOP_LINEAR if LOOPED.has(k) else Animation.LOOP_NONE
+	root.set_meta("hero_anims", kinds)
+	root.set_meta("hero_player", ap)
+	if ap != null:
+		ap.animation_finished.connect(func(_n: StringName) -> void: _back_to_idle(root))
+		_back_to_idle(root)
+
+
+## Retour à l'état de repos : l'animation « idle » en boucle, sinon la pose du modèle.
+static func _back_to_idle(root: Node3D) -> void:
+	var ap: AnimationPlayer = root.get_meta("hero_player") if root.has_meta("hero_player") else null
+	if ap == null or not is_instance_valid(ap) or root.get_meta("hero_dead", false):
+		return
+	var kinds: Dictionary = root.get_meta("hero_anims", {})
+	if kinds.has("idle"):
+		ap.play(kinds.idle)
+	else:
+		ap.stop()
+		for sk in root.find_children("*", "Skeleton3D", true, false):
+			(sk as Skeleton3D).reset_bone_poses()
+
+
+## Joue « stomp », « cheer » ou « death » ; renvoie la durée (secondes) de l'animation, ou 0 si aucune n'existe (mouvement de remplacement).
+static func play(root: Node3D, kind: String) -> float:
+	if not is_instance_valid(root) or root.get_meta("hero_dead", false):
+		return 0.0
+	if kind == "death":
+		root.set_meta("hero_dead", true)
+	var ap: AnimationPlayer = root.get_meta("hero_player") if root.has_meta("hero_player") else null
+	var kinds: Dictionary = root.get_meta("hero_anims", {})
+	if ap != null and is_instance_valid(ap) and kinds.has(kind):
+		ap.play(kinds[kind])
+		return ap.get_animation(kinds[kind]).length
+	_fallback(root, kind)
+	return 0.0
+
+
+## Mouvement de remplacement quand le modèle n'a pas l'animation.
+static func _fallback(root: Node3D, kind: String) -> void:
+	var hero: Node3D = root.get_node_or_null("Hero")
+	if hero == null:
+		return
+	var tw: Tween = root.create_tween()
+	var y0: float = hero.position.y
+	match kind:
+		"death":   # tombe en arrière
+			tw.set_parallel(true)
+			tw.tween_property(hero, "rotation:x", -PI / 2.0, 0.9).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+			tw.tween_property(hero, "position:y", y0 + 0.1, 0.9)
+		"cheer":   # deux petits sauts
+			for _i in 2:
+				tw.tween_property(hero, "position:y", y0 + 0.35, 0.16).set_ease(Tween.EASE_OUT)
+				tw.tween_property(hero, "position:y", y0, 0.16).set_ease(Tween.EASE_IN)
+		"stomp":   # trépigne
+			for _i in 3:
+				tw.tween_property(hero, "rotation:z", 0.12, 0.07)
+				tw.tween_property(hero, "rotation:z", -0.12, 0.07)
+			tw.tween_property(hero, "rotation:z", 0.0, 0.07)
 
 
 ## Un détail propre au peuple, à hauteur d'épaule (le même repère que la figurine, avant mise à l'échelle).

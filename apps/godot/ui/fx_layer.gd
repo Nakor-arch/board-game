@@ -138,12 +138,41 @@ func _on_shown(frame: Dictionary, previous: Dictionary, view: Dictionary) -> voi
 			_float(at, "✖", Color("#fb923c"))
 		else:
 			_float(at, ("+%d" if c.delta > 0 else "%d") % c.delta, Theme_.GOOD if c.delta > 0 else Theme_.TARGET)
+	_hero_reactions(frame, previous, d)
 	_materialize = d.newMinions
 	if frame.action.type == "playCard" and d.newMinions.is_empty() and frame.has("cardId"):
 		_cast(frame.cardId)
 		var card: Dictionary = Cards.CARDS.get(frame.cardId, {})
 		if card.get("type") == "spell" and card.effect.kind == "damage" and frame.action.get("target") != null and frame.action.target.kind == "hero":
 			_bolt(frame.action.target)
+
+
+## Le héros d'un joueur qui perd une créature tape du pied ; celui qui l'a tuée lève les bras (l'auteur de l'action, ou, quand l'attaquant
+## meurt en face, le propriétaire de la cible).
+func _hero_reactions(frame: Dictionary, previous: Dictionary, d: Dictionary) -> void:
+	var scene = screen.table_view.scene if screen.table_view != null else null
+	if scene == null:
+		return
+	var actor: String = str(frame.action.get("player", ""))
+	for c in d.changes:
+		if not c.dead or c.target.kind != "minion":
+			continue
+		var owner_id: String = ""
+		for p in previous.players:
+			for m in p.board:
+				if m.uid == c.target.uid:
+					owner_id = p.id
+		if owner_id == "":
+			continue
+		scene.hero_event(owner_id, "stomp")
+		var killer: String = actor if owner_id != actor else ""
+		if killer == "" and frame.action.type == "attack" and frame.action.target.kind == "minion":
+			for p in previous.players:
+				for m in p.board:
+					if m.uid == frame.action.target.uid and p.id != owner_id:
+						killer = p.id
+		if killer != "" and killer != owner_id:
+			scene.hero_event(killer, "cheer")
 
 
 func _on_changed() -> void:
