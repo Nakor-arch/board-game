@@ -26,7 +26,7 @@ static func use_hero_power(state: Dictionary, p: Dictionary, a: Dictionary) -> V
 		return "Choisissez un de vos serviteurs."
 	match p.peopleId:
 		"orques":
-			minion.bonusAttack += 1
+			minion.bonusAttack += 2
 		"nomades":
 			if not minion.exhausted:
 				return "Ce serviteur peut déjà attaquer."

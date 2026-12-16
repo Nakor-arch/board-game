@@ -1,6 +1,8 @@
 ## Contrôleur de partie et textes de cartes (portés de controller.test.ts et cardText.test.ts de l'interface web).
 extends RefCounted
 
+const DataSuite = preload("res://test/suites/data_suite.gd")
+
 const Util = preload("res://engine/util.gd")
 const Cards = preload("res://engine/cards.gd")
 const Controller = preload("res://game/controller.gd")
@@ -112,6 +114,8 @@ static func run(t) -> void:
 	var st_static: Dictionary = Util.load_json("res://test/golden/static.json")
 	if st_static.has("cardTexts"):
 		for id in st_static.cardTexts:
+			if DataSuite.REBALANCED.has(id):
+				continue
 			t.eq(CardText.describe_card(Cards.CARDS[id]), st_static.cardTexts[id], "texte identique au TS : " + id)
 	else:
 		t.ok(false, "static.json : cardTexts absent (régénérer avec npm run godot:golden)")

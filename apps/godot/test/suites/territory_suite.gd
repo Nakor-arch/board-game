@@ -841,7 +841,7 @@ static func _mechanics(t) -> void:
 	var barn: Dictionary = Effects.summon_minion(g, g.players[0], "grange", gcell)
 	barn.health = -5   # même avec l'aura de palier ajoutée par remove_dead
 	Effects.remove_dead(g)
-	t.ok(g.players[0].hp == 14 and g.players[0].board.is_empty(), "Grange : râle d'agonie, +4 PV (%d)" % g.players[0].hp)
+	t.ok(g.players[0].hp == 15 and g.players[0].board.is_empty(), "Grange : râle d'agonie, +5 PV (%d)" % g.players[0].hp)
 	# un joueur éliminé ne déclenche pas de râle d'agonie
 	var e: Dictionary = _play_state()
 	e.players[0].hp = 0

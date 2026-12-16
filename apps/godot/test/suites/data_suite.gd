@@ -10,6 +10,10 @@ const Decks = preload("res://engine/decks.gd")
 const HeroPowers = preload("res://engine/hero_powers.gd")
 
 
+## Cartes d'origine rééquilibrées depuis (simulations IA, `tools/balance.gd`) : elles diffèrent volontairement de l'archive TypeScript.
+const REBALANCED := ["berserker", "hurlement", "seigneur-orque", "brute", "epouvantail", "moisson", "taureau", "grange", "vieux-paysan"]
+
+
 static func run(t) -> void:
 	var st: Dictionary = Util.load_json("res://test/golden/static.json")
 	var c: Dictionary = st.config.duplicate()
@@ -22,9 +26,11 @@ static func run(t) -> void:
 	}, c, "config (hors constantes du nouveau mode)")
 	t.eq(Peoples.IDS, st.peoples.ids, "peuples : ordre")
 	t.eq(Peoples.IDENTITY, st.peoples.identity, "peuples : identités")
-	t.eq(Cards.list.slice(0, st.cards.size()), st.cards, "cartes d'origine : liste ordonnée (les nouvelles sont ajoutées à la suite)")
+	var kept: Array = st.cards.map(func(card: Dictionary) -> Dictionary: return Cards.CARDS[card.id] if REBALANCED.has(card.id) else card)
+	t.eq(Cards.list.slice(0, st.cards.size()), kept, "cartes d'origine : liste ordonnée (les nouvelles sont ajoutées à la suite)")
 	for card in st.cards:
-		t.eq(Cards.CARDS[card.id], card, "carte " + card.id)
+		if not REBALANCED.has(card.id):
+			t.eq(Cards.CARDS[card.id], card, "carte " + card.id)
 	for p in Peoples.IDS:
 		var deck: Array = Decks.build_deck(p)
 		t.ok(deck.size() == Config.DECK_SIZE and Config.DECK_SIZE == 30, "deck de 30 cartes : " + p)
@@ -39,7 +45,9 @@ static func run(t) -> void:
 	var d: Array = Decks.build_deck("orques")
 	d.append("x")
 	t.ok(Decks.PEOPLE_DECKS["orques"].size() == Config.DECK_SIZE, "build_deck renvoie une copie")
-	t.eq(HeroPowers.HERO_POWERS, st.heroPowers, "pouvoirs de héros")
+	var powers: Dictionary = st.heroPowers.duplicate(true)
+	powers["orques"] = HeroPowers.HERO_POWERS["orques"]   # Rage rééquilibrée : +2 attaque
+	t.eq(HeroPowers.HERO_POWERS, powers, "pouvoirs de héros")
 	for entry in st.rng:
 		var seed: int = entry.seed
 		for i in entry.steps.size():
