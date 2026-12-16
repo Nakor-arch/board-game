@@ -147,13 +147,15 @@ func _on_shown(frame: Dictionary, previous: Dictionary, view: Dictionary) -> voi
 			_bolt(frame.action.target)
 
 
-## Le héros d'un joueur qui perd une créature tape du pied ; celui qui l'a tuée lève les bras (l'auteur de l'action, ou, quand l'attaquant
+## Le héros qui pose une créature désigne sa case ; celui d'un joueur qui perd une créature tape du pied ; celui qui l'a tuée lève les bras (l'auteur de l'action, ou, quand l'attaquant
 ## meurt en face, le propriétaire de la cible).
 func _hero_reactions(frame: Dictionary, previous: Dictionary, d: Dictionary) -> void:
 	var scene = screen.table_view.scene if screen.table_view != null else null
 	if scene == null:
 		return
 	var actor: String = str(frame.action.get("player", ""))
+	if frame.action.type == "playCard" and not d.newMinions.is_empty() and frame.action.get("cell") != null:
+		scene.hero_point(actor, int(frame.action.cell))   # la créature posée depuis la main : le héros désigne sa case
 	for c in d.changes:
 		if not c.dead or c.target.kind != "minion":
 			continue

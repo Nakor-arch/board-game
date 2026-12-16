@@ -54,10 +54,11 @@ static func build(people_id: String) -> Node3D:
 
 # --- animations ----------------------------------------------------------------------------------------
 ## Un héros fourni peut jouer : « idle » (en boucle, par défaut), « death » (quand le joueur perd), « stomp » (il tape du pied quand il perd
-## une créature), « cheer » (il lève les bras quand il en tue une). Les animations viennent du modèle (reconnues à leur nom : idle, death /
-## die, stomp, cheer / victory) et de fichiers `assets/models/anims/hero-<peuple>_<idle|death|stomp|cheer>.anim` (voir `tools/extract_anim.gd`).
+## une créature), « cheer » (il lève les bras quand il en tue une), « point » (il tourne vers la case et la désigne du doigt quand le joueur pose
+## une créature depuis sa main). Les animations viennent du modèle (reconnues à leur nom : idle, death /
+## die, stomp, cheer / victory, point) et de fichiers `assets/models/anims/hero-<peuple>_<idle|death|stomp|cheer|point>.anim` (voir `tools/extract_anim.gd`).
 ## Sans animation fournie, un mouvement simple les remplace (chute, saut) ; sans « idle », le héros reste dans la pose du modèle.
-const KINDS := ["idle", "death", "stomp", "cheer"]
+const KINDS := ["idle", "death", "stomp", "cheer", "point"]
 const ANIM_DIR := "res://assets/models/anims/"
 const LOOPED := ["idle"]
 
@@ -71,6 +72,8 @@ static func kind_of(anim_name: String) -> String:
 		return "death"
 	if n.contains("cheer") or n.contains("victory") or n.contains("celebr") or n.contains("raise") or n.contains("win"):
 		return "cheer"
+	if n.contains("point"):
+		return "point"
 	if n.contains("idle"):
 		return "idle"
 	return ""
@@ -157,6 +160,10 @@ static func _fallback(root: Node3D, kind: String) -> void:
 			for _i in 2:
 				tw.tween_property(hero, "position:y", y0 + 0.35, 0.16).set_ease(Tween.EASE_OUT)
 				tw.tween_property(hero, "position:y", y0, 0.16).set_ease(Tween.EASE_IN)
+		"point":   # se penche vers la case visée
+			tw.tween_property(hero, "rotation:x", 0.22, 0.2).set_ease(Tween.EASE_OUT)
+			tw.tween_interval(0.5)
+			tw.tween_property(hero, "rotation:x", 0.0, 0.25)
 		"stomp":   # trépigne
 			for _i in 3:
 				tw.tween_property(hero, "rotation:z", 0.12, 0.07)

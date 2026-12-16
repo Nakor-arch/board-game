@@ -489,11 +489,40 @@ func hero_event(player_id: String, kind: String) -> void:
 	HeroFigure.play(h.holder.get_child(0), kind)
 
 
+## Le héros du joueur désigne la case `cell` (pose d'une créature depuis la main) : il se tourne vers elle, joue « point », puis reprend sa place.
+func hero_point(player_id: String, cell: int) -> void:
+	var h: Dictionary = heroes.get(player_id, {})
+	if h.is_empty() or h.get("dying", false) or cell < 0:
+		return
+	var holder: Node3D = h.holder
+	h.aim = Board.center(cell)   # repère de référence : suit la rotation de la table
+	var length: float = maxf(HeroFigure.play(holder.get_child(0), "point"), 1.0)
+	var token: int = Time.get_ticks_msec()
+	h.aim_token = token
+	var tw: Tween = holder.create_tween()
+	tw.tween_method(func(k: float) -> void: holder.rotation.y = lerp_angle(holder.rotation.y, _hero_yaw(h), k), 0.0, 1.0, 0.25)
+	tw.tween_interval(length)
+	tw.tween_callback(func() -> void:
+		if h.get("aim_token", 0) == token:
+			h.erase("aim")
+			h.erase("aim_token")
+			if is_instance_valid(holder):
+				var back: Tween = holder.create_tween()
+				back.tween_method(func(k: float) -> void: holder.rotation.y = lerp_angle(holder.rotation.y, _hero_yaw(h), k), 0.0, 1.0, 0.3))
+
+
+## Orientation du héros : vers la case qu'il désigne, sinon vers le centre de la table.
+func _hero_yaw(h: Dictionary) -> float:
+	var w: Vector3 = ref_to_world(h.ref)
+	var d: Vector3 = (ref_to_world(h.aim) - w) if h.has("aim") else -w
+	return atan2(d.x, d.z) if Vector2(d.x, d.z).length() > 1.0 else h.holder.rotation.y
+
+
 func _place_hero(h: Dictionary) -> void:
 	var w: Vector3 = ref_to_world(h.ref)
 	h.holder.position = w
 	h.holder.scale = Vector3.ONE * FIGURE_SCALE
-	if Vector2(w.x, w.z).length() > 1.0:   # il regarde le centre de la table
+	if Vector2(w.x, w.z).length() > 1.0 and not h.has("aim"):   # il regarde le centre de la table (sauf quand il désigne une case)
 		h.holder.rotation.y = atan2(-w.x, -w.z)
 
 

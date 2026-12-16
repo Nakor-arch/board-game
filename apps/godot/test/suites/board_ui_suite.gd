@@ -374,6 +374,21 @@ static func _heroes(t) -> void:
 	sc.hero_event("human", "cheer")
 	sc.hero_event("human", "stomp")
 	t.ok(alive_fig.get_node("Hero").get_child_count() >= 0, "les réactions du héros ne plantent pas (modèle de remplacement)")
+	# pose d'une créature : le héros se tourne vers la case désignée puis reprend sa place
+	var me: Dictionary = sc.heroes["human"]
+	var rest_yaw: float = me.holder.rotation.y
+	var aimed: int = -1
+	for i in r[1].view.cells.size():
+		if r[1].view.cells[i].kind == "neutral" and absf(angle_difference(rest_yaw, atan2((sc.ref_to_world(Board.center(i)) - me.holder.position).x, (sc.ref_to_world(Board.center(i)) - me.holder.position).z))) > 0.5:
+			aimed = i
+			break
+	sc.hero_point("human", aimed)
+	t.ok(me.has("aim"), "le héros désigne la case où la créature est posée")
+	await t.tree.create_timer(0.6).timeout
+	var d: Vector3 = sc.ref_to_world(Board.center(aimed)) - me.holder.position
+	t.ok(absf(angle_difference(me.holder.rotation.y, atan2(d.x, d.z))) < 0.2, "il est tourné vers la case désignée")
+	await t.tree.create_timer(2.2).timeout
+	t.ok(not me.has("aim") and absf(angle_difference(me.holder.rotation.y, rest_yaw)) < 0.2, "puis il reprend sa position vers le centre")
 	var gone: Node3D = sc.heroes[dead_id].holder
 	await t.tree.create_timer(4.2).timeout
 	t.ok(not sc.heroes.has(dead_id) and not is_instance_valid(gone) or gone.is_queued_for_deletion(), "le héros éliminé disparaît après sa mort")
