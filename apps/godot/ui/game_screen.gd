@@ -247,7 +247,6 @@ func _make_board() -> Control:
 
 func _make_zone(pos: String) -> Dictionary:
 	var seat := SeatView.new(pos != "top", pos == "top")
-	seat.hero_clicked.connect(func(id: String) -> void: session.click_hero(id))
 	seat.visible = false
 	var board: Control = _make_board()
 	board.visible = false
@@ -313,6 +312,11 @@ func _gui_input(e: InputEvent) -> void:
 			targets[i].act.call()
 			accept_event()
 			return
+	var hero_id: String = _hero_under(e.position)
+	if hero_id != "":
+		session.click_hero(hero_id)
+		accept_event()
+		return
 	var cell: int = _cell_under(e.position)
 	if cell >= 0:
 		session.click_cell(cell)
@@ -334,8 +338,6 @@ func _touch_targets() -> Array:
 			out.append({"rect": r, "act": _minion_tap.bind(c.uid)})
 		elif c is CardView:
 			out.append({"rect": r, "act": session.click_hand.bind(c.index)})
-		elif c is Medallion:
-			out.append({"rect": r, "act": session.click_hero.bind(c.player_id)})
 		elif c is Button and not c.disabled:
 			out.append({"rect": r, "act": _press_button.bind(c)})
 	return out
@@ -547,12 +549,15 @@ func _cell_items(view: Dictionary, mode: Dictionary) -> Array:
 	elif mode.kind == "attack":
 		for c in mode.get("cells", []):
 			hl[c] = "move"
+	if mode.kind != "placeCell":   # cibles : serviteurs et héros (la capitale) se visent sur le plateau
 		for t in mode.get("targets", []):
 			if t.kind == "minion":
 				for p in view.players:
 					for m in p.board:
 						if m.uid == t.uid:
 							hl[m.cell] = "attack"
+			elif t.kind == "hero" and by_id.has(t.player) and by_id[t.player].capital >= 0:
+				hl[by_id[t.player].capital] = "attack"
 	var out: Array = []
 	for i in view.cells.size():
 		var c: Dictionary = view.cells[i]
@@ -583,6 +588,25 @@ func _hero_items(view: Dictionary) -> Array:
 		if p.alive and p.get("peopleId") != null and p.capital >= 0:
 			out.append({"id": p.id, "people": p.peopleId, "ref": Board.center(p.capital)})
 	return out
+
+
+## Héros ciblable dont la figurine (corps) se trouve sous un point de cet écran (la figurine recouvre les cases derrière elle), sinon "".
+func _hero_under(local: Vector2) -> String:
+	var global_point: Vector2 = get_global_transform() * local
+	var in_scene: Vector2 = global_point - world.global_position - table_view.area.position
+	var scene = table_view.scene
+	var best: String = ""
+	var best_d: float = 1e9
+	for id in scene.heroes:
+		var h: Dictionary = scene.heroes[id]
+		if h.get("dying", false) or not session.is_target({"kind": "hero", "player": id}):
+			continue
+		var body: Vector2 = scene.project(h.holder.position + Vector3(0.0, scene.FIGURE_SCALE * 0.8, 0.0))
+		var d: float = body.distance_to(in_scene)
+		if d < best_d and d < 50.0:
+			best = id
+			best_d = d
+	return best
 
 
 ## Case du plateau sous un point de cet écran (coordonnées locales), ou -1.
@@ -632,14 +656,12 @@ func refresh() -> void:
 	for i in opponents.size():
 		var p: Dictionary = opponents[i]
 		var z: Dictionary = zones[pos_list[i]]
-		z.seat.update(p, p.id == current.id and not view.finished, session.is_target({"kind": "hero", "player": p.id}), Stats.line(view, p))
+		z.seat.update(p, p.id == current.id and not view.finished, false, Stats.line(view, p))   # le héros se cible sur le plateau, pas sur l'avatar
 		_sync_board(z.board, p, ready, mode)
 	_sync_board(my_board, me, ready, mode)
 
 	# ma zone
-	my_hero.update(me, me.id == current.id and not view.finished, session.is_target({"kind": "hero", "player": me.id}))
-	if not my_hero.clicked.is_connected(session.click_hero):
-		my_hero.clicked.connect(session.click_hero)
+	my_hero.update(me, me.id == current.id and not view.finished, false)
 	my_name.text = "%s (vous) — %s" % [me.name, Peoples.IDENTITY[me.peopleId].name if me.get("peopleId") != null else ""]
 	my_deck.text = "Deck : %d\n%s" % [me.deckSize, Stats.line(view, me)]
 	for ph in step_labels:

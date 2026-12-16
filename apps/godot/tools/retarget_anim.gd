@@ -18,7 +18,7 @@ func _globals(sk: Skeleton3D, locals: Dictionary) -> Array:
 	for i in sk.get_bone_count():   # les parents précèdent leurs enfants dans un squelette importé
 		var q: Quaternion = locals.get(sk.get_bone_name(i), sk.get_bone_rest(i).basis.get_rotation_quaternion())
 		var parent: int = sk.get_bone_parent(i)
-		out[i] = q if parent < 0 else (out[parent] as Quaternion) * q
+		out[i] = (q if parent < 0 else (out[parent] as Quaternion) * q).normalized()
 	return out
 
 
@@ -73,7 +73,7 @@ func _init() -> void:
 				var delta: Quaternion = (g_s[si] as Quaternion) * (rest_s[si] as Quaternion).inverse()
 				var target_global: Quaternion = delta * (rest_d[i] as Quaternion)
 				local = target_global if parent < 0 else (g_d[parent] as Quaternion).inverse() * target_global
-			g_d[i] = local if parent < 0 else (g_d[parent] as Quaternion) * local
+			g_d[i] = (local if parent < 0 else (g_d[parent] as Quaternion) * local).normalized()
 			if idx.has(i):
 				out.rotation_track_insert_key(idx[i], t, local.normalized())
 	var err: int = ResourceSaver.save(out, args[2])

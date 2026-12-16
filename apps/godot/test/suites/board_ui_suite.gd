@@ -77,6 +77,12 @@ static func _hero_animations(t) -> void:
 	t.ok(orc.get_meta("hero_dead", false), "le héros est mort")
 	HeroFigure.play(orc, "stomp")   # un mort ne réagit plus
 	orc.queue_free()
+	for people in ["orques", "nomades", "nains", "fermiers", "sylvains", "marchands"]:   # les six héros sont au repos (« inactif » en boucle) sur le plateau
+		var idle_hero: Node3D = HeroFigure.build(people)
+		t.tree.root.add_child(idle_hero)
+		var ia: AnimationPlayer = idle_hero.get_meta("hero_player")
+		t.ok(idle_hero.get_meta("hero_anims", {}).has("idle") and ia.is_playing() and ia.get_animation(ia.current_animation).loop_mode == Animation.LOOP_LINEAR, "héros %s : animation « inactif » en boucle" % people)
+		idle_hero.queue_free()
 	for people in ["nomades", "nains", "fermiers", "sylvains", "marchands"]:   # « taper du pied » reporté de l'orque (tools/retarget_anim.gd)
 		var hero: Node3D = HeroFigure.build(people)
 		t.tree.root.add_child(hero)
@@ -281,7 +287,11 @@ static func _autoplay(t) -> void:
 						if not s.mode.get("targets", []).is_empty():
 							var tg: Dictionary = s.mode.targets[0]
 							if tg.kind == "hero":
-								s.click_hero(tg.player)
+								var tp: Dictionary = {}
+								for pl in s.view.players:
+									if pl.id == tg.player:
+										tp = pl
+								s.click_cell(tp.capital)   # le héros se cible sur sa capitale
 							else:
 								s.click_minion(tg.uid)
 							acted = true

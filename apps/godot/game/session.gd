@@ -298,6 +298,8 @@ func click_cell(cell: int) -> void:
 	var occupant: int = int(view.cells[cell].uid) if cell >= 0 and cell < view.cells.size() else 0
 	if occupant != 0:
 		click_minion(occupant)
+	elif cell >= 0 and cell < view.cells.size() and view.cells[cell].kind == "capital":
+		click_hero(str(view.cells[cell].owner))   # le héros se cible sur le plateau (sa figurine, posée sur la capitale)
 
 
 func click_hero(player_id: String) -> void:
