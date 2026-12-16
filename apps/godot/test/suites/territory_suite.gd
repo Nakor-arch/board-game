@@ -297,6 +297,28 @@ static func _moves(t) -> void:
 	s1b.players[0].board[0].moved = false
 	var c: Dictionary = _move_to(s1b, m.uid, home)
 	t.ok(c.ok and c.state.cells[targets[0]].kind == "neutral" and c.state.cells[targets[0]].owner == "", "quitter une case en terraformation la rend neutre")
+	t.ok(not c.state.players[0].terraUsed, "abandonner une terraformation libère celle du tour")
+	# la créature quitte une case en terraformation vers une autre case neutre collée au territoire : celle-ci est terraformée à son tour
+	var chain: Array = _free_neighbors(s1b, home)
+	chain.erase(targets[0])
+	var hop: int = -1
+	for i in chain:
+		if Board.adjacent(targets[0], i):
+			hop = i
+			break
+	if hop >= 0:
+		var c2: Dictionary = _move_to(s1b, m.uid, hop)
+		t.ok(c2.ok and c2.state.cells[hop].kind == "terraforming" and c2.state.cells[targets[0]].kind == "neutral", "déplacement d'une case en terraformation vers une case voisine du territoire : la nouvelle est terraformée")
+	# case d'arrivée qui ne touche aucune case du territoire : pas de terraformation
+	var away: int = -1
+	for i in Board.neighbors(targets[0]):
+		if s1b.cells[i].kind == "neutral" and s1b.cells[i].uid == 0 and not Territory._touches_territory(s1b, "p0", i):
+			away = i
+			break
+	if away >= 0:
+		var c3: Dictionary = _move_to(s1b, m.uid, away)
+		t.ok(c3.ok and c3.state.cells[away].kind == "neutral" and c3.state.cells[away].uid == m.uid, "case non collée au territoire : elle reste neutre")
+	t.ok(away >= 0 and hop >= 0, "les deux scénarios de chaîne de déplacements sont exercés")
 	# limite atteinte : la case neutre reste neutre
 	var s2: Dictionary = s.duplicate(true)
 	s2.players[0].terraUsed = true

@@ -190,7 +190,8 @@ static func settle_isolated(state: Dictionary) -> void:
 
 
 ## Déplace le serviteur `m` du joueur d'une case vers une case adjacente libre. Renvoie le refus ou null.
-## Entrer sur une case neutre ou ennemie vide lance une terraformation (si celle du tour n'est pas déjà prise ; sinon la case reste neutre).
+## Entrer sur une case neutre ou ennemie vide lance une terraformation si aucune autre n'est en cours et que la case touche le territoire
+## du joueur (une seule à la fois) ; sinon la case reste neutre. Abandonner une case en terraformation libère la terraformation du tour.
 static func move(state: Dictionary, player: Dictionary, m: Dictionary, cell: Variant) -> Variant:
 	if m.exhausted:
 		return "Ce serviteur vient d’arriver et ne peut pas encore bouger."
@@ -210,12 +211,14 @@ static func move(state: Dictionary, player: Dictionary, m: Dictionary, cell: Var
 	var src: Dictionary = state.cells[m.cell]
 	src.uid = 0
 	if src.kind == "terraforming":
-		src.kind = "neutral"   # la créature part : la conversion est abandonnée
+		src.kind = "neutral"   # la créature part : la conversion est abandonnée et la terraformation du tour redevient disponible
 		src.owner = ""
+		player.terraUsed = false
 	if dest.owner != player.id:
 		dest.kind = "neutral"
 		dest.owner = ""
-		if not player.terraUsed:
+		# aucune autre case en terraformation et case collée au territoire : la créature lance la terraformation de sa case
+		if not player.terraUsed and _touches_territory(state, player.id, cell):
 			dest.kind = "terraforming"
 			dest.owner = player.id
 			player.terraUsed = true
@@ -235,6 +238,9 @@ static func release(state: Dictionary, m: Dictionary) -> void:
 	if c.uid == m.uid:
 		c.uid = 0
 		if c.kind == "terraforming":
+			for pl in state.players:
+				if pl.id == c.owner:
+					pl.terraUsed = false   # la conversion abandonnée libère la terraformation du tour
 			c.kind = "neutral"
 			c.owner = ""
 
