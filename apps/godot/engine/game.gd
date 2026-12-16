@@ -54,7 +54,7 @@ static func new_game(opts: Dictionary) -> Dictionary:
 	if opts.get("draft", false):
 		var first: Dictionary = DraftOffers.draw_offers(state.rng, [])
 		state.rng = first.rng
-		state.draft = {"offers": first.offers, "taken": []}
+		state.draft = {"offers": first.offers, "taken": [], "pick": first.pick}
 	else:
 		begin_play(state)
 	return state

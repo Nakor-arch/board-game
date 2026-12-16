@@ -57,6 +57,10 @@ static func run(t) -> void:
 			seed = r[1]
 	t.ok(Rng.imul(0xFFFFFFFF, 0xFFFFFFFF) == 1, "imul(-1,-1) = 1")
 	t.ok(Rng.imul(0x80000000, 2) == 0, "imul déborde modulo 2^32")
-	for o in st.offers:
-		var r: Dictionary = DraftOffers.draw_offers(o.rng, o.taken)
-		t.eq(r, {"offers": o.offers, "rng": o.rngOut}, "offres rng=%d taken=%d" % [o.rng, o.taken.size()])
+	# draft : tous les peuples libres sont proposés ; un tirage (graine) pour les IA
+	var all: Dictionary = DraftOffers.draw_offers(5, [])
+	t.eq(all.offers, Peoples.IDS, "draft : les six peuples sont proposés")
+	t.ok(Peoples.IDS.has(all.pick), "draft : un peuple tiré pour les IA")
+	var rest: Dictionary = DraftOffers.draw_offers(all.rng, ["orques", "nains"])
+	t.ok(rest.offers.size() == 4 and not rest.offers.has("orques") and not rest.offers.has("nains") and rest.offers.has(rest.pick), "draft : seuls les peuples libres sont proposés")
+	t.ok(DraftOffers.draw_offers(5, []) == all, "draft : tirage déterministe")

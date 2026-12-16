@@ -24,7 +24,7 @@ static func view_for(state: Dictionary, me: String) -> Dictionary:
 	view["me"] = me
 	var draft: Variant = copy.draft
 	if draft != null:
-		view["draft"] = {"offers": draft.offers if chooser == me else [], "taken": draft.taken}
+		view["draft"] = {"offers": draft.offers if chooser == me else [], "taken": draft.taken, "pick": draft.get("pick") if chooser == me else null}
 	else:
 		view["draft"] = null
 	return view

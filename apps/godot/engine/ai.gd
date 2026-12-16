@@ -201,7 +201,7 @@ static func choose_action(view: Dictionary) -> Dictionary:
 	if view.phase == "draft":
 		var offer: Variant = null
 		if view.draft != null and view.draft.offers.size() > 0:
-			offer = view.draft.offers[0]
+			offer = view.draft.get("pick") if view.draft.get("pick") != null and view.draft.offers.has(view.draft.get("pick")) else view.draft.offers[0]
 		if offer != null:
 			return {"type": "choosePeople", "player": me.id, "peopleId": offer}
 		return {"type": "timeout", "player": me.id}

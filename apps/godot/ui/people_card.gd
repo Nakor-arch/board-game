@@ -15,13 +15,13 @@ const INK := Color("#1d1710")
 var people_id: String = ""
 
 
-func _init(id: String = "sylvains", compact: bool = false) -> void:
+func _init(id: String = "sylvains", compact: bool = false, size: Vector2 = Vector2.ZERO) -> void:
 	people_id = id
 	var ident: Dictionary = Peoples.IDENTITY[id]
 	var power: Dictionary = HeroPowers.HERO_POWERS[id]
 	var pc: Color = Theme_.people_color(id)
 	name = "choose-" + id
-	custom_minimum_size = Vector2(110, 150) if compact else SIZE
+	custom_minimum_size = size if size != Vector2.ZERO else (Vector2(110, 150) if compact else SIZE)
 	focus_mode = Control.FOCUS_NONE
 	var frame: StyleBoxFlat = Theme_.box(Color("#241d14"), pc, 4, 12)
 	var frame_hover: StyleBoxFlat = Theme_.box(Color("#2c2318"), pc.lightened(0.25), 5, 12)
@@ -50,7 +50,7 @@ func _init(id: String = "sylvains", compact: bool = false) -> void:
 	title.add_child(tl)
 	# illustration : l'emblème du peuple (initiale sur fond de sa couleur), en attendant une illustration
 	var art := Panel.new()
-	art.custom_minimum_size = Vector2(0, 52 if compact else 104)
+	art.custom_minimum_size = Vector2(0, 52 if compact else (80 if custom_minimum_size.x < 220.0 else 104))
 	art.size_flags_vertical = Control.SIZE_EXPAND_FILL if compact else Control.SIZE_FILL
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	art.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
@@ -95,8 +95,8 @@ func _init(id: String = "sylvains", compact: bool = false) -> void:
 	for c in Decks.PEOPLE_DECKS[id]:
 		if Cards.CARDS[c].peopleId == id and not own.has(Cards.CARDS[c].name):
 			own.append(Cards.CARDS[c].name)
-	var txt := Theme_.label("%s\n\n%s\n\nCartes : %s" % [ident.theme, power.description, ", ".join(own)], 11, INK)
+	var txt := Theme_.label("%s\n\n%s\n\nCartes : %s" % [ident.theme, power.description, ", ".join(own)], 10 if custom_minimum_size.x < 220.0 else 11, INK)
 	txt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	txt.custom_minimum_size = Vector2(SIZE.x - 40.0, 0)
+	txt.custom_minimum_size = Vector2(custom_minimum_size.x - 40.0, 0)
 	txt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(txt)

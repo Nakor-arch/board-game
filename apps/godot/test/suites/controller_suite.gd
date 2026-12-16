@@ -30,7 +30,7 @@ static func run(t) -> void:
 
 	# draft puis début au tour de l'humain
 	var c := _started(2)
-	t.ok(c.view().draft.offers.size() == 3, "trois offres de peuples")
+	t.ok(c.view().draft.offers.size() == 6, "les six peuples sont proposés")
 	t.ok(c.dispatch({"type": "choosePeople", "player": "human", "peopleId": c.view().draft.offers[0]}) == null, "choix accepté")
 	t.ok(c.view().phase == "play", "phase de jeu après le draft")
 	t.ok(c.view().players[c.view().current].id == "human", "tour de l'humain")

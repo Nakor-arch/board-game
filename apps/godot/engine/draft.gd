@@ -25,6 +25,7 @@ static func choose_people(state: Dictionary, a: Dictionary) -> Dictionary:
 		state.current += 1
 		var nxt: Dictionary = DraftOffers.draw_offers(state.rng, d.taken)
 		d.offers = nxt.offers
+		d.pick = nxt.pick
 		state.rng = nxt.rng
 	else:
 		state.draft = null
