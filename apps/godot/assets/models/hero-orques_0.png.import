@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b6omf181hq7g0"
-path="res://.godot/imported/hero-orques_0.png-330c75fa6c8ed8f775d489c2b7e29fc4.ctex"
+path.s3tc="res://.godot/imported/hero-orques_0.png-330c75fa6c8ed8f775d489c2b7e29fc4.s3tc.ctex"
+path.etc2="res://.godot/imported/hero-orques_0.png-330c75fa6c8ed8f775d489c2b7e29fc4.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "bf57fe8ed0244ca9f36d6e2e0e011664"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/hero-orques_0.png"
-dest_files=["res://.godot/imported/hero-orques_0.png-330c75fa6c8ed8f775d489c2b7e29fc4.ctex"]
+dest_files=["res://.godot/imported/hero-orques_0.png-330c75fa6c8ed8f775d489c2b7e29fc4.s3tc.ctex", "res://.godot/imported/hero-orques_0.png-330c75fa6c8ed8f775d489c2b7e29fc4.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +42,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

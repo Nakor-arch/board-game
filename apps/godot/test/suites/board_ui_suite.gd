@@ -66,6 +66,7 @@ static func run(t) -> void:
 
 static func _hero_animations(t) -> void:
 	var HeroFigure = load("res://visual/hero_figure.gd")
+	var Figure = load("res://visual/figure.gd")
 	t.ok(HeroFigure.kind_of("Angry_Ground_Stomp_2") == "stomp" and HeroFigure.kind_of("Idle_12") == "idle" and HeroFigure.kind_of("Dying") == "death" and HeroFigure.kind_of("Victory_Cheer") == "cheer" and HeroFigure.kind_of("Walk") == "", "genre d'animation d'après son nom")
 	var orc: Node3D = HeroFigure.build("orques")
 	t.tree.root.add_child(orc)
@@ -90,6 +91,11 @@ static func _hero_animations(t) -> void:
 		t.tree.root.add_child(hero)
 		t.ok(HeroFigure.play(hero, "stomp") > 1.0, "héros %s : animation « taper du pied » reportée" % people)
 		hero.queue_free()
+	var soldier: Node3D = Figure.build("soldat")   # modèle 3D du Soldat, au repos avec l'animation « inactif » de l'orque
+	t.tree.root.add_child(soldier)
+	var sp: AnimationPlayer = Figure._find_player(soldier)
+	t.ok(sp != null and sp.current_animation == "Idle_file" and sp.is_playing(), "Soldat 3D : animation « inactif » reportée de l'orque")
+	soldier.queue_free()
 	var plain := Node3D.new()   # sans modèle ni animation : rien ne plante
 	var plain_body := Node3D.new()
 	plain_body.name = "Hero"

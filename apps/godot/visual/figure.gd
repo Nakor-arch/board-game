@@ -105,8 +105,13 @@ static func model(card_id: String, height: float = MODEL_HEIGHT, animate: bool =
 	inst.position = Vector3(-(box.position.x + box.size.x / 2.0) * k, -box.position.y * k, -(box.position.z + box.size.z / 2.0) * k)
 	_soften(inst)
 	var ap: AnimationPlayer = _find_player(inst)
+	var idle_file: String = "%sanims/%s_idle.anim" % [MODEL_ROOT, card_id]   # repos reporté d'un autre modèle (tools/retarget_anim.gd)
+	if ap != null and animate and ResourceLoader.exists(idle_file):
+		var lib: AnimationLibrary = ap.get_animation_library("")
+		if lib != null and not lib.has_animation("Idle_file"):
+			lib.add_animation("Idle_file", (load(idle_file) as Animation).duplicate())
 	if ap != null and animate:
-		var idle: String = _idle_name(ap)
+		var idle: String = "Idle_file" if ap.has_animation("Idle_file") else _idle_name(ap)
 		if idle != "":
 			ap.get_animation(idle).loop_mode = Animation.LOOP_LINEAR
 			ap.play(idle)

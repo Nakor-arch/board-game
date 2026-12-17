@@ -78,7 +78,7 @@ static func _recipes(t) -> void:
 			var mbox: AABB = _aabb(fig)
 			t.ok(absf(mbox.size.y - Figure.MODEL_HEIGHT) < 0.05 and absf(mbox.position.y) < 0.05, "%s : modèle fourni à la hauteur et aux pieds au sol" % id)
 			var pl: AnimationPlayer = Figure._find_player(fig)   # un modèle sans animation de repos reste figé
-			t.ok(pl == null or Figure._idle_name(pl) == "" or pl.current_animation == Figure._idle_name(pl), "%s : modèle fourni en animation de repos si elle existe" % id)
+			t.ok(pl == null or Figure._idle_name(pl) == "" or pl.current_animation == Figure._idle_name(pl) or pl.current_animation == "Idle_file", "%s : modèle fourni en animation de repos si elle existe" % id)
 			continue
 		t.ok(fig != null and _meshes(fig).size() >= 4, "%s : figure construite (corps, tête, bras, pieds…)" % id)
 		var box: AABB = _aabb(fig, Transform3D.IDENTITY)
@@ -93,8 +93,8 @@ static func _recipes(t) -> void:
 		t.ok(found, "%s : couleur d'accent du peuple" % id)
 		fig.free()
 	# déterminisme : deux constructions identiques
-	var a: Node3D = Figure.build("soldat")
-	var b: Node3D = Figure.build("soldat")
+	var a: Node3D = Figure.build("cavalier")
+	var b: Node3D = Figure.build("cavalier")
 	t.eq(Figure.signature(a), Figure.signature(b), "construction déterministe")
 	a.free()
 	b.free()
