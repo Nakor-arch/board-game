@@ -76,7 +76,10 @@ static func _recipes(t) -> void:
 		var fig: Node3D = Figure.build(id)
 		if Figure.model(id) != null:   # modèle 3D fourni : contrôles propres ci-dessous
 			var mbox: AABB = _aabb(fig)
-			t.ok(absf(mbox.size.y - Figure.MODEL_HEIGHT * float(Recipes.for_card(id).get("scale", 1.0))) < 0.05 and absf(mbox.position.y) < 0.05, "%s : modèle fourni à la hauteur et aux pieds au sol" % id)
+			if Figure.MODEL_FIT.has(id):   # modèle recalé à la main (quadrupède) : pose animée ≠ enveloppe au repos, contrôle de la taille seule
+				t.ok(mbox.size.y > 0.5 and mbox.size.y < Figure.MODEL_HEIGHT * float(Recipes.for_card(id).get("scale", 1.0)), "%s : modèle recalé plus bas que le modèle normalisé" % id)
+			else:
+				t.ok(absf(mbox.size.y - Figure.MODEL_HEIGHT * float(Recipes.for_card(id).get("scale", 1.0))) < 0.05 and absf(mbox.position.y) < 0.05, "%s : modèle fourni à la hauteur et aux pieds au sol" % id)
 			var pl: AnimationPlayer = Figure._find_player(fig)   # un modèle sans animation de repos reste figé
 			t.ok(pl == null or Figure._idle_name(pl) == "" or pl.current_animation == Figure._idle_name(pl) or pl.current_animation == "Idle_file", "%s : modèle fourni en animation de repos si elle existe" % id)
 			continue

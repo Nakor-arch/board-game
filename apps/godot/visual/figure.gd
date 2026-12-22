@@ -83,7 +83,10 @@ static func _cyl(top: float, bottom: float, h: float) -> CylinderMesh:
 const MODEL_ROOT := "res://assets/models/"
 const MODEL_HEIGHT := 1.7   # hauteur affichée d'un modèle fourni, quelle que soit son échelle d'origine
 const MODEL_IDLE := "Idle_7"
-const MODEL_IDLE_ALT := "dog_yaoweiba"   # repos propre à la louve (quadrupède : queue qui remue), sinon première « Idle* »
+const MODEL_IDLE_ALT := "dog_dog_over"   # repos propre à la louve (quadrupède, debout), sinon première « Idle* »
+## Recalage des modèles dont la pose animée est décalée de l'enveloppe au repos (quadrupède plus long que haut) :
+## « shift » en fractions de la hauteur (z = avant du modèle), « scale » = réduction pour tenir sur le socle.
+const MODEL_FIT := {"louve-des-bois": {"shift": Vector3(0.0, -0.12, -0.25), "scale": 0.75}}
 
 
 static func model(card_id: String, height: float = MODEL_HEIGHT, animate: bool = true) -> Node3D:
@@ -104,6 +107,9 @@ static func model(card_id: String, height: float = MODEL_HEIGHT, animate: bool =
 	var k: float = height / maxf(box.size.y, 0.001)
 	inst.scale = Vector3.ONE * k
 	inst.position = Vector3(-(box.position.x + box.size.x / 2.0) * k, -box.position.y * k, -(box.position.z + box.size.z / 2.0) * k)
+	if MODEL_FIT.has(card_id):
+		inst.position += MODEL_FIT[card_id].shift * height
+		fig.scale = Vector3.ONE * float(MODEL_FIT[card_id].scale)
 	_soften(inst)
 	var ap: AnimationPlayer = _find_player(inst)
 	var idle_file: String = "%sanims/%s_idle.anim" % [MODEL_ROOT, card_id]   # repos reporté d'un autre modèle (tools/retarget_anim.gd)
