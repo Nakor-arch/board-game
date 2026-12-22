@@ -172,7 +172,7 @@ static func _find_player(n: Node) -> AnimationPlayer:
 
 
 static func build(card_id: String) -> Node3D:
-	var provided: Node3D = model(card_id)
+	var provided: Node3D = model(card_id, MODEL_HEIGHT * float(Recipes.for_card(card_id).get("scale", 1.0)))   # la taille suit la recette de la carte (Colosse, Géant plus grands)
 	if provided != null:
 		return provided
 	var card: Dictionary = Cards.CARDS.get(card_id, {})
