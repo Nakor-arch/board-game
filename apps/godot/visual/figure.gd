@@ -83,6 +83,7 @@ static func _cyl(top: float, bottom: float, h: float) -> CylinderMesh:
 const MODEL_ROOT := "res://assets/models/"
 const MODEL_HEIGHT := 1.7   # hauteur affichée d'un modèle fourni, quelle que soit son échelle d'origine
 const MODEL_IDLE := "Idle_7"
+const MODEL_IDLE_ALT := "dog_yaoweiba"   # repos propre à la louve (quadrupède : queue qui remue), sinon première « Idle* »
 
 
 static func model(card_id: String, height: float = MODEL_HEIGHT, animate: bool = true) -> Node3D:
@@ -136,6 +137,8 @@ static func _soften(n: Node) -> void:
 static func _idle_name(ap: AnimationPlayer) -> String:
 	if ap.has_animation(MODEL_IDLE):
 		return MODEL_IDLE
+	if ap.has_animation(MODEL_IDLE_ALT):
+		return MODEL_IDLE_ALT
 	for n in ap.get_animation_list():
 		if String(n).begins_with("Idle"):
 			return String(n)
